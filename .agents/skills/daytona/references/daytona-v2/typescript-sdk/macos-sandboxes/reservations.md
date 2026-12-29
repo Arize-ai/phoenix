@@ -53,7 +53,7 @@ console.log(reservation.id, reservation.status)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `eu-west-dub-1` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-central-prg-1`, or `eu-west-dub-1` |
 | `autoRenew` | Turns on [automatic renewal](#automatic-renewal).<br />**Default:** the organization's auto-reserve setting |
 | `autoRenewWhenEmpty` | Extends automatic renewal to the periods when no sandbox on the Mac is running or paused.<br />**Default:** `false` |
 | `idempotencyKey` | Makes a retried purchase return the same reservation.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space |
@@ -93,7 +93,7 @@ console.log(`reserved ${batch.reserved} of ${batch.requested} Macs`)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `eu-west-dub-1` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-central-prg-1`, or `eu-west-dub-1` |
 | `count` | Sets how many Macs to reserve.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `100` |
 | `autoRenewWhenEmpty` | Extends automatic renewal to the periods when no sandbox on the Mac is running or paused.<br />**Default:** `false` |
 | `idempotencyKey` | Makes a retried purchase return the same reservations.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space |
@@ -177,7 +177,7 @@ console.log(r.id, r.status, r.periodEnd, r.autoRenew)
 
 > **Notes:**
 >
-> - **Effects:** periodEnd stays empty until a Mac first takes the reservation, and renewalError holds why the next automatic renewal failed.
+> - **Effects:** periodEnd stays empty until a Mac first takes the reservation, and renewalError holds why the next automatic renewal failed. software holds the version of the software on the Mac and the create options that the Mac supports, and stays empty unless the reservation is `active` and the Mac is online.
 > - **Recovery:** If renewalError is set, [renew the reservation](#renew-a-reservation) before periodEnd, or it ends then.
 
 ## Renew a reservation
@@ -206,7 +206,7 @@ await daytona.v2.reservations.renew(reservation.id, { idempotencyKey: `renew-${r
 
 > **Notes:**
 >
-> - **Prerequisites:** The reservation must be `active`, and the project that bought it must be within its monthly budget.
+> - **Prerequisites:** The reservation must be `active`, and the request must come from the project that bought it, while that project is within its monthly budget.
 > - **Effects:** The renewal extends the same reservation on the same Mac, so its model stays the same. It adds 24-hour periods, also to a reservation bought with a term.
 
 ## Automatic renewal
@@ -232,6 +232,7 @@ await daytona.v2.reservations.update(reservation.id, { autoRenew: false }) // [!
 
 > **Notes:**
 >
+> - **Prerequisites:** The request must come from the project that bought the reservation. After that project is deleted, another project can only turn the settings off.
 > - **Effects:** Automatic renewal buys one period near periodEnd, or one term of the same length for a reservation bought with a term. With it off, the reservation ends at periodEnd, and its paused persistent sandboxes are stopped before then.
 > - **Recovery:** If renewalError is set, [renew the reservation](#renew-a-reservation) before periodEnd, or it ends then.
 
@@ -256,6 +257,22 @@ await daytona.v2.reservations.update(reservation.id, { autoRenew: true, autoRene
 | --- | --- |
 | `autoRenew` | Turns automatic renewal on or off, which renews only while a sandbox on the Mac is running or paused.<br />**Default:** the current setting |
 | `autoRenewWhenEmpty` | Turns automatic renewal on or off for the periods when no sandbox on the Mac is running or paused.<br />**Default:** the current setting<br />**Only with:** autoRenew on |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must come from the project that bought the reservation. After that project is deleted, another project can only turn the settings off.
+
+### Replacement Mac
+
+A replacement Mac takes over an auto-renewing reservation whose Mac failed. When no replacement is free by the end of the period, the reservation waits for one instead of ending.
+
+| **Case**                                      | **What happens**                                                                                                      |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **The reservation waits**                     | The reservation waits up to 7 days after period_end. It takes no new sandboxes, and no renewal is charged.              |
+| **A replacement Mac takes the reservation**   | The reservation renews by the same rule as before. period_end moves later when the replacement takes the reservation shortly before or after period_end. |
+| **The renewal would be refused**              | The wait ends early, such as when the balance is too low.                                                             |
+| **Automatic renewal is turned off**           | The wait ends.                                                                                                        |
+| **Auto-reserve bought the reservation**       | The reservation does not wait, and ends at period_end.                                                               |
 
 ## Auto-reserve
 

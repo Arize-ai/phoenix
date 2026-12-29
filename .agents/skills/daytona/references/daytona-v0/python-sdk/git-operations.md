@@ -10,7 +10,6 @@
 
 
 
-
 Git operations are available through the `git` module of a sandbox. Operations run through the Daytona API, so your application works with repositories in a sandbox directly, without installing Git clients or executing shell commands inside it.
 
 The `git` module covers cloning repositories, checking status, managing branches, staging and committing changes, pushing and pulling with authentication, and inspecting commit history. For private GitHub repositories, prefer [named Secrets with Git over HTTPS](#use-secrets-for-private-github-repositories) instead of passing raw tokens to Git operations.
@@ -39,7 +38,7 @@ response = sandbox.process.exec(
 print(response.result)
 ```
 
-`GH_TOKEN` contains a placeholder, not the real token. Git sends it through HTTPS Basic authentication; Daytona substitutes it at the allowed host. Subsequent `git pull` and `git push` commands use the same helper. This does not support SSH, and it does not restrict which GitHub actions the token authorizes. See [HTTP Basic Auth](./secrets.md#http-basic-auth) and the [Flue example](https://www.daytona.io/docs/en/guides/flue/flue-autonomous-bug-fix-agent).
+`GH_TOKEN` contains a placeholder, not the real token. Git sends it through HTTPS Basic authentication; Daytona substitutes it at the allowed host. Subsequent `git pull` and `git push` commands use the same helper. This does not support SSH, and it does not restrict which GitHub actions the token authorizes. See [HTTP Basic Auth](./secrets.md#http-basic-auth) and the [Flue example](https://www.daytona.com/docs/guides/flue/flue-autonomous-bug-fix-agent).
 
 The SDK Git methods below are separate API operations. Passing a raw token as their `password` sends that value into sandbox Git tooling; it does not mount or resolve a named Secret. Their credential parameters are not a substitute for the mounted-placeholder workflow above.
 

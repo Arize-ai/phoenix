@@ -9,7 +9,6 @@
 
 
 
-
 Daytona provides preview URLs for accessing services running in your sandboxes. Any process listening for HTTP traffic on ports `1` - `65535` can be previewed through a generated URL.
 
 Daytona supports two types of preview URLs, each with a different authentication mechanism:
@@ -20,6 +19,7 @@ Daytona supports two types of preview URLs, each with a different authentication
 ## Authentication
 
 If a sandbox has its `public` property set to `true`, preview links are publicly accessible without authentication. Otherwise, authentication is required. The authentication mechanism depends on the preview URL type.
+
 > **Note:**
 > Standard and signed preview tokens are not interchangeable. The token from `get_preview_link()` is used as a preview access token (sent via the `x-daytona-preview-token` header). The token from `create_signed_preview_url()` is embedded in the URL itself: it cannot be used as a standard preview token, and vice versa.
 
@@ -42,6 +42,7 @@ The standard preview URL includes your sandbox ID in the URL and provides a sepa
 URL structure: `https://{port}-{sandboxId}.{previewDomain}`
 
 Use standard preview URLs for programmatic access and API integrations where you control the HTTP headers.
+
 > **Caution: The standard preview token is a sandbox-wide credential**
 > The token returned by `get_preview_link()` is not restricted to the port you requested it for. It authenticates any port of that sandbox, including the ports that control the sandbox itself: the web terminal on `22222`, the toolbox API on `2280`, and the screen recordings dashboard on `33333`. Anyone holding it can run commands in the sandbox and read or write its filesystem.
 >
@@ -69,6 +70,7 @@ The signed preview URL embeds the authentication token directly in the URL, elim
 - Minimum: `1` second
 - Maximum: `86,400` seconds (24 hours)
 - Recommended: `3600` seconds (1 hour)
+
 > **Tip:**
 > Always set the `expires_in_seconds` parameter explicitly. The default of 60 seconds is short due to security considerations. Most use cases should use at least 3600 (1 hour).
 
@@ -84,6 +86,7 @@ The token is embedded in the URL itself, so no additional headers are required:
 ```bash
 curl https://3000-<value>.{previewDomain}
 ```
+
 > **Tip:**
 > Port `22222` is used by the [web terminal](../platform/web-terminal.md) to access the terminal using preview URLs.
 

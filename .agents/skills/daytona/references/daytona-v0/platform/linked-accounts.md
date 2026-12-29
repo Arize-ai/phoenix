@@ -1,5 +1,4 @@
 
-
 Daytona supports linking user accounts from identity providers.
 
 - Google
@@ -8,13 +7,13 @@ Daytona supports linking user accounts from identity providers.
 ## Link account
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/user/account-settings) account settings
-2. Click <Button>Link Account</Button> next to the provider you want to link
+2. Click **Link Account** next to the provider you want to link
 3. Follow the prompts to link your account
 
 ## Unlink account
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/user/account-settings) account settings
-2. Click <Button>Unlink</Button> next to the provider you want to unlink
+2. Click **Unlink** next to the provider you want to unlink
 3. Follow the prompts to unlink your account
 
 ## See Also

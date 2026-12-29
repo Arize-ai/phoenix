@@ -4014,6 +4014,7 @@ enum GenerativeProviderKey {
   TOGETHER
   ZAI
   META
+  OPENROUTER
   TYPESAFE
 }
 
@@ -4227,6 +4228,7 @@ enum ModelProvider {
   TOGETHER
   ZAI
   META
+  OPENROUTER
   TYPESAFE
 }
 

@@ -11,7 +11,6 @@
 
 
 
-
 Agent tracing records what an agent does while it runs: each LLM call, each tool call, token usage, latency, and errors. The recorded data is sent to an agent tracing platform of your choice, where you can inspect individual runs, follow the steps an agent took, and find where it failed or slowed down.
 
 The agent runs inside a Daytona sandbox and sends traces directly to the platform over HTTPS. Daytona supplies the credentials, the network path, and the sandbox identity, so the agent can reach the platform without holding the credentials in plaintext and every trace can be matched to the sandbox that produced it.

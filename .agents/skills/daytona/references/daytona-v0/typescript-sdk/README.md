@@ -88,6 +88,7 @@ The WebSocket handshake carries `source` and `sdkVersion` query parameters, equi
 If the WebSocket connection cannot be established, for example when a proxy, firewall, or network policy blocks it, the SDK falls back to polling automatically. Connection setup runs in the background and never throws, so no error handling is required.
 
 ### Opt out of event streaming
+
 > **Caution: Deprecated**
 > Polling-only mode is deprecated and will be removed in a future release. Because the SDK falls back to polling automatically, opting out is only needed in environments that prohibit WebSocket connections by policy.
 
@@ -122,7 +123,7 @@ Some runtimes don't expose the full set of Node.js APIs (browsers and edge runti
 
 The TypeScript SDK reference documents the following modules:
 
-- [Charts](https://www.daytona.io/docs/en/typescript-sdk/charts)
+- [Charts](https://www.daytona.com/docs/v0/typescript-sdk/charts)
 - [CodeInterpreter](./code-interpreter.md)
 - [ComputerUse](./computer-use.md)
 - [Daytona](./daytona.md)

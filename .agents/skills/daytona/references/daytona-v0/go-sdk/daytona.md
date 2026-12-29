@@ -123,298 +123,297 @@ result, err := sandbox.Process.ExecuteCommand(ctx, "ls -la")
 
 ## Index
 
-- [Constants](https://www.daytona.io/docs/en<#constants>)
-- [Variables](https://www.daytona.io/docs/en<#variables>)
-- [type AccessibilityFindOptions](https://www.daytona.io/docs/en<#AccessibilityFindOptions>)
-- [type AccessibilityService](https://www.daytona.io/docs/en<#AccessibilityService>)
-  - [func NewAccessibilityService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*AccessibilityService](https://www.daytona.io/docs/en<#NewAccessibilityService>)
-  - [func \(a \*AccessibilityService\) FindNodes\(ctx context.Context, opts \*AccessibilityFindOptions\) \(\*toolbox.AccessibilityNodesResponse, error\)](https://www.daytona.io/docs/en<#AccessibilityService.FindNodes>)
-  - [func \(a \*AccessibilityService\) FocusNode\(ctx context.Context, id string\) error](https://www.daytona.io/docs/en<#AccessibilityService.FocusNode>)
-  - [func \(a \*AccessibilityService\) GetTree\(ctx context.Context, opts \*AccessibilityTreeOptions\) \(\*toolbox.AccessibilityTreeResponse, error\)](https://www.daytona.io/docs/en<#AccessibilityService.GetTree>)
-  - [func \(a \*AccessibilityService\) InvokeNode\(ctx context.Context, id string, action \*string\) error](https://www.daytona.io/docs/en<#AccessibilityService.InvokeNode>)
-  - [func \(a \*AccessibilityService\) SetNodeValue\(ctx context.Context, id string, value string\) error](https://www.daytona.io/docs/en<#AccessibilityService.SetNodeValue>)
-- [type AccessibilityTreeOptions](https://www.daytona.io/docs/en<#AccessibilityTreeOptions>)
-- [type Client](https://www.daytona.io/docs/en<#Client>)
-  - [func NewClient\(\) \(\*Client, error\)](https://www.daytona.io/docs/en<#NewClient>)
-  - [func NewClientWithConfig\(config \*types.DaytonaConfig\) \(\*Client, error\)](https://www.daytona.io/docs/en<#NewClientWithConfig>)
-  - [func \(c \*Client\) Close\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Client.Close>)
-  - [func \(c \*Client\) Create\(ctx context.Context, params any, opts ...func\(\*options.CreateSandbox\)\) \(\*Sandbox, error\)](https://www.daytona.io/docs/en<#Client.Create>)
-  - [func \(c \*Client\) Get\(ctx context.Context, sandboxIDOrName string\) \(\*Sandbox, error\)](https://www.daytona.io/docs/en<#Client.Get>)
-  - [func \(c \*Client\) List\(ctx context.Context, query \*ListSandboxesQuery\) \*SandboxIterator](https://www.daytona.io/docs/en<#Client.List>)
+- [Constants](<#constants>)
+- [Variables](<#variables>)
+- [type AccessibilityFindOptions](<#AccessibilityFindOptions>)
+- [type AccessibilityService](<#AccessibilityService>)
+  - [func NewAccessibilityService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*AccessibilityService](<#NewAccessibilityService>)
+  - [func \(a \*AccessibilityService\) FindNodes\(ctx context.Context, opts \*AccessibilityFindOptions\) \(\*toolbox.AccessibilityNodesResponse, error\)](<#AccessibilityService.FindNodes>)
+  - [func \(a \*AccessibilityService\) FocusNode\(ctx context.Context, id string\) error](<#AccessibilityService.FocusNode>)
+  - [func \(a \*AccessibilityService\) GetTree\(ctx context.Context, opts \*AccessibilityTreeOptions\) \(\*toolbox.AccessibilityTreeResponse, error\)](<#AccessibilityService.GetTree>)
+  - [func \(a \*AccessibilityService\) InvokeNode\(ctx context.Context, id string, action \*string\) error](<#AccessibilityService.InvokeNode>)
+  - [func \(a \*AccessibilityService\) SetNodeValue\(ctx context.Context, id string, value string\) error](<#AccessibilityService.SetNodeValue>)
+- [type AccessibilityTreeOptions](<#AccessibilityTreeOptions>)
+- [type Client](<#Client>)
+  - [func NewClient\(\) \(\*Client, error\)](<#NewClient>)
+  - [func NewClientWithConfig\(config \*types.DaytonaConfig\) \(\*Client, error\)](<#NewClientWithConfig>)
+  - [func \(c \*Client\) Close\(ctx context.Context\) error](<#Client.Close>)
+  - [func \(c \*Client\) Create\(ctx context.Context, params any, opts ...func\(\*options.CreateSandbox\)\) \(\*Sandbox, error\)](<#Client.Create>)
+  - [func \(c \*Client\) Get\(ctx context.Context, sandboxIDOrName string\) \(\*Sandbox, error\)](<#Client.Get>)
+  - [func \(c \*Client\) List\(ctx context.Context, query \*ListSandboxesQuery\) \*SandboxIterator](<#Client.List>)
   - [func \(c \*Client\) ListSeq\(ctx context.Context, query \*ListSandboxesQuery\) iter.Seq2\[\*Sandbox, error\]](<#Client.ListSeq>)
-- [type CodeInterpreterService](https://www.daytona.io/docs/en<#CodeInterpreterService>)
-  - [func NewCodeInterpreterService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*CodeInterpreterService](https://www.daytona.io/docs/en<#NewCodeInterpreterService>)
+- [type CodeInterpreterService](<#CodeInterpreterService>)
+  - [func NewCodeInterpreterService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*CodeInterpreterService](<#NewCodeInterpreterService>)
   - [func \(c \*CodeInterpreterService\) CreateContext\(ctx context.Context, cwd \*string\) \(map\[string\]any, error\)](<#CodeInterpreterService.CreateContext>)
-  - [func \(c \*CodeInterpreterService\) DeleteContext\(ctx context.Context, contextID string\) error](https://www.daytona.io/docs/en<#CodeInterpreterService.DeleteContext>)
+  - [func \(c \*CodeInterpreterService\) DeleteContext\(ctx context.Context, contextID string\) error](<#CodeInterpreterService.DeleteContext>)
   - [func \(c \*CodeInterpreterService\) ListContexts\(ctx context.Context\) \(\[\]map\[string\]any, error\)](<#CodeInterpreterService.ListContexts>)
-  - [func \(c \*CodeInterpreterService\) RunCode\(ctx context.Context, code string, opts ...func\(\*options.RunCode\)\) \(\*OutputChannels, error\)](https://www.daytona.io/docs/en<#CodeInterpreterService.RunCode>)
-- [type ComputerUseService](https://www.daytona.io/docs/en<#ComputerUseService>)
-  - [func NewComputerUseService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*ComputerUseService](https://www.daytona.io/docs/en<#NewComputerUseService>)
-  - [func \(c \*ComputerUseService\) Accessibility\(\) \*AccessibilityService](https://www.daytona.io/docs/en<#ComputerUseService.Accessibility>)
-  - [func \(c \*ComputerUseService\) Display\(\) \*DisplayService](https://www.daytona.io/docs/en<#ComputerUseService.Display>)
+  - [func \(c \*CodeInterpreterService\) RunCode\(ctx context.Context, code string, opts ...func\(\*options.RunCode\)\) \(\*OutputChannels, error\)](<#CodeInterpreterService.RunCode>)
+- [type ComputerUseService](<#ComputerUseService>)
+  - [func NewComputerUseService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*ComputerUseService](<#NewComputerUseService>)
+  - [func \(c \*ComputerUseService\) Accessibility\(\) \*AccessibilityService](<#ComputerUseService.Accessibility>)
+  - [func \(c \*ComputerUseService\) Display\(\) \*DisplayService](<#ComputerUseService.Display>)
   - [func \(c \*ComputerUseService\) GetStatus\(ctx context.Context\) \(map\[string\]any, error\)](<#ComputerUseService.GetStatus>)
-  - [func \(c \*ComputerUseService\) Keyboard\(\) \*KeyboardService](https://www.daytona.io/docs/en<#ComputerUseService.Keyboard>)
-  - [func \(c \*ComputerUseService\) Mouse\(\) \*MouseService](https://www.daytona.io/docs/en<#ComputerUseService.Mouse>)
-  - [func \(c \*ComputerUseService\) Recording\(\) \*RecordingService](https://www.daytona.io/docs/en<#ComputerUseService.Recording>)
-  - [func \(c \*ComputerUseService\) Screenshot\(\) \*ScreenshotService](https://www.daytona.io/docs/en<#ComputerUseService.Screenshot>)
-  - [func \(c \*ComputerUseService\) Start\(ctx context.Context\) error](https://www.daytona.io/docs/en<#ComputerUseService.Start>)
-  - [func \(c \*ComputerUseService\) Stop\(ctx context.Context\) error](https://www.daytona.io/docs/en<#ComputerUseService.Stop>)
-- [type DisplayService](https://www.daytona.io/docs/en<#DisplayService>)
-  - [func NewDisplayService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*DisplayService](https://www.daytona.io/docs/en<#NewDisplayService>)
+  - [func \(c \*ComputerUseService\) Keyboard\(\) \*KeyboardService](<#ComputerUseService.Keyboard>)
+  - [func \(c \*ComputerUseService\) Mouse\(\) \*MouseService](<#ComputerUseService.Mouse>)
+  - [func \(c \*ComputerUseService\) Recording\(\) \*RecordingService](<#ComputerUseService.Recording>)
+  - [func \(c \*ComputerUseService\) Screenshot\(\) \*ScreenshotService](<#ComputerUseService.Screenshot>)
+  - [func \(c \*ComputerUseService\) Start\(ctx context.Context\) error](<#ComputerUseService.Start>)
+  - [func \(c \*ComputerUseService\) Stop\(ctx context.Context\) error](<#ComputerUseService.Stop>)
+- [type DisplayService](<#DisplayService>)
+  - [func NewDisplayService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*DisplayService](<#NewDisplayService>)
   - [func \(d \*DisplayService\) GetInfo\(ctx context.Context\) \(map\[string\]any, error\)](<#DisplayService.GetInfo>)
   - [func \(d \*DisplayService\) GetWindows\(ctx context.Context\) \(map\[string\]any, error\)](<#DisplayService.GetWindows>)
-- [type DockerImage](https://www.daytona.io/docs/en<#DockerImage>)
-  - [func Base\(baseImage string\) \*DockerImage](https://www.daytona.io/docs/en<#Base>)
-  - [func DebianSlim\(pythonVersion \*string\) \*DockerImage](https://www.daytona.io/docs/en<#DebianSlim>)
-  - [func FromDockerfile\(dockerfile string\) \*DockerImage](https://www.daytona.io/docs/en<#FromDockerfile>)
-  - [func FromDockerfilePath\(path string, opts ...func\(\*options.FromDockerfilePath\)\) \(\*DockerImage, error\)](https://www.daytona.io/docs/en<#FromDockerfilePath>)
-  - [func \(img \*DockerImage\) Add\(source, destination string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.Add>)
-  - [func \(img \*DockerImage\) AddLocalDir\(localPath, remotePath string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.AddLocalDir>)
-  - [func \(img \*DockerImage\) AddLocalFile\(localPath, remotePath string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.AddLocalFile>)
+- [type DockerImage](<#DockerImage>)
+  - [func Base\(baseImage string\) \*DockerImage](<#Base>)
+  - [func DebianSlim\(pythonVersion \*string\) \*DockerImage](<#DebianSlim>)
+  - [func FromDockerfile\(dockerfile string\) \*DockerImage](<#FromDockerfile>)
+  - [func FromDockerfilePath\(path string, opts ...func\(\*options.FromDockerfilePath\)\) \(\*DockerImage, error\)](<#FromDockerfilePath>)
+  - [func \(img \*DockerImage\) Add\(source, destination string\) \*DockerImage](<#DockerImage.Add>)
+  - [func \(img \*DockerImage\) AddLocalDir\(localPath, remotePath string\) \*DockerImage](<#DockerImage.AddLocalDir>)
+  - [func \(img \*DockerImage\) AddLocalFile\(localPath, remotePath string\) \*DockerImage](<#DockerImage.AddLocalFile>)
   - [func \(img \*DockerImage\) AptGet\(packages \[\]string\) \*DockerImage](<#DockerImage.AptGet>)
   - [func \(img \*DockerImage\) Cmd\(cmd \[\]string\) \*DockerImage](<#DockerImage.Cmd>)
   - [func \(img \*DockerImage\) Contexts\(\) \[\]DockerImageContext](<#DockerImage.Contexts>)
-  - [func \(img \*DockerImage\) Copy\(source, destination string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.Copy>)
-  - [func \(img \*DockerImage\) Dockerfile\(\) string](https://www.daytona.io/docs/en<#DockerImage.Dockerfile>)
+  - [func \(img \*DockerImage\) Copy\(source, destination string\) \*DockerImage](<#DockerImage.Copy>)
+  - [func \(img \*DockerImage\) Dockerfile\(\) string](<#DockerImage.Dockerfile>)
   - [func \(img \*DockerImage\) Entrypoint\(cmd \[\]string\) \*DockerImage](<#DockerImage.Entrypoint>)
-  - [func \(img \*DockerImage\) Env\(key, value string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.Env>)
+  - [func \(img \*DockerImage\) Env\(key, value string\) \*DockerImage](<#DockerImage.Env>)
   - [func \(img \*DockerImage\) Expose\(ports \[\]int\) \*DockerImage](<#DockerImage.Expose>)
-  - [func \(img \*DockerImage\) Label\(key, value string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.Label>)
+  - [func \(img \*DockerImage\) Label\(key, value string\) \*DockerImage](<#DockerImage.Label>)
   - [func \(img \*DockerImage\) PipInstall\(packages \[\]string, opts ...func\(\*options.PipInstall\)\) \*DockerImage](<#DockerImage.PipInstall>)
-  - [func \(img \*DockerImage\) Run\(command string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.Run>)
-  - [func \(img \*DockerImage\) User\(username string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.User>)
+  - [func \(img \*DockerImage\) Run\(command string\) \*DockerImage](<#DockerImage.Run>)
+  - [func \(img \*DockerImage\) User\(username string\) \*DockerImage](<#DockerImage.User>)
   - [func \(img \*DockerImage\) Volume\(paths \[\]string\) \*DockerImage](<#DockerImage.Volume>)
-  - [func \(img \*DockerImage\) Workdir\(path string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.Workdir>)
-- [type DockerImageContext](https://www.daytona.io/docs/en<#DockerImageContext>)
-- [type DownloadProgress](https://www.daytona.io/docs/en<#DownloadProgress>)
-- [type DownloadStreamOption](https://www.daytona.io/docs/en<#DownloadStreamOption>)
-  - [func WithDownloadProgress\(fn func\(DownloadProgress\)\) DownloadStreamOption](https://www.daytona.io/docs/en<#WithDownloadProgress>)
-- [type FileSystemService](https://www.daytona.io/docs/en<#FileSystemService>)
-  - [func NewFileSystemService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*FileSystemService](https://www.daytona.io/docs/en<#NewFileSystemService>)
-  - [func \(f \*FileSystemService\) CreateFolder\(ctx context.Context, path string, opts ...func\(\*options.CreateFolder\)\) error](https://www.daytona.io/docs/en<#FileSystemService.CreateFolder>)
-  - [func \(f \*FileSystemService\) DeleteFile\(ctx context.Context, path string, recursive bool\) error](https://www.daytona.io/docs/en<#FileSystemService.DeleteFile>)
+  - [func \(img \*DockerImage\) Workdir\(path string\) \*DockerImage](<#DockerImage.Workdir>)
+- [type DockerImageContext](<#DockerImageContext>)
+- [type DownloadProgress](<#DownloadProgress>)
+- [type DownloadStreamOption](<#DownloadStreamOption>)
+  - [func WithDownloadProgress\(fn func\(DownloadProgress\)\) DownloadStreamOption](<#WithDownloadProgress>)
+- [type FileSystemService](<#FileSystemService>)
+  - [func NewFileSystemService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*FileSystemService](<#NewFileSystemService>)
+  - [func \(f \*FileSystemService\) CreateFolder\(ctx context.Context, path string, opts ...func\(\*options.CreateFolder\)\) error](<#FileSystemService.CreateFolder>)
+  - [func \(f \*FileSystemService\) DeleteFile\(ctx context.Context, path string, recursive bool\) error](<#FileSystemService.DeleteFile>)
   - [func \(f \*FileSystemService\) DownloadFile\(ctx context.Context, remotePath string, localPath \*string\) \(\[\]byte, error\)](<#FileSystemService.DownloadFile>)
-  - [func \(f \*FileSystemService\) DownloadFileStream\(ctx context.Context, remotePath string, opts ...DownloadStreamOption\) \(io.ReadCloser, error\)](https://www.daytona.io/docs/en<#FileSystemService.DownloadFileStream>)
-  - [func \(f \*FileSystemService\) FindFiles\(ctx context.Context, path, pattern string\) \(any, error\)](https://www.daytona.io/docs/en<#FileSystemService.FindFiles>)
-  - [func \(f \*FileSystemService\) GetFileInfo\(ctx context.Context, path string\) \(\*types.FileInfo, error\)](https://www.daytona.io/docs/en<#FileSystemService.GetFileInfo>)
+  - [func \(f \*FileSystemService\) DownloadFileStream\(ctx context.Context, remotePath string, opts ...DownloadStreamOption\) \(io.ReadCloser, error\)](<#FileSystemService.DownloadFileStream>)
+  - [func \(f \*FileSystemService\) FindFiles\(ctx context.Context, path, pattern string\) \(any, error\)](<#FileSystemService.FindFiles>)
+  - [func \(f \*FileSystemService\) GetFileInfo\(ctx context.Context, path string\) \(\*types.FileInfo, error\)](<#FileSystemService.GetFileInfo>)
   - [func \(f \*FileSystemService\) ListFiles\(ctx context.Context, path string, opts ...func\(\*options.ListFiles\)\) \(\[\]\*types.FileInfo, error\)](<#FileSystemService.ListFiles>)
-  - [func \(f \*FileSystemService\) MoveFiles\(ctx context.Context, source, destination string\) error](https://www.daytona.io/docs/en<#FileSystemService.MoveFiles>)
+  - [func \(f \*FileSystemService\) MoveFiles\(ctx context.Context, source, destination string\) error](<#FileSystemService.MoveFiles>)
   - [func \(f \*FileSystemService\) ReplaceInFiles\(ctx context.Context, files \[\]string, pattern, newValue string\) \(any, error\)](<#FileSystemService.ReplaceInFiles>)
-  - [func \(f \*FileSystemService\) SearchFiles\(ctx context.Context, path, pattern string\) \(any, error\)](https://www.daytona.io/docs/en<#FileSystemService.SearchFiles>)
-  - [func \(f \*FileSystemService\) SetFilePermissions\(ctx context.Context, path string, opts ...func\(\*options.SetFilePermissions\)\) error](https://www.daytona.io/docs/en<#FileSystemService.SetFilePermissions>)
-  - [func \(f \*FileSystemService\) UploadFile\(ctx context.Context, source any, destination string\) error](https://www.daytona.io/docs/en<#FileSystemService.UploadFile>)
-  - [func \(f \*FileSystemService\) UploadFileStream\(ctx context.Context, source io.Reader, remotePath string, opts ...UploadStreamOption\) error](https://www.daytona.io/docs/en<#FileSystemService.UploadFileStream>)
-- [type GitService](https://www.daytona.io/docs/en<#GitService>)
-  - [func NewGitService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*GitService](https://www.daytona.io/docs/en<#NewGitService>)
+  - [func \(f \*FileSystemService\) SearchFiles\(ctx context.Context, path, pattern string\) \(any, error\)](<#FileSystemService.SearchFiles>)
+  - [func \(f \*FileSystemService\) SetFilePermissions\(ctx context.Context, path string, opts ...func\(\*options.SetFilePermissions\)\) error](<#FileSystemService.SetFilePermissions>)
+  - [func \(f \*FileSystemService\) UploadFile\(ctx context.Context, source any, destination string\) error](<#FileSystemService.UploadFile>)
+  - [func \(f \*FileSystemService\) UploadFileStream\(ctx context.Context, source io.Reader, remotePath string, opts ...UploadStreamOption\) error](<#FileSystemService.UploadFileStream>)
+- [type GitService](<#GitService>)
+  - [func NewGitService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*GitService](<#NewGitService>)
   - [func \(g \*GitService\) Add\(ctx context.Context, path string, files \[\]string\) error](<#GitService.Add>)
   - [func \(g \*GitService\) Branches\(ctx context.Context, path string\) \(\[\]string, error\)](<#GitService.Branches>)
-  - [func \(g \*GitService\) Checkout\(ctx context.Context, path, name string\) error](https://www.daytona.io/docs/en<#GitService.Checkout>)
-  - [func \(g \*GitService\) Clone\(ctx context.Context, url, path string, opts ...func\(\*options.GitClone\)\) error](https://www.daytona.io/docs/en<#GitService.Clone>)
-  - [func \(g \*GitService\) Commit\(ctx context.Context, path, message, author, email string, opts ...func\(\*options.GitCommit\)\) \(\*types.GitCommitResponse, error\)](https://www.daytona.io/docs/en<#GitService.Commit>)
-  - [func \(g \*GitService\) ConfigureUser\(ctx context.Context, name, email string, opts ...func\(\*options.GitConfig\)\) error](https://www.daytona.io/docs/en<#GitService.ConfigureUser>)
-  - [func \(g \*GitService\) CreateBranch\(ctx context.Context, path, name string\) error](https://www.daytona.io/docs/en<#GitService.CreateBranch>)
-  - [func \(g \*GitService\) DangerouslyAuthenticate\(ctx context.Context, username, password string, opts ...func\(\*options.GitAuthenticate\)\) error](https://www.daytona.io/docs/en<#GitService.DangerouslyAuthenticate>)
-  - [func \(g \*GitService\) DeleteBranch\(ctx context.Context, path, name string, opts ...func\(\*options.GitDeleteBranch\)\) error](https://www.daytona.io/docs/en<#GitService.DeleteBranch>)
-  - [func \(g \*GitService\) GetConfig\(ctx context.Context, key string, opts ...func\(\*options.GitConfig\)\) \(string, error\)](https://www.daytona.io/docs/en<#GitService.GetConfig>)
-  - [func \(g \*GitService\) Init\(ctx context.Context, path string, opts ...func\(\*options.GitInit\)\) error](https://www.daytona.io/docs/en<#GitService.Init>)
-  - [func \(g \*GitService\) Pull\(ctx context.Context, path string, opts ...func\(\*options.GitPull\)\) error](https://www.daytona.io/docs/en<#GitService.Pull>)
-  - [func \(g \*GitService\) Push\(ctx context.Context, path string, opts ...func\(\*options.GitPush\)\) error](https://www.daytona.io/docs/en<#GitService.Push>)
-  - [func \(g \*GitService\) RemoteAdd\(ctx context.Context, path, name, url string, opts ...func\(\*options.GitRemoteAdd\)\) error](https://www.daytona.io/docs/en<#GitService.RemoteAdd>)
-  - [func \(g \*GitService\) RemoteGet\(ctx context.Context, path, name string\) \(string, error\)](https://www.daytona.io/docs/en<#GitService.RemoteGet>)
+  - [func \(g \*GitService\) Checkout\(ctx context.Context, path, name string\) error](<#GitService.Checkout>)
+  - [func \(g \*GitService\) Clone\(ctx context.Context, url, path string, opts ...func\(\*options.GitClone\)\) error](<#GitService.Clone>)
+  - [func \(g \*GitService\) Commit\(ctx context.Context, path, message, author, email string, opts ...func\(\*options.GitCommit\)\) \(\*types.GitCommitResponse, error\)](<#GitService.Commit>)
+  - [func \(g \*GitService\) ConfigureUser\(ctx context.Context, name, email string, opts ...func\(\*options.GitConfig\)\) error](<#GitService.ConfigureUser>)
+  - [func \(g \*GitService\) CreateBranch\(ctx context.Context, path, name string\) error](<#GitService.CreateBranch>)
+  - [func \(g \*GitService\) DangerouslyAuthenticate\(ctx context.Context, username, password string, opts ...func\(\*options.GitAuthenticate\)\) error](<#GitService.DangerouslyAuthenticate>)
+  - [func \(g \*GitService\) DeleteBranch\(ctx context.Context, path, name string, opts ...func\(\*options.GitDeleteBranch\)\) error](<#GitService.DeleteBranch>)
+  - [func \(g \*GitService\) GetConfig\(ctx context.Context, key string, opts ...func\(\*options.GitConfig\)\) \(string, error\)](<#GitService.GetConfig>)
+  - [func \(g \*GitService\) Init\(ctx context.Context, path string, opts ...func\(\*options.GitInit\)\) error](<#GitService.Init>)
+  - [func \(g \*GitService\) Pull\(ctx context.Context, path string, opts ...func\(\*options.GitPull\)\) error](<#GitService.Pull>)
+  - [func \(g \*GitService\) Push\(ctx context.Context, path string, opts ...func\(\*options.GitPush\)\) error](<#GitService.Push>)
+  - [func \(g \*GitService\) RemoteAdd\(ctx context.Context, path, name, url string, opts ...func\(\*options.GitRemoteAdd\)\) error](<#GitService.RemoteAdd>)
+  - [func \(g \*GitService\) RemoteGet\(ctx context.Context, path, name string\) \(string, error\)](<#GitService.RemoteGet>)
   - [func \(g \*GitService\) Remotes\(ctx context.Context, path string\) \(\[\]types.GitRemote, error\)](<#GitService.Remotes>)
-  - [func \(g \*GitService\) Reset\(ctx context.Context, path string, opts ...func\(\*options.GitReset\)\) error](https://www.daytona.io/docs/en<#GitService.Reset>)
+  - [func \(g \*GitService\) Reset\(ctx context.Context, path string, opts ...func\(\*options.GitReset\)\) error](<#GitService.Reset>)
   - [func \(g \*GitService\) Restore\(ctx context.Context, path string, files \[\]string, opts ...func\(\*options.GitRestore\)\) error](<#GitService.Restore>)
-  - [func \(g \*GitService\) SetConfig\(ctx context.Context, key, value string, opts ...func\(\*options.GitConfig\)\) error](https://www.daytona.io/docs/en<#GitService.SetConfig>)
-  - [func \(g \*GitService\) Status\(ctx context.Context, path string\) \(\*types.GitStatus, error\)](https://www.daytona.io/docs/en<#GitService.Status>)
-- [type KeyboardService](https://www.daytona.io/docs/en<#KeyboardService>)
-  - [func NewKeyboardService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*KeyboardService](https://www.daytona.io/docs/en<#NewKeyboardService>)
-  - [func \(k \*KeyboardService\) Hotkey\(ctx context.Context, keys string\) error](https://www.daytona.io/docs/en<#KeyboardService.Hotkey>)
-  - [func \(k \*KeyboardService\) KeyDown\(ctx context.Context, key string\) error](https://www.daytona.io/docs/en<#KeyboardService.KeyDown>)
-  - [func \(k \*KeyboardService\) KeyUp\(ctx context.Context, key string\) error](https://www.daytona.io/docs/en<#KeyboardService.KeyUp>)
+  - [func \(g \*GitService\) SetConfig\(ctx context.Context, key, value string, opts ...func\(\*options.GitConfig\)\) error](<#GitService.SetConfig>)
+  - [func \(g \*GitService\) Status\(ctx context.Context, path string\) \(\*types.GitStatus, error\)](<#GitService.Status>)
+- [type KeyboardService](<#KeyboardService>)
+  - [func NewKeyboardService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*KeyboardService](<#NewKeyboardService>)
+  - [func \(k \*KeyboardService\) Hotkey\(ctx context.Context, keys string\) error](<#KeyboardService.Hotkey>)
+  - [func \(k \*KeyboardService\) KeyDown\(ctx context.Context, key string\) error](<#KeyboardService.KeyDown>)
+  - [func \(k \*KeyboardService\) KeyUp\(ctx context.Context, key string\) error](<#KeyboardService.KeyUp>)
   - [func \(k \*KeyboardService\) Press\(ctx context.Context, key string, modifiers \[\]string\) error](<#KeyboardService.Press>)
-  - [func \(k \*KeyboardService\) Type\(ctx context.Context, text string, delay \*int\) error](https://www.daytona.io/docs/en<#KeyboardService.Type>)
-- [type ListSandboxesQuery](https://www.daytona.io/docs/en<#ListSandboxesQuery>)
-- [type ListSnapshotsQuery](https://www.daytona.io/docs/en<#ListSnapshotsQuery>)
-- [type LspServerService](https://www.daytona.io/docs/en<#LspServerService>)
-  - [func NewLspServerService\(toolboxClient \*toolbox.APIClient, languageID types.LspLanguageID, projectPath string, otel \*otelState\) \*LspServerService](https://www.daytona.io/docs/en<#NewLspServerService>)
-  - [func \(l \*LspServerService\) Completions\(ctx context.Context, path string, position types.Position\) \(any, error\)](https://www.daytona.io/docs/en<#LspServerService.Completions>)
-  - [func \(l \*LspServerService\) DidClose\(ctx context.Context, path string\) error](https://www.daytona.io/docs/en<#LspServerService.DidClose>)
-  - [func \(l \*LspServerService\) DidOpen\(ctx context.Context, path string\) error](https://www.daytona.io/docs/en<#LspServerService.DidOpen>)
+  - [func \(k \*KeyboardService\) Type\(ctx context.Context, text string, delay \*int\) error](<#KeyboardService.Type>)
+- [type ListSandboxesQuery](<#ListSandboxesQuery>)
+- [type ListSnapshotsQuery](<#ListSnapshotsQuery>)
+- [type LspServerService](<#LspServerService>)
+  - [func NewLspServerService\(toolboxClient \*toolbox.APIClient, languageID types.LspLanguageID, projectPath string, otel \*otelState\) \*LspServerService](<#NewLspServerService>)
+  - [func \(l \*LspServerService\) Completions\(ctx context.Context, path string, position types.Position\) \(any, error\)](<#LspServerService.Completions>)
+  - [func \(l \*LspServerService\) DidClose\(ctx context.Context, path string\) error](<#LspServerService.DidClose>)
+  - [func \(l \*LspServerService\) DidOpen\(ctx context.Context, path string\) error](<#LspServerService.DidOpen>)
   - [func \(l \*LspServerService\) DocumentSymbols\(ctx context.Context, path string\) \(\[\]any, error\)](<#LspServerService.DocumentSymbols>)
   - [func \(l \*LspServerService\) SandboxSymbols\(ctx context.Context, query string\) \(\[\]any, error\)](<#LspServerService.SandboxSymbols>)
-  - [func \(l \*LspServerService\) Start\(ctx context.Context\) error](https://www.daytona.io/docs/en<#LspServerService.Start>)
-  - [func \(l \*LspServerService\) Stop\(ctx context.Context\) error](https://www.daytona.io/docs/en<#LspServerService.Stop>)
-- [type MouseClickOption](https://www.daytona.io/docs/en<#MouseClickOption>)
-  - [func WithClickModifiers\(modifiers ...string\) MouseClickOption](https://www.daytona.io/docs/en<#WithClickModifiers>)
-  - [func WithClicks\(clicks int\) MouseClickOption](https://www.daytona.io/docs/en<#WithClicks>)
-- [type MouseDragOption](https://www.daytona.io/docs/en<#MouseDragOption>)
-  - [func WithDragModifiers\(modifiers ...string\) MouseDragOption](https://www.daytona.io/docs/en<#WithDragModifiers>)
-- [type MouseScrollOption](https://www.daytona.io/docs/en<#MouseScrollOption>)
-  - [func WithScrollModifiers\(modifiers ...string\) MouseScrollOption](https://www.daytona.io/docs/en<#WithScrollModifiers>)
-- [type MouseService](https://www.daytona.io/docs/en<#MouseService>)
-  - [func NewMouseService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*MouseService](https://www.daytona.io/docs/en<#NewMouseService>)
+  - [func \(l \*LspServerService\) Start\(ctx context.Context\) error](<#LspServerService.Start>)
+  - [func \(l \*LspServerService\) Stop\(ctx context.Context\) error](<#LspServerService.Stop>)
+- [type MouseClickOption](<#MouseClickOption>)
+  - [func WithClickModifiers\(modifiers ...string\) MouseClickOption](<#WithClickModifiers>)
+  - [func WithClicks\(clicks int\) MouseClickOption](<#WithClicks>)
+- [type MouseDragOption](<#MouseDragOption>)
+  - [func WithDragModifiers\(modifiers ...string\) MouseDragOption](<#WithDragModifiers>)
+- [type MouseScrollOption](<#MouseScrollOption>)
+  - [func WithScrollModifiers\(modifiers ...string\) MouseScrollOption](<#WithScrollModifiers>)
+- [type MouseService](<#MouseService>)
+  - [func NewMouseService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*MouseService](<#NewMouseService>)
   - [func \(m \*MouseService\) Click\(ctx context.Context, x, y int, button \*string, double \*bool, opts ...MouseClickOption\) \(map\[string\]any, error\)](<#MouseService.Click>)
   - [func \(m \*MouseService\) Down\(ctx context.Context, button \*string, x, y \*int\) \(map\[string\]any, error\)](<#MouseService.Down>)
   - [func \(m \*MouseService\) Drag\(ctx context.Context, startX, startY, endX, endY int, button \*string, opts ...MouseDragOption\) \(map\[string\]any, error\)](<#MouseService.Drag>)
   - [func \(m \*MouseService\) GetPosition\(ctx context.Context\) \(map\[string\]any, error\)](<#MouseService.GetPosition>)
   - [func \(m \*MouseService\) Move\(ctx context.Context, x, y int\) \(map\[string\]any, error\)](<#MouseService.Move>)
-  - [func \(m \*MouseService\) Scroll\(ctx context.Context, x, y int, direction string, amount \*int, opts ...MouseScrollOption\) \(bool, error\)](https://www.daytona.io/docs/en<#MouseService.Scroll>)
+  - [func \(m \*MouseService\) Scroll\(ctx context.Context, x, y int, direction string, amount \*int, opts ...MouseScrollOption\) \(bool, error\)](<#MouseService.Scroll>)
   - [func \(m \*MouseService\) Up\(ctx context.Context, button \*string, x, y \*int\) \(map\[string\]any, error\)](<#MouseService.Up>)
-- [type NodeErrors](https://www.daytona.io/docs/en<#NodeErrors>)
-  - [func \(e \*NodeErrors\) Error\(\) string](https://www.daytona.io/docs/en<#NodeErrors.Error>)
+- [type NodeErrors](<#NodeErrors>)
+  - [func \(e \*NodeErrors\) Error\(\) string](<#NodeErrors.Error>)
   - [func \(e \*NodeErrors\) Unwrap\(\) \[\]error](<#NodeErrors.Unwrap>)
-- [type NodeResources](https://www.daytona.io/docs/en<#NodeResources>)
-- [type OutputChannels](https://www.daytona.io/docs/en<#OutputChannels>)
-- [type ProcessService](https://www.daytona.io/docs/en<#ProcessService>)
-  - [func NewProcessService\(toolboxClient \*toolbox.APIClient, otel \*otelState, language types.CodeLanguage\) \*ProcessService](https://www.daytona.io/docs/en<#NewProcessService>)
-  - [func \(p \*ProcessService\) CodeRun\(ctx context.Context, code string, opts ...func\(\*options.CodeRun\)\) \(\*types.ExecuteResponse, error\)](https://www.daytona.io/docs/en<#ProcessService.CodeRun>)
-  - [func \(p \*ProcessService\) ConnectPty\(ctx context.Context, sessionID string\) \(\*PtyHandle, error\)](https://www.daytona.io/docs/en<#ProcessService.ConnectPty>)
-  - [func \(p \*ProcessService\) CreatePty\(ctx context.Context, id string, opts ...func\(\*options.CreatePty\)\) \(\*PtyHandle, error\)](https://www.daytona.io/docs/en<#ProcessService.CreatePty>)
-  - [func \(p \*ProcessService\) CreatePtySession\(ctx context.Context, id string, opts ...func\(\*options.PtySession\)\) \(\*types.PtySessionInfo, error\)](https://www.daytona.io/docs/en<#ProcessService.CreatePtySession>)
-  - [func \(p \*ProcessService\) CreateSession\(ctx context.Context, sessionID string\) error](https://www.daytona.io/docs/en<#ProcessService.CreateSession>)
-  - [func \(p \*ProcessService\) DeleteSession\(ctx context.Context, sessionID string\) error](https://www.daytona.io/docs/en<#ProcessService.DeleteSession>)
-  - [func \(p \*ProcessService\) ExecuteCommand\(ctx context.Context, command string, opts ...func\(\*options.ExecuteCommand\)\) \(\*types.ExecuteResponse, error\)](https://www.daytona.io/docs/en<#ProcessService.ExecuteCommand>)
+- [type NodeResources](<#NodeResources>)
+- [type OutputChannels](<#OutputChannels>)
+- [type ProcessService](<#ProcessService>)
+  - [func NewProcessService\(toolboxClient \*toolbox.APIClient, otel \*otelState, language types.CodeLanguage\) \*ProcessService](<#NewProcessService>)
+  - [func \(p \*ProcessService\) CodeRun\(ctx context.Context, code string, opts ...func\(\*options.CodeRun\)\) \(\*types.ExecuteResponse, error\)](<#ProcessService.CodeRun>)
+  - [func \(p \*ProcessService\) ConnectPty\(ctx context.Context, sessionID string\) \(\*PtyHandle, error\)](<#ProcessService.ConnectPty>)
+  - [func \(p \*ProcessService\) CreatePty\(ctx context.Context, id string, opts ...func\(\*options.CreatePty\)\) \(\*PtyHandle, error\)](<#ProcessService.CreatePty>)
+  - [func \(p \*ProcessService\) CreatePtySession\(ctx context.Context, id string, opts ...func\(\*options.PtySession\)\) \(\*types.PtySessionInfo, error\)](<#ProcessService.CreatePtySession>)
+  - [func \(p \*ProcessService\) CreateSession\(ctx context.Context, sessionID string\) error](<#ProcessService.CreateSession>)
+  - [func \(p \*ProcessService\) DeleteSession\(ctx context.Context, sessionID string\) error](<#ProcessService.DeleteSession>)
+  - [func \(p \*ProcessService\) ExecuteCommand\(ctx context.Context, command string, opts ...func\(\*options.ExecuteCommand\)\) \(\*types.ExecuteResponse, error\)](<#ProcessService.ExecuteCommand>)
   - [func \(p \*ProcessService\) ExecuteSessionCommand\(ctx context.Context, sessionID, command string, runAsync bool, suppressInputEcho bool\) \(map\[string\]any, error\)](<#ProcessService.ExecuteSessionCommand>)
-  - [func \(p \*ProcessService\) GetEntrypointLogs\(ctx context.Context\) \(\*toolbox.SessionCommandLogsResponse, error\)](https://www.daytona.io/docs/en<#ProcessService.GetEntrypointLogs>)
-  - [func \(p \*ProcessService\) GetEntrypointLogsStream\(ctx context.Context, stdout, stderr chan\<\- string\) error](https://www.daytona.io/docs/en<#ProcessService.GetEntrypointLogsStream>)
-  - [func \(p \*ProcessService\) GetEntrypointSession\(ctx context.Context\) \(\*toolbox.Session, error\)](https://www.daytona.io/docs/en<#ProcessService.GetEntrypointSession>)
-  - [func \(p \*ProcessService\) GetPtySessionInfo\(ctx context.Context, sessionID string\) \(\*types.PtySessionInfo, error\)](https://www.daytona.io/docs/en<#ProcessService.GetPtySessionInfo>)
+  - [func \(p \*ProcessService\) GetEntrypointLogs\(ctx context.Context\) \(\*toolbox.SessionCommandLogsResponse, error\)](<#ProcessService.GetEntrypointLogs>)
+  - [func \(p \*ProcessService\) GetEntrypointLogsStream\(ctx context.Context, stdout, stderr chan\<\- string\) error](<#ProcessService.GetEntrypointLogsStream>)
+  - [func \(p \*ProcessService\) GetEntrypointSession\(ctx context.Context\) \(\*toolbox.Session, error\)](<#ProcessService.GetEntrypointSession>)
+  - [func \(p \*ProcessService\) GetPtySessionInfo\(ctx context.Context, sessionID string\) \(\*types.PtySessionInfo, error\)](<#ProcessService.GetPtySessionInfo>)
   - [func \(p \*ProcessService\) GetSession\(ctx context.Context, sessionID string\) \(map\[string\]any, error\)](<#ProcessService.GetSession>)
   - [func \(p \*ProcessService\) GetSessionCommand\(ctx context.Context, sessionID, commandID string\) \(map\[string\]any, error\)](<#ProcessService.GetSessionCommand>)
-  - [func \(p \*ProcessService\) GetSessionCommandLogs\(ctx context.Context, sessionID, commandID string\) \(\*toolbox.SessionCommandLogsResponse, error\)](https://www.daytona.io/docs/en<#ProcessService.GetSessionCommandLogs>)
-  - [func \(p \*ProcessService\) GetSessionCommandLogsStream\(ctx context.Context, sessionID, commandID string, stdout, stderr chan\<\- string\) error](https://www.daytona.io/docs/en<#ProcessService.GetSessionCommandLogsStream>)
-  - [func \(p \*ProcessService\) KillPtySession\(ctx context.Context, sessionID string\) error](https://www.daytona.io/docs/en<#ProcessService.KillPtySession>)
+  - [func \(p \*ProcessService\) GetSessionCommandLogs\(ctx context.Context, sessionID, commandID string\) \(\*toolbox.SessionCommandLogsResponse, error\)](<#ProcessService.GetSessionCommandLogs>)
+  - [func \(p \*ProcessService\) GetSessionCommandLogsStream\(ctx context.Context, sessionID, commandID string, stdout, stderr chan\<\- string\) error](<#ProcessService.GetSessionCommandLogsStream>)
+  - [func \(p \*ProcessService\) KillPtySession\(ctx context.Context, sessionID string\) error](<#ProcessService.KillPtySession>)
   - [func \(p \*ProcessService\) ListPtySessions\(ctx context.Context\) \(\[\]\*types.PtySessionInfo, error\)](<#ProcessService.ListPtySessions>)
   - [func \(p \*ProcessService\) ListSessions\(ctx context.Context\) \(\[\]map\[string\]any, error\)](<#ProcessService.ListSessions>)
-  - [func \(p \*ProcessService\) ResizePtySession\(ctx context.Context, sessionID string, ptySize types.PtySize\) \(\*types.PtySessionInfo, error\)](https://www.daytona.io/docs/en<#ProcessService.ResizePtySession>)
-- [type PtyHandle](https://www.daytona.io/docs/en<#PtyHandle>)
+  - [func \(p \*ProcessService\) ResizePtySession\(ctx context.Context, sessionID string, ptySize types.PtySize\) \(\*types.PtySessionInfo, error\)](<#ProcessService.ResizePtySession>)
+- [type PtyHandle](<#PtyHandle>)
   - [func \(h \*PtyHandle\) DataChan\(\) \<\-chan \[\]byte](<#PtyHandle.DataChan>)
-  - [func \(h \*PtyHandle\) Disconnect\(\) error](https://www.daytona.io/docs/en<#PtyHandle.Disconnect>)
-  - [func \(h \*PtyHandle\) Error\(\) \*string](https://www.daytona.io/docs/en<#PtyHandle.Error>)
-  - [func \(h \*PtyHandle\) ExitCode\(\) \*int](https://www.daytona.io/docs/en<#PtyHandle.ExitCode>)
-  - [func \(h \*PtyHandle\) IsConnected\(\) bool](https://www.daytona.io/docs/en<#PtyHandle.IsConnected>)
-  - [func \(h \*PtyHandle\) Kill\(ctx context.Context\) error](https://www.daytona.io/docs/en<#PtyHandle.Kill>)
+  - [func \(h \*PtyHandle\) Disconnect\(\) error](<#PtyHandle.Disconnect>)
+  - [func \(h \*PtyHandle\) Error\(\) \*string](<#PtyHandle.Error>)
+  - [func \(h \*PtyHandle\) ExitCode\(\) \*int](<#PtyHandle.ExitCode>)
+  - [func \(h \*PtyHandle\) IsConnected\(\) bool](<#PtyHandle.IsConnected>)
+  - [func \(h \*PtyHandle\) Kill\(ctx context.Context\) error](<#PtyHandle.Kill>)
   - [func \(h \*PtyHandle\) Read\(p \[\]byte\) \(n int, err error\)](<#PtyHandle.Read>)
-  - [func \(h \*PtyHandle\) Resize\(ctx context.Context, cols, rows int\) \(\*types.PtySessionInfo, error\)](https://www.daytona.io/docs/en<#PtyHandle.Resize>)
+  - [func \(h \*PtyHandle\) Resize\(ctx context.Context, cols, rows int\) \(\*types.PtySessionInfo, error\)](<#PtyHandle.Resize>)
   - [func \(h \*PtyHandle\) SendInput\(data \[\]byte\) error](<#PtyHandle.SendInput>)
-  - [func \(h \*PtyHandle\) SessionID\(\) string](https://www.daytona.io/docs/en<#PtyHandle.SessionID>)
-  - [func \(h \*PtyHandle\) Wait\(ctx context.Context\) \(\*types.PtyResult, error\)](https://www.daytona.io/docs/en<#PtyHandle.Wait>)
-  - [func \(h \*PtyHandle\) WaitForConnection\(ctx context.Context\) error](https://www.daytona.io/docs/en<#PtyHandle.WaitForConnection>)
+  - [func \(h \*PtyHandle\) SessionID\(\) string](<#PtyHandle.SessionID>)
+  - [func \(h \*PtyHandle\) Wait\(ctx context.Context\) \(\*types.PtyResult, error\)](<#PtyHandle.Wait>)
+  - [func \(h \*PtyHandle\) WaitForConnection\(ctx context.Context\) error](<#PtyHandle.WaitForConnection>)
   - [func \(h \*PtyHandle\) Write\(p \[\]byte\) \(n int, err error\)](<#PtyHandle.Write>)
-- [type PushAccessCredentials](https://www.daytona.io/docs/en<#PushAccessCredentials>)
-- [type RecordingService](https://www.daytona.io/docs/en<#RecordingService>)
-  - [func NewRecordingService\(toolboxClient \*toolbox.APIClient\) \*RecordingService](https://www.daytona.io/docs/en<#NewRecordingService>)
-  - [func \(r \*RecordingService\) Delete\(ctx context.Context, id string\) error](https://www.daytona.io/docs/en<#RecordingService.Delete>)
-  - [func \(r \*RecordingService\) Download\(ctx context.Context, id string, localPath string\) error](https://www.daytona.io/docs/en<#RecordingService.Download>)
-  - [func \(r \*RecordingService\) Get\(ctx context.Context, id string\) \(\*toolbox.Recording, error\)](https://www.daytona.io/docs/en<#RecordingService.Get>)
-  - [func \(r \*RecordingService\) List\(ctx context.Context\) \(\*toolbox.ListRecordingsResponse, error\)](https://www.daytona.io/docs/en<#RecordingService.List>)
-  - [func \(r \*RecordingService\) Start\(ctx context.Context, label \*string\) \(\*toolbox.Recording, error\)](https://www.daytona.io/docs/en<#RecordingService.Start>)
-  - [func \(r \*RecordingService\) Stop\(ctx context.Context, id string\) \(\*toolbox.Recording, error\)](https://www.daytona.io/docs/en<#RecordingService.Stop>)
-- [type Sandbox](https://www.daytona.io/docs/en<#Sandbox>)
-  - [func NewSandbox\(client \*Client, toolboxClient \*toolbox.APIClient, dto sandboxDTO, language types.CodeLanguage, subscriptionManager \*common.EventSubscriptionManager\) \*Sandbox](https://www.daytona.io/docs/en<#NewSandbox>)
-  - [func \(s \*Sandbox\) Archive\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Sandbox.Archive>)
-  - [func \(s \*Sandbox\) CreateLspServer\(languageID types.LspLanguageID, pathToProject string\) \*LspServerService](https://www.daytona.io/docs/en<#Sandbox.CreateLspServer>)
-  - [func \(s \*Sandbox\) CreateSnapshot\(ctx context.Context, name string, opts ...func\(\*options.CreateSnapshot\)\) error](https://www.daytona.io/docs/en<#Sandbox.CreateSnapshot>)
-  - [func \(s \*Sandbox\) CreateSnapshotWithTimeout\(ctx context.Context, name string, timeout time.Duration, opts ...func\(\*options.CreateSnapshot\)\) error](https://www.daytona.io/docs/en<#Sandbox.CreateSnapshotWithTimeout>)
-  - [func \(s \*Sandbox\) Delete\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Sandbox.Delete>)
-  - [func \(s \*Sandbox\) DeleteAndWait\(ctx context.Context, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.DeleteAndWait>)
-  - [func \(s \*Sandbox\) DeleteWithTimeout\(ctx context.Context, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.DeleteWithTimeout>)
-  - [func \(s \*Sandbox\) DownloadURL\(ctx context.Context, path string, ttlSeconds \*int\) \(string, error\)](https://www.daytona.io/docs/en<#Sandbox.DownloadURL>)
-  - [func \(s \*Sandbox\) ExperimentalCreateSnapshot\(ctx context.Context, name string\) error](https://www.daytona.io/docs/en<#Sandbox.ExperimentalCreateSnapshot>)
-  - [func \(s \*Sandbox\) ExperimentalCreateSnapshotWithTimeout\(ctx context.Context, name string, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.ExperimentalCreateSnapshotWithTimeout>)
-  - [func \(s \*Sandbox\) ExperimentalFork\(ctx context.Context, name \*string\) \(\*Sandbox, error\)](https://www.daytona.io/docs/en<#Sandbox.ExperimentalFork>)
-  - [func \(s \*Sandbox\) ExperimentalForkWithTimeout\(ctx context.Context, name \*string, timeout time.Duration\) \(\*Sandbox, error\)](https://www.daytona.io/docs/en<#Sandbox.ExperimentalForkWithTimeout>)
-  - [func \(s \*Sandbox\) ExpireSignedPreviewLink\(ctx context.Context, port int, token string\) error](https://www.daytona.io/docs/en<#Sandbox.ExpireSignedPreviewLink>)
-  - [func \(s \*Sandbox\) Fork\(ctx context.Context, name \*string\) \(\*Sandbox, error\)](https://www.daytona.io/docs/en<#Sandbox.Fork>)
-  - [func \(s \*Sandbox\) ForkWithTimeout\(ctx context.Context, name \*string, timeout time.Duration\) \(\*Sandbox, error\)](https://www.daytona.io/docs/en<#Sandbox.ForkWithTimeout>)
+- [type PushAccessCredentials](<#PushAccessCredentials>)
+- [type RecordingService](<#RecordingService>)
+  - [func NewRecordingService\(toolboxClient \*toolbox.APIClient\) \*RecordingService](<#NewRecordingService>)
+  - [func \(r \*RecordingService\) Delete\(ctx context.Context, id string\) error](<#RecordingService.Delete>)
+  - [func \(r \*RecordingService\) Download\(ctx context.Context, id string, localPath string\) error](<#RecordingService.Download>)
+  - [func \(r \*RecordingService\) Get\(ctx context.Context, id string\) \(\*toolbox.Recording, error\)](<#RecordingService.Get>)
+  - [func \(r \*RecordingService\) List\(ctx context.Context\) \(\*toolbox.ListRecordingsResponse, error\)](<#RecordingService.List>)
+  - [func \(r \*RecordingService\) Start\(ctx context.Context, label \*string\) \(\*toolbox.Recording, error\)](<#RecordingService.Start>)
+  - [func \(r \*RecordingService\) Stop\(ctx context.Context, id string\) \(\*toolbox.Recording, error\)](<#RecordingService.Stop>)
+- [type Sandbox](<#Sandbox>)
+  - [func NewSandbox\(client \*Client, toolboxClient \*toolbox.APIClient, dto sandboxDTO, language types.CodeLanguage, subscriptionManager \*common.EventSubscriptionManager\) \*Sandbox](<#NewSandbox>)
+  - [func \(s \*Sandbox\) Archive\(ctx context.Context\) error](<#Sandbox.Archive>)
+  - [func \(s \*Sandbox\) CreateLspServer\(languageID types.LspLanguageID, pathToProject string\) \*LspServerService](<#Sandbox.CreateLspServer>)
+  - [func \(s \*Sandbox\) CreateSnapshot\(ctx context.Context, name string, opts ...func\(\*options.CreateSnapshot\)\) error](<#Sandbox.CreateSnapshot>)
+  - [func \(s \*Sandbox\) CreateSnapshotWithTimeout\(ctx context.Context, name string, timeout time.Duration, opts ...func\(\*options.CreateSnapshot\)\) error](<#Sandbox.CreateSnapshotWithTimeout>)
+  - [func \(s \*Sandbox\) Delete\(ctx context.Context\) error](<#Sandbox.Delete>)
+  - [func \(s \*Sandbox\) DeleteAndWait\(ctx context.Context, timeout time.Duration\) error](<#Sandbox.DeleteAndWait>)
+  - [func \(s \*Sandbox\) DeleteWithTimeout\(ctx context.Context, timeout time.Duration\) error](<#Sandbox.DeleteWithTimeout>)
+  - [func \(s \*Sandbox\) DownloadURL\(ctx context.Context, path string, ttlSeconds \*int\) \(string, error\)](<#Sandbox.DownloadURL>)
+  - [func \(s \*Sandbox\) ExperimentalCreateSnapshot\(ctx context.Context, name string\) error](<#Sandbox.ExperimentalCreateSnapshot>)
+  - [func \(s \*Sandbox\) ExperimentalCreateSnapshotWithTimeout\(ctx context.Context, name string, timeout time.Duration\) error](<#Sandbox.ExperimentalCreateSnapshotWithTimeout>)
+  - [func \(s \*Sandbox\) ExperimentalFork\(ctx context.Context, name \*string\) \(\*Sandbox, error\)](<#Sandbox.ExperimentalFork>)
+  - [func \(s \*Sandbox\) ExperimentalForkWithTimeout\(ctx context.Context, name \*string, timeout time.Duration\) \(\*Sandbox, error\)](<#Sandbox.ExperimentalForkWithTimeout>)
+  - [func \(s \*Sandbox\) ExpireSignedPreviewLink\(ctx context.Context, port int, token string\) error](<#Sandbox.ExpireSignedPreviewLink>)
+  - [func \(s \*Sandbox\) Fork\(ctx context.Context, name \*string\) \(\*Sandbox, error\)](<#Sandbox.Fork>)
+  - [func \(s \*Sandbox\) ForkWithTimeout\(ctx context.Context, name \*string, timeout time.Duration\) \(\*Sandbox, error\)](<#Sandbox.ForkWithTimeout>)
   - [func \(s \*Sandbox\) GetMetrics\(ctx context.Context, start, end \*time.Time\) \(\[\]SandboxMetrics, error\)](<#Sandbox.GetMetrics>)
-  - [func \(s \*Sandbox\) GetMetricsLatest\(ctx context.Context\) \(SandboxMetrics, error\)](https://www.daytona.io/docs/en<#Sandbox.GetMetricsLatest>)
-  - [func \(s \*Sandbox\) GetPreviewLink\(ctx context.Context, port int\) \(\*types.PreviewLink, error\)](https://www.daytona.io/docs/en<#Sandbox.GetPreviewLink>)
-  - [func \(s \*Sandbox\) GetSignedPreviewLink\(ctx context.Context, port int, expiresInSeconds int\) \(\*types.SignedPreviewLink, error\)](https://www.daytona.io/docs/en<#Sandbox.GetSignedPreviewLink>)
-  - [func \(s \*Sandbox\) GetUserHomeDir\(ctx context.Context\) \(string, error\)](https://www.daytona.io/docs/en<#Sandbox.GetUserHomeDir>)
-  - [func \(s \*Sandbox\) GetWorkingDir\(ctx context.Context\) \(string, error\)](https://www.daytona.io/docs/en<#Sandbox.GetWorkingDir>)
-  - [func \(s \*Sandbox\) Nodes\(ctx context.Context\) \(\*SandboxNodes, error\)](https://www.daytona.io/docs/en<#Sandbox.Nodes>)
-  - [func \(s \*Sandbox\) Pause\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Sandbox.Pause>)
-  - [func \(s \*Sandbox\) PauseWithTimeout\(ctx context.Context, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.PauseWithTimeout>)
-  - [func \(s \*Sandbox\) RefreshData\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Sandbox.RefreshData>)
-  - [func \(s \*Sandbox\) Resize\(ctx context.Context, resources \*types.Resources\) error](https://www.daytona.io/docs/en<#Sandbox.Resize>)
-  - [func \(s \*Sandbox\) ResizeWithTimeout\(ctx context.Context, resources \*types.Resources, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.ResizeWithTimeout>)
-  - [func \(s \*Sandbox\) RotateSigningKey\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Sandbox.RotateSigningKey>)
-  - [func \(s \*Sandbox\) SetAutoArchiveInterval\(ctx context.Context, intervalMinutes \*int\) error](https://www.daytona.io/docs/en<#Sandbox.SetAutoArchiveInterval>)
-  - [func \(s \*Sandbox\) SetAutoDeleteInterval\(ctx context.Context, intervalMinutes \*int\) error](https://www.daytona.io/docs/en<#Sandbox.SetAutoDeleteInterval>)
+  - [func \(s \*Sandbox\) GetMetricsLatest\(ctx context.Context\) \(SandboxMetrics, error\)](<#Sandbox.GetMetricsLatest>)
+  - [func \(s \*Sandbox\) GetPreviewLink\(ctx context.Context, port int\) \(\*types.PreviewLink, error\)](<#Sandbox.GetPreviewLink>)
+  - [func \(s \*Sandbox\) GetSignedPreviewLink\(ctx context.Context, port int, expiresInSeconds int\) \(\*types.SignedPreviewLink, error\)](<#Sandbox.GetSignedPreviewLink>)
+  - [func \(s \*Sandbox\) GetUserHomeDir\(ctx context.Context\) \(string, error\)](<#Sandbox.GetUserHomeDir>)
+  - [func \(s \*Sandbox\) GetWorkingDir\(ctx context.Context\) \(string, error\)](<#Sandbox.GetWorkingDir>)
+  - [func \(s \*Sandbox\) Nodes\(ctx context.Context\) \(\*SandboxNodes, error\)](<#Sandbox.Nodes>)
+  - [func \(s \*Sandbox\) Pause\(ctx context.Context\) error](<#Sandbox.Pause>)
+  - [func \(s \*Sandbox\) PauseWithTimeout\(ctx context.Context, timeout time.Duration\) error](<#Sandbox.PauseWithTimeout>)
+  - [func \(s \*Sandbox\) RefreshData\(ctx context.Context\) error](<#Sandbox.RefreshData>)
+  - [func \(s \*Sandbox\) Resize\(ctx context.Context, resources \*types.Resources\) error](<#Sandbox.Resize>)
+  - [func \(s \*Sandbox\) ResizeWithTimeout\(ctx context.Context, resources \*types.Resources, timeout time.Duration\) error](<#Sandbox.ResizeWithTimeout>)
+  - [func \(s \*Sandbox\) RotateSigningKey\(ctx context.Context\) error](<#Sandbox.RotateSigningKey>)
+  - [func \(s \*Sandbox\) SetAutoArchiveInterval\(ctx context.Context, intervalMinutes \*int\) error](<#Sandbox.SetAutoArchiveInterval>)
+  - [func \(s \*Sandbox\) SetAutoDeleteInterval\(ctx context.Context, intervalMinutes \*int\) error](<#Sandbox.SetAutoDeleteInterval>)
   - [func \(s \*Sandbox\) SetLabels\(ctx context.Context, labels map\[string\]string\) error](<#Sandbox.SetLabels>)
-  - [func \(s \*Sandbox\) SetPublic\(ctx context.Context, isPublic bool\) error](https://www.daytona.io/docs/en<#Sandbox.SetPublic>)
-  - [func \(s \*Sandbox\) Start\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Sandbox.Start>)
-  - [func \(s \*Sandbox\) StartWithTimeout\(ctx context.Context, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.StartWithTimeout>)
-  - [func \(s \*Sandbox\) Stop\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Sandbox.Stop>)
-  - [func \(s \*Sandbox\) StopWithTimeout\(ctx context.Context, timeout time.Duration, force bool\) error](https://www.daytona.io/docs/en<#Sandbox.StopWithTimeout>)
+  - [func \(s \*Sandbox\) SetPublic\(ctx context.Context, isPublic bool\) error](<#Sandbox.SetPublic>)
+  - [func \(s \*Sandbox\) Start\(ctx context.Context\) error](<#Sandbox.Start>)
+  - [func \(s \*Sandbox\) StartWithTimeout\(ctx context.Context, timeout time.Duration\) error](<#Sandbox.StartWithTimeout>)
+  - [func \(s \*Sandbox\) Stop\(ctx context.Context\) error](<#Sandbox.Stop>)
+  - [func \(s \*Sandbox\) StopWithTimeout\(ctx context.Context, timeout time.Duration, force bool\) error](<#Sandbox.StopWithTimeout>)
   - [func \(s \*Sandbox\) UpdateEnv\(ctx context.Context, env map\[string\]string, unset \[\]string\) error](<#Sandbox.UpdateEnv>)
-  - [func \(s \*Sandbox\) UpdateNetworkSettings\(ctx context.Context, settings apiclient.UpdateSandboxNetworkSettings\) error](https://www.daytona.io/docs/en<#Sandbox.UpdateNetworkSettings>)
+  - [func \(s \*Sandbox\) UpdateNetworkSettings\(ctx context.Context, settings apiclient.UpdateSandboxNetworkSettings\) error](<#Sandbox.UpdateNetworkSettings>)
   - [func \(s \*Sandbox\) UpdateSecrets\(ctx context.Context, secrets map\[string\]string\) error](<#Sandbox.UpdateSecrets>)
-  - [func \(s \*Sandbox\) UploadURL\(ctx context.Context, path string, ttlSeconds \*int\) \(string, error\)](https://www.daytona.io/docs/en<#Sandbox.UploadURL>)
-  - [func \(s \*Sandbox\) WaitForResize\(ctx context.Context, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.WaitForResize>)
-  - [func \(s \*Sandbox\) WaitForStart\(ctx context.Context, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.WaitForStart>)
-  - [func \(s \*Sandbox\) WaitForStop\(ctx context.Context, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.WaitForStop>)
-- [type SandboxIterator](https://www.daytona.io/docs/en<#SandboxIterator>)
-  - [func \(it \*SandboxIterator\) Err\(\) error](https://www.daytona.io/docs/en<#SandboxIterator.Err>)
-  - [func \(it \*SandboxIterator\) Next\(\) bool](https://www.daytona.io/docs/en<#SandboxIterator.Next>)
-  - [func \(it \*SandboxIterator\) Value\(\) \*Sandbox](https://www.daytona.io/docs/en<#SandboxIterator.Value>)
-- [type SandboxListSortDirection](https://www.daytona.io/docs/en<#SandboxListSortDirection>)
-- [type SandboxListSortField](https://www.daytona.io/docs/en<#SandboxListSortField>)
-- [type SandboxMetrics](https://www.daytona.io/docs/en<#SandboxMetrics>)
-- [type SandboxNode](https://www.daytona.io/docs/en<#SandboxNode>)
-  - [func \(n \*SandboxNode\) CreateSSHAccess\(ctx context.Context, expiresInMinutes \*int32\) \(\*apiclient.SshAccessDto, error\)](https://www.daytona.io/docs/en<#SandboxNode.CreateSSHAccess>)
-  - [func \(n \*SandboxNode\) GetPreviewLink\(ctx context.Context, port int\) \(\*types.PreviewLink, error\)](https://www.daytona.io/docs/en<#SandboxNode.GetPreviewLink>)
-  - [func \(n \*SandboxNode\) RevokeSSHAccess\(ctx context.Context, token string\) error](https://www.daytona.io/docs/en<#SandboxNode.RevokeSSHAccess>)
+  - [func \(s \*Sandbox\) UploadURL\(ctx context.Context, path string, ttlSeconds \*int\) \(string, error\)](<#Sandbox.UploadURL>)
+  - [func \(s \*Sandbox\) WaitForResize\(ctx context.Context, timeout time.Duration\) error](<#Sandbox.WaitForResize>)
+  - [func \(s \*Sandbox\) WaitForStart\(ctx context.Context, timeout time.Duration\) error](<#Sandbox.WaitForStart>)
+  - [func \(s \*Sandbox\) WaitForStop\(ctx context.Context, timeout time.Duration\) error](<#Sandbox.WaitForStop>)
+- [type SandboxIterator](<#SandboxIterator>)
+  - [func \(it \*SandboxIterator\) Err\(\) error](<#SandboxIterator.Err>)
+  - [func \(it \*SandboxIterator\) Next\(\) bool](<#SandboxIterator.Next>)
+  - [func \(it \*SandboxIterator\) Value\(\) \*Sandbox](<#SandboxIterator.Value>)
+- [type SandboxListSortDirection](<#SandboxListSortDirection>)
+- [type SandboxListSortField](<#SandboxListSortField>)
+- [type SandboxMetrics](<#SandboxMetrics>)
+- [type SandboxNode](<#SandboxNode>)
+  - [func \(n \*SandboxNode\) CreateSSHAccess\(ctx context.Context, expiresInMinutes \*int32\) \(\*apiclient.SshAccessDto, error\)](<#SandboxNode.CreateSSHAccess>)
+  - [func \(n \*SandboxNode\) GetPreviewLink\(ctx context.Context, port int\) \(\*types.PreviewLink, error\)](<#SandboxNode.GetPreviewLink>)
+  - [func \(n \*SandboxNode\) RevokeSSHAccess\(ctx context.Context, token string\) error](<#SandboxNode.RevokeSSHAccess>)
   - [func \(n \*SandboxNode\) Warnings\(\) \[\]string](<#SandboxNode.Warnings>)
-- [type SandboxNodes](https://www.daytona.io/docs/en<#SandboxNodes>)
+- [type SandboxNodes](<#SandboxNodes>)
   - [func \(c \*SandboxNodes\) Add\(ctx context.Context, nodes \[\]NodeResources, timeout ...time.Duration\) \(\*apiclient.GangMembershipOperation, error\)](<#SandboxNodes.Add>)
   - [func \(c \*SandboxNodes\) All\(\) \[\]\*SandboxNode](<#SandboxNodes.All>)
   - [func \(c \*SandboxNodes\) ExecuteCommand\(ctx context.Context, command string, timeout ...time.Duration\) \(map\[int32\]\*types.ExecuteResponse, error\)](<#SandboxNodes.ExecuteCommand>)
-  - [func \(c \*SandboxNodes\) Get\(rank int\) \(\*SandboxNode, error\)](https://www.daytona.io/docs/en<#SandboxNodes.Get>)
-  - [func \(c \*SandboxNodes\) Operation\(ctx context.Context, id string\) \(\*apiclient.GangMembershipOperation, error\)](https://www.daytona.io/docs/en<#SandboxNodes.Operation>)
-  - [func \(c \*SandboxNodes\) Release\(ctx context.Context, count int, timeout ...time.Duration\) \(\*apiclient.GangMembershipOperation, error\)](https://www.daytona.io/docs/en<#SandboxNodes.Release>)
-  - [func \(c \*SandboxNodes\) Replace\(ctx context.Context, rank int, timeout ...time.Duration\) \(\*apiclient.GangMembershipOperation, error\)](https://www.daytona.io/docs/en<#SandboxNodes.Replace>)
-  - [func \(c \*SandboxNodes\) TopologyGeneration\(\) int32](https://www.daytona.io/docs/en<#SandboxNodes.TopologyGeneration>)
-  - [func \(c \*SandboxNodes\) UploadFile\(ctx context.Context, source any, destination string\) error](https://www.daytona.io/docs/en<#SandboxNodes.UploadFile>)
-- [type SandboxState](https://www.daytona.io/docs/en<#SandboxState>)
-- [type ScreenshotService](https://www.daytona.io/docs/en<#ScreenshotService>)
-  - [func NewScreenshotService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*ScreenshotService](https://www.daytona.io/docs/en<#NewScreenshotService>)
-  - [func \(s \*ScreenshotService\) TakeFullScreen\(ctx context.Context, showCursor \*bool\) \(\*types.ScreenshotResponse, error\)](https://www.daytona.io/docs/en<#ScreenshotService.TakeFullScreen>)
-  - [func \(s \*ScreenshotService\) TakeRegion\(ctx context.Context, region types.ScreenshotRegion, showCursor \*bool\) \(\*types.ScreenshotResponse, error\)](https://www.daytona.io/docs/en<#ScreenshotService.TakeRegion>)
-- [type SecretService](https://www.daytona.io/docs/en<#SecretService>)
-  - [func NewSecretService\(client \*Client\) \*SecretService](https://www.daytona.io/docs/en<#NewSecretService>)
-  - [func \(s \*SecretService\) Create\(ctx context.Context, params \*types.CreateSecretParams\) \(\*types.Secret, error\)](https://www.daytona.io/docs/en<#SecretService.Create>)
-  - [func \(s \*SecretService\) Delete\(ctx context.Context, secretID string\) error](https://www.daytona.io/docs/en<#SecretService.Delete>)
-  - [func \(s \*SecretService\) Get\(ctx context.Context, secretID string\) \(\*types.Secret, error\)](https://www.daytona.io/docs/en<#SecretService.Get>)
-  - [func \(s \*SecretService\) List\(ctx context.Context, query \*types.ListSecretsQuery\) \(\*types.ListSecretsResponse, error\)](https://www.daytona.io/docs/en<#SecretService.List>)
-  - [func \(s \*SecretService\) Update\(ctx context.Context, secretID string, params \*types.UpdateSecretParams\) \(\*types.Secret, error\)](https://www.daytona.io/docs/en<#SecretService.Update>)
-- [type SnapshotService](https://www.daytona.io/docs/en<#SnapshotService>)
-  - [func NewSnapshotService\(client \*Client\) \*SnapshotService](https://www.daytona.io/docs/en<#NewSnapshotService>)
-  - [func \(s \*SnapshotService\) Activate\(ctx context.Context, nameOrID string\) \(\*types.Snapshot, error\)](https://www.daytona.io/docs/en<#SnapshotService.Activate>)
-  - [func \(s \*SnapshotService\) Create\(ctx context.Context, params \*types.CreateSnapshotParams\) \(\*types.Snapshot, \<\-chan string, error\)](https://www.daytona.io/docs/en<#SnapshotService.Create>)
-  - [func \(s \*SnapshotService\) Delete\(ctx context.Context, snapshot \*types.Snapshot\) error](https://www.daytona.io/docs/en<#SnapshotService.Delete>)
-  - [func \(s \*SnapshotService\) DeleteByNameOrID\(ctx context.Context, nameOrID string\) error](https://www.daytona.io/docs/en<#SnapshotService.DeleteByNameOrID>)
-  - [func \(s \*SnapshotService\) Get\(ctx context.Context, nameOrID string\) \(\*types.Snapshot, error\)](https://www.daytona.io/docs/en<#SnapshotService.Get>)
-  - [func \(s \*SnapshotService\) List\(ctx context.Context, page \*int, limit \*int\) \(\*types.PaginatedSnapshots, error\)](https://www.daytona.io/docs/en<#SnapshotService.List>)
-  - [func \(s \*SnapshotService\) ListWithQuery\(ctx context.Context, query \*ListSnapshotsQuery\) \(\*types.PaginatedSnapshots, error\)](https://www.daytona.io/docs/en<#SnapshotService.ListWithQuery>)
-- [type UploadProgress](https://www.daytona.io/docs/en<#UploadProgress>)
-- [type UploadStreamOption](https://www.daytona.io/docs/en<#UploadStreamOption>)
-  - [func WithUploadProgress\(fn func\(UploadProgress\)\) UploadStreamOption](https://www.daytona.io/docs/en<#WithUploadProgress>)
-- [type VolumeService](https://www.daytona.io/docs/en<#VolumeService>)
-  - [func NewVolumeService\(client \*Client\) \*VolumeService](https://www.daytona.io/docs/en<#NewVolumeService>)
-  - [func \(v \*VolumeService\) Create\(ctx context.Context, name string\) \(\*types.Volume, error\)](https://www.daytona.io/docs/en<#VolumeService.Create>)
-  - [func \(v \*VolumeService\) Delete\(ctx context.Context, volume \*types.Volume\) error](https://www.daytona.io/docs/en<#VolumeService.Delete>)
-  - [func \(v \*VolumeService\) Get\(ctx context.Context, name string\) \(\*types.Volume, error\)](https://www.daytona.io/docs/en<#VolumeService.Get>)
+  - [func \(c \*SandboxNodes\) Get\(rank int\) \(\*SandboxNode, error\)](<#SandboxNodes.Get>)
+  - [func \(c \*SandboxNodes\) Operation\(ctx context.Context, id string\) \(\*apiclient.GangMembershipOperation, error\)](<#SandboxNodes.Operation>)
+  - [func \(c \*SandboxNodes\) Release\(ctx context.Context, count int, timeout ...time.Duration\) \(\*apiclient.GangMembershipOperation, error\)](<#SandboxNodes.Release>)
+  - [func \(c \*SandboxNodes\) Replace\(ctx context.Context, rank int, timeout ...time.Duration\) \(\*apiclient.GangMembershipOperation, error\)](<#SandboxNodes.Replace>)
+  - [func \(c \*SandboxNodes\) TopologyGeneration\(\) int32](<#SandboxNodes.TopologyGeneration>)
+  - [func \(c \*SandboxNodes\) UploadFile\(ctx context.Context, source any, destination string\) error](<#SandboxNodes.UploadFile>)
+- [type SandboxState](<#SandboxState>)
+- [type ScreenshotService](<#ScreenshotService>)
+  - [func NewScreenshotService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*ScreenshotService](<#NewScreenshotService>)
+  - [func \(s \*ScreenshotService\) TakeFullScreen\(ctx context.Context, showCursor \*bool\) \(\*types.ScreenshotResponse, error\)](<#ScreenshotService.TakeFullScreen>)
+  - [func \(s \*ScreenshotService\) TakeRegion\(ctx context.Context, region types.ScreenshotRegion, showCursor \*bool\) \(\*types.ScreenshotResponse, error\)](<#ScreenshotService.TakeRegion>)
+- [type SecretService](<#SecretService>)
+  - [func NewSecretService\(client \*Client\) \*SecretService](<#NewSecretService>)
+  - [func \(s \*SecretService\) Create\(ctx context.Context, params \*types.CreateSecretParams\) \(\*types.Secret, error\)](<#SecretService.Create>)
+  - [func \(s \*SecretService\) Delete\(ctx context.Context, secretID string\) error](<#SecretService.Delete>)
+  - [func \(s \*SecretService\) Get\(ctx context.Context, secretID string\) \(\*types.Secret, error\)](<#SecretService.Get>)
+  - [func \(s \*SecretService\) List\(ctx context.Context, query \*types.ListSecretsQuery\) \(\*types.ListSecretsResponse, error\)](<#SecretService.List>)
+  - [func \(s \*SecretService\) Update\(ctx context.Context, secretID string, params \*types.UpdateSecretParams\) \(\*types.Secret, error\)](<#SecretService.Update>)
+- [type SnapshotService](<#SnapshotService>)
+  - [func NewSnapshotService\(client \*Client\) \*SnapshotService](<#NewSnapshotService>)
+  - [func \(s \*SnapshotService\) Activate\(ctx context.Context, nameOrID string\) \(\*types.Snapshot, error\)](<#SnapshotService.Activate>)
+  - [func \(s \*SnapshotService\) Create\(ctx context.Context, params \*types.CreateSnapshotParams\) \(\*types.Snapshot, \<\-chan string, error\)](<#SnapshotService.Create>)
+  - [func \(s \*SnapshotService\) Delete\(ctx context.Context, snapshot \*types.Snapshot\) error](<#SnapshotService.Delete>)
+  - [func \(s \*SnapshotService\) DeleteByNameOrID\(ctx context.Context, nameOrID string\) error](<#SnapshotService.DeleteByNameOrID>)
+  - [func \(s \*SnapshotService\) Get\(ctx context.Context, nameOrID string\) \(\*types.Snapshot, error\)](<#SnapshotService.Get>)
+  - [func \(s \*SnapshotService\) List\(ctx context.Context, page \*int, limit \*int\) \(\*types.PaginatedSnapshots, error\)](<#SnapshotService.List>)
+  - [func \(s \*SnapshotService\) ListWithQuery\(ctx context.Context, query \*ListSnapshotsQuery\) \(\*types.PaginatedSnapshots, error\)](<#SnapshotService.ListWithQuery>)
+- [type UploadProgress](<#UploadProgress>)
+- [type UploadStreamOption](<#UploadStreamOption>)
+  - [func WithUploadProgress\(fn func\(UploadProgress\)\) UploadStreamOption](<#WithUploadProgress>)
+- [type VolumeService](<#VolumeService>)
+  - [func NewVolumeService\(client \*Client\) \*VolumeService](<#NewVolumeService>)
+  - [func \(v \*VolumeService\) Create\(ctx context.Context, name string\) \(\*types.Volume, error\)](<#VolumeService.Create>)
+  - [func \(v \*VolumeService\) Delete\(ctx context.Context, volume \*types.Volume\) error](<#VolumeService.Delete>)
+  - [func \(v \*VolumeService\) Get\(ctx context.Context, name string\) \(\*types.Volume, error\)](<#VolumeService.Get>)
   - [func \(v \*VolumeService\) List\(ctx context.Context\) \(\[\]\*types.Volume, error\)](<#VolumeService.List>)
-  - [func \(v \*VolumeService\) WaitForReady\(ctx context.Context, volume \*types.Volume, timeout time.Duration\) \(\*types.Volume, error\)](https://www.daytona.io/docs/en<#VolumeService.WaitForReady>)
-- [type WarmPoolService](https://www.daytona.io/docs/en<#WarmPoolService>)
-  - [func NewWarmPoolService\(client \*Client\) \*WarmPoolService](https://www.daytona.io/docs/en<#NewWarmPoolService>)
-  - [func \(w \*WarmPoolService\) Create\(ctx context.Context, params \*types.CreateWarmPoolParams\) \(\*types.WarmPool, error\)](https://www.daytona.io/docs/en<#WarmPoolService.Create>)
-  - [func \(w \*WarmPoolService\) Delete\(ctx context.Context, warmPoolID string\) error](https://www.daytona.io/docs/en<#WarmPoolService.Delete>)
+  - [func \(v \*VolumeService\) WaitForReady\(ctx context.Context, volume \*types.Volume, timeout time.Duration\) \(\*types.Volume, error\)](<#VolumeService.WaitForReady>)
+- [type WarmPoolService](<#WarmPoolService>)
+  - [func NewWarmPoolService\(client \*Client\) \*WarmPoolService](<#NewWarmPoolService>)
+  - [func \(w \*WarmPoolService\) Create\(ctx context.Context, params \*types.CreateWarmPoolParams\) \(\*types.WarmPool, error\)](<#WarmPoolService.Create>)
+  - [func \(w \*WarmPoolService\) Delete\(ctx context.Context, warmPoolID string\) error](<#WarmPoolService.Delete>)
   - [func \(w \*WarmPoolService\) List\(ctx context.Context\) \(\[\]\*types.WarmPool, error\)](<#WarmPoolService.List>)
-  - [func \(w \*WarmPoolService\) Update\(ctx context.Context, warmPoolID string, pool int\) \(\*types.WarmPool, error\)](https://www.daytona.io/docs/en<#WarmPoolService.Update>)
-
+  - [func \(w \*WarmPoolService\) Update\(ctx context.Context, warmPoolID string, pool int\) \(\*types.WarmPool, error\)](<#WarmPoolService.Update>)
 
 ## Constants
 
@@ -507,7 +506,7 @@ type AccessibilityFindOptions struct {
 
 AccessibilityService provides AT\-SPI accessibility operations.
 
-AccessibilityService exposes thin SDK wrappers over the toolbox accessibility endpoints. Access through [ComputerUseService.Accessibility](https://www.daytona.io/docs/en<#ComputerUseService.Accessibility>).
+AccessibilityService exposes thin SDK wrappers over the toolbox accessibility endpoints. Access through [ComputerUseService.Accessibility](<#ComputerUseService.Accessibility>).
 
 ```go
 type AccessibilityService struct {
@@ -589,7 +588,7 @@ Client is the main entry point for interacting with the Daytona platform.
 
 Client provides methods to create, retrieve, list, and manage sandboxes. It handles authentication, API communication, and provides access to services like Volume and Snapshot management.
 
-Create a Client using [NewClient](https://www.daytona.io/docs/en<#NewClient>) or [NewClientWithConfig](https://www.daytona.io/docs/en<#NewClientWithConfig>):
+Create a Client using [NewClient](<#NewClient>) or [NewClientWithConfig](<#NewClientWithConfig>):
 
 ```
 client, err := daytona.NewClient()
@@ -637,7 +636,7 @@ NewClient reads configuration from environment variables:
 - DAYTONA\_API\_URL for custom API endpoint
 - DAYTONA\_TARGET for the default region of sandboxes and snapshots
 
-For explicit configuration, use [NewClientWithConfig](https://www.daytona.io/docs/en<#NewClientWithConfig>) instead.
+For explicit configuration, use [NewClientWithConfig](<#NewClientWithConfig>) instead.
 
 <a name="NewClientWithConfig"></a>
 ### func NewClientWithConfig
@@ -648,7 +647,7 @@ func NewClientWithConfig(config *types.DaytonaConfig) (*Client, error)
 
 NewClientWithConfig creates a new Daytona client with a custom configuration.
 
-Configuration values provided in config take precedence over environment variables. Any configuration field left empty will fall back to the corresponding environment variable \(see [NewClient](https://www.daytona.io/docs/en<#NewClient>) for the list of supported variables\).
+Configuration values provided in config take precedence over environment variables. Any configuration field left empty will fall back to the corresponding environment variable \(see [NewClient](<#NewClient>) for the list of supported variables\).
 
 Example:
 
@@ -712,7 +711,7 @@ Optional parameters can be configured using functional options:
 - \[options.WithWaitForStart\]: Control whether to wait for started state
 - \[options.WithLogChannel\]: Receive build logs during image builds
 
-Returns the created [Sandbox](https://www.daytona.io/docs/en<#Sandbox>) or an error if creation fails.
+Returns the created [Sandbox](<#Sandbox>) or an error if creation fails.
 
 <a name="Client.Get"></a>
 ### func \(\*Client\) Get
@@ -723,7 +722,7 @@ func (c *Client) Get(ctx context.Context, sandboxIDOrName string) (*Sandbox, err
 
 Get retrieves an existing sandbox by its ID or name.
 
-The sandboxIDOrName parameter accepts either the sandbox's unique ID or its human\-readable name. If a sandbox with the given identifier is not found, a [\\\*errors.DaytonaError](https://www.daytona.io/docs/en<https://pkg.go.dev/errors#DaytonaError>) matching [errors.ErrNotFound](https://www.daytona.io/docs/en<https://pkg.go.dev/errors#ErrNotFound>) is returned.
+The sandboxIDOrName parameter accepts either the sandbox's unique ID or its human\-readable name. If a sandbox with the given identifier is not found, a [\\\*errors.DaytonaError](<https://pkg.go.dev/errors/#DaytonaError>) matching [errors.ErrNotFound](<https://pkg.go.dev/errors/#ErrNotFound>) is returned.
 
 Example:
 
@@ -744,9 +743,9 @@ if err != nil {
 func (c *Client) List(ctx context.Context, query *ListSandboxesQuery) *SandboxIterator
 ```
 
-List returns an iterator over Sandboxes matching the given query, following the [database/sql.Rows](https://www.daytona.io/docs/en<https://pkg.go.dev/database/sql#Rows>) / [bufio.Scanner](https://www.daytona.io/docs/en<https://pkg.go.dev/bufio#Scanner>) iterator pattern.
+List returns an iterator over Sandboxes matching the given query, following the [database/sql.Rows](<https://pkg.go.dev/database/sql/#Rows>) / [bufio.Scanner](<https://pkg.go.dev/bufio/#Scanner>) iterator pattern.
 
-For Go 1.23\+ range\-over\-func consumers, see [Client.ListSeq](https://www.daytona.io/docs/en<#Client.ListSeq>).
+For Go 1.23\+ range\-over\-func consumers, see [Client.ListSeq](<#Client.ListSeq>).
 
 Example:
 
@@ -785,7 +784,7 @@ for sandbox, err := range client.ListSeq(ctx, &ListSandboxesQuery{...}) {
 
 CodeInterpreterService provides Python code execution capabilities for a sandbox.
 
-CodeInterpreterService enables running Python code in isolated execution contexts with support for streaming output, persistent state, and environment variables. It uses WebSockets for real\-time output streaming. Access through [Sandbox.CodeInterpreter](https://www.daytona.io/docs/en<#Sandbox>).
+CodeInterpreterService enables running Python code in isolated execution contexts with support for streaming output, persistent state, and environment variables. It uses WebSockets for real\-time output streaming. Access through [Sandbox.CodeInterpreter](<#Sandbox>).
 
 Example:
 
@@ -827,7 +826,7 @@ func NewCodeInterpreterService(toolboxClient *toolbox.APIClient, otel *otelState
 
 NewCodeInterpreterService creates a new CodeInterpreterService.
 
-This is typically called internally by the SDK when creating a [Sandbox](https://www.daytona.io/docs/en<#Sandbox>). Users should access CodeInterpreterService through [Sandbox.CodeInterpreter](https://www.daytona.io/docs/en<#Sandbox>) rather than creating it directly.
+This is typically called internally by the SDK when creating a [Sandbox](<#Sandbox>). Users should access CodeInterpreterService through [Sandbox.CodeInterpreter](<#Sandbox>) rather than creating it directly.
 
 <a name="CodeInterpreterService.CreateContext"></a>
 ### func \(\*CodeInterpreterService\) CreateContext
@@ -955,14 +954,14 @@ channels, err := sandbox.CodeInterpreter.RunCode(ctx, "import os; print(os.envir
 )
 ```
 
-Returns [OutputChannels](https://www.daytona.io/docs/en<#OutputChannels>) for receiving streamed output, or an error if connection fails.
+Returns [OutputChannels](<#OutputChannels>) for receiving streamed output, or an error if connection fails.
 
 <a name="ComputerUseService"></a>
 ## type ComputerUseService
 
 ComputerUseService provides desktop automation operations for a sandbox.
 
-ComputerUseService enables GUI automation including mouse control, keyboard input, screenshots, display management, and screen recording. The desktop environment must be started before using these features. Access through [Sandbox.ComputerUse](https://www.daytona.io/docs/en<#Sandbox>).
+ComputerUseService enables GUI automation including mouse control, keyboard input, screenshots, display management, and screen recording. The desktop environment must be started before using these features. Access through [Sandbox.ComputerUse](<#Sandbox>).
 
 Example:
 
@@ -1003,7 +1002,7 @@ func NewComputerUseService(toolboxClient *toolbox.APIClient, otel *otelState) *C
 
 NewComputerUseService creates a new ComputerUseService.
 
-This is typically called internally by the SDK when creating a [Sandbox](https://www.daytona.io/docs/en<#Sandbox>). Users should access ComputerUseService through [Sandbox.ComputerUse](https://www.daytona.io/docs/en<#Sandbox>) rather than creating it directly.
+This is typically called internally by the SDK when creating a [Sandbox](<#Sandbox>). Users should access ComputerUseService through [Sandbox.ComputerUse](<#Sandbox>) rather than creating it directly.
 
 <a name="ComputerUseService.Accessibility"></a>
 ### func \(\*ComputerUseService\) Accessibility
@@ -1012,7 +1011,7 @@ This is typically called internally by the SDK when creating a [Sandbox](https:/
 func (c *ComputerUseService) Accessibility() *AccessibilityService
 ```
 
-Accessibility returns the [AccessibilityService](https://www.daytona.io/docs/en<#AccessibilityService>) for AT\-SPI accessibility operations.
+Accessibility returns the [AccessibilityService](<#AccessibilityService>) for AT\-SPI accessibility operations.
 
 The service is lazily initialized on first access.
 
@@ -1023,7 +1022,7 @@ The service is lazily initialized on first access.
 func (c *ComputerUseService) Display() *DisplayService
 ```
 
-Display returns the [DisplayService](https://www.daytona.io/docs/en<#DisplayService>) for display information.
+Display returns the [DisplayService](<#DisplayService>) for display information.
 
 The service is lazily initialized on first access.
 
@@ -1055,7 +1054,7 @@ Returns a map containing status information.
 func (c *ComputerUseService) Keyboard() *KeyboardService
 ```
 
-Keyboard returns the [KeyboardService](https://www.daytona.io/docs/en<#KeyboardService>) for keyboard operations.
+Keyboard returns the [KeyboardService](<#KeyboardService>) for keyboard operations.
 
 The service is lazily initialized on first access.
 
@@ -1066,7 +1065,7 @@ The service is lazily initialized on first access.
 func (c *ComputerUseService) Mouse() *MouseService
 ```
 
-Mouse returns the [MouseService](https://www.daytona.io/docs/en<#MouseService>) for mouse operations.
+Mouse returns the [MouseService](<#MouseService>) for mouse operations.
 
 The service is lazily initialized on first access.
 
@@ -1077,7 +1076,7 @@ The service is lazily initialized on first access.
 func (c *ComputerUseService) Recording() *RecordingService
 ```
 
-Recording returns the [RecordingService](https://www.daytona.io/docs/en<#RecordingService>) for screen recording operations.
+Recording returns the [RecordingService](<#RecordingService>) for screen recording operations.
 
 The service is lazily initialized on first access.
 
@@ -1088,7 +1087,7 @@ The service is lazily initialized on first access.
 func (c *ComputerUseService) Screenshot() *ScreenshotService
 ```
 
-Screenshot returns the [ScreenshotService](https://www.daytona.io/docs/en<#ScreenshotService>) for capturing screen images.
+Screenshot returns the [ScreenshotService](<#ScreenshotService>) for capturing screen images.
 
 The service is lazily initialized on first access.
 
@@ -1101,7 +1100,7 @@ func (c *ComputerUseService) Start(ctx context.Context) error
 
 Start initializes and starts the desktop environment.
 
-The desktop environment must be started before using mouse, keyboard, or screenshot operations. Call [ComputerUseService.Stop](https://www.daytona.io/docs/en<#ComputerUseService.Stop>) when finished.
+The desktop environment must be started before using mouse, keyboard, or screenshot operations. Call [ComputerUseService.Stop](<#ComputerUseService.Stop>) when finished.
 
 Example:
 
@@ -1136,7 +1135,7 @@ Returns an error if the desktop fails to stop gracefully.
 
 DisplayService provides display information and window management operations.
 
-DisplayService enables querying display configuration and window information. Access through [ComputerUseService.Display](https://www.daytona.io/docs/en<#ComputerUseService.Display>).
+DisplayService enables querying display configuration and window information. Access through [ComputerUseService.Display](<#ComputerUseService.Display>).
 
 ```go
 type DisplayService struct {
@@ -1202,7 +1201,7 @@ Returns a map containing window information.
 
 DockerImage provides a fluent interface for building Docker images declaratively.
 
-DockerImage allows you to define Docker images using Go code instead of Dockerfiles. Methods can be chained to build up the image definition, which is then converted to a Dockerfile when used with [SnapshotService.Create](https://www.daytona.io/docs/en<#SnapshotService.Create>).
+DockerImage allows you to define Docker images using Go code instead of Dockerfiles. Methods can be chained to build up the image definition, which is then converted to a Dockerfile when used with [SnapshotService.Create](<#SnapshotService.Create>).
 
 Example:
 
@@ -1297,7 +1296,7 @@ func FromDockerfilePath(path string, opts ...func(*options.FromDockerfilePath)) 
 
 FromDockerfilePath creates an Image from the Dockerfile at path.
 
-Unlike [FromDockerfile](https://www.daytona.io/docs/en<#FromDockerfile>), which takes Dockerfile text, this reads the file and uploads the sources of its COPY instructions as the build context. The Dockerfile's directory is the build context. Like Docker, files excluded by "\<Dockerfile name\>.dockerignore" next to the Dockerfile, or else by ".dockerignore" in the context, are not uploaded.
+Unlike [FromDockerfile](<#FromDockerfile>), which takes Dockerfile text, this reads the file and uploads the sources of its COPY instructions as the build context. The Dockerfile's directory is the build context. Like Docker, files excluded by "\<Dockerfile name\>.dockerignore" next to the Dockerfile, or else by ".dockerignore" in the context, are not uploaded.
 
 Optional parameters can be configured using functional options:
 
@@ -1321,7 +1320,7 @@ func (img *DockerImage) Add(source, destination string) *DockerImage
 
 Add adds an ADD instruction to the image.
 
-ADD supports URLs and automatic tar extraction. For simple file copying, prefer [DockerImage.Copy](https://www.daytona.io/docs/en<#DockerImage.Copy>).
+ADD supports URLs and automatic tar extraction. For simple file copying, prefer [DockerImage.Copy](<#DockerImage.Copy>).
 
 Example:
 
@@ -1422,7 +1421,7 @@ func (img *DockerImage) Copy(source, destination string) *DockerImage
 
 Copy adds a COPY instruction to copy files into the image.
 
-For local files, use [DockerImage.AddLocalFile](https://www.daytona.io/docs/en<#DockerImage.AddLocalFile>) instead, which handles uploading to the build context.
+For local files, use [DockerImage.AddLocalFile](<#DockerImage.AddLocalFile>) instead, which handles uploading to the build context.
 
 Example:
 
@@ -1626,7 +1625,7 @@ image := daytona.Base("python:3.11").
 
 DockerImageContext represents a local file or directory to include in the build context.
 
-When using [DockerImage.AddLocalFile](https://www.daytona.io/docs/en<#DockerImage.AddLocalFile>) or [DockerImage.AddLocalDir](https://www.daytona.io/docs/en<#DockerImage.AddLocalDir>), the file/directory is uploaded to object storage and included in the Docker build context.
+When using [DockerImage.AddLocalFile](<#DockerImage.AddLocalFile>) or [DockerImage.AddLocalDir](<#DockerImage.AddLocalDir>), the file/directory is uploaded to object storage and included in the Docker build context.
 
 ```go
 type DockerImageContext struct {
@@ -1677,7 +1676,7 @@ WithDownloadProgress returns an option that enables progress tracking for stream
 
 FileSystemService provides file system operations for a sandbox.
 
-FileSystemService enables file and directory management including creating, reading, writing, moving, and deleting files. It also supports file searching and permission management. Access through [Sandbox.FileSystem](https://www.daytona.io/docs/en<#Sandbox>).
+FileSystemService enables file and directory management including creating, reading, writing, moving, and deleting files. It also supports file searching and permission management. Access through [Sandbox.FileSystem](<#Sandbox>).
 
 Example:
 
@@ -1710,7 +1709,7 @@ func NewFileSystemService(toolboxClient *toolbox.APIClient, otel *otelState) *Fi
 
 NewFileSystemService creates a new FileSystemService with the provided toolbox client.
 
-This is typically called internally by the SDK when creating a [Sandbox](https://www.daytona.io/docs/en<#Sandbox>). Users should access FileSystemService through [Sandbox.FileSystem](https://www.daytona.io/docs/en<#Sandbox>) rather than creating it directly.
+This is typically called internally by the SDK when creating a [Sandbox](<#Sandbox>). Users should access FileSystemService through [Sandbox.FileSystem](<#Sandbox>) rather than creating it directly.
 
 <a name="FileSystemService.CreateFolder"></a>
 ### func \(\*FileSystemService\) CreateFolder
@@ -1804,15 +1803,15 @@ Returns an error if the file doesn't exist or cannot be read.
 func (f *FileSystemService) DownloadFileStream(ctx context.Context, remotePath string, opts ...DownloadStreamOption) (io.ReadCloser, error)
 ```
 
-DownloadFileStream downloads a single file from the sandbox as a stream without buffering the entire file into memory. The returned [io.ReadCloser](https://www.daytona.io/docs/en<https://pkg.go.dev/io#ReadCloser>) can be piped directly to an HTTP response, written to a file, or processed on the fly.
+DownloadFileStream downloads a single file from the sandbox as a stream without buffering the entire file into memory. The returned [io.ReadCloser](<https://pkg.go.dev/io/#ReadCloser>) can be piped directly to an HTTP response, written to a file, or processed on the fly.
 
-The caller must close the returned [io.ReadCloser](https://www.daytona.io/docs/en<https://pkg.go.dev/io#ReadCloser>) when done.
+The caller must close the returned [io.ReadCloser](<https://pkg.go.dev/io/#ReadCloser>) when done.
 
 Parameters:
 
 - remotePath: Path to the file in the sandbox. Relative paths are resolved based on the sandbox working directory.
 
-Returns an [io.ReadCloser](https://www.daytona.io/docs/en<https://pkg.go.dev/io#ReadCloser>) streaming the file content.
+Returns an [io.ReadCloser](<https://pkg.go.dev/io/#ReadCloser>) streaming the file content.
 
 Example:
 
@@ -2116,7 +2115,7 @@ err := sandbox.FileSystem.UploadFileStream(ctx, f, "/home/user/big.bin",
 
 GitService provides Git operations for a sandbox.
 
-GitService enables common Git workflows including cloning repositories, staging and committing changes, managing branches, and syncing with remote repositories. It is accessed through the [Sandbox.Git](https://www.daytona.io/docs/en<#Sandbox>) field.
+GitService enables common Git workflows including cloning repositories, staging and committing changes, managing branches, and syncing with remote repositories. It is accessed through the [Sandbox.Git](<#Sandbox>) field.
 
 Example:
 
@@ -2150,7 +2149,7 @@ func NewGitService(toolboxClient *toolbox.APIClient, otel *otelState) *GitServic
 
 NewGitService creates a new GitService with the provided toolbox client.
 
-This is typically called internally by the SDK when creating a [Sandbox](https://www.daytona.io/docs/en<#Sandbox>). Users should access GitService through [Sandbox.Git](https://www.daytona.io/docs/en<#Sandbox>) rather than creating it directly.
+This is typically called internally by the SDK when creating a [Sandbox](<#Sandbox>). Users should access GitService through [Sandbox.Git](<#Sandbox>) rather than creating it directly.
 
 <a name="GitService.Add"></a>
 ### func \(\*GitService\) Add
@@ -2338,7 +2337,7 @@ CreateBranch creates a new branch at the current HEAD.
 
 The path parameter specifies the repository directory. The name parameter specifies the name for the new branch.
 
-Note: This creates the branch but does not switch to it. Use [GitService.Checkout](https://www.daytona.io/docs/en<#GitService.Checkout>) to switch to the new branch after creation.
+Note: This creates the branch but does not switch to it. Use [GitService.Checkout](<#GitService.Checkout>) to switch to the new branch after creation.
 
 Example:
 
@@ -2678,7 +2677,7 @@ Returns an error if the status operation fails or the path is not a Git reposito
 
 KeyboardService provides keyboard input operations.
 
-KeyboardService enables typing text, pressing keys, and executing keyboard shortcuts. Access through [ComputerUseService.Keyboard](https://www.daytona.io/docs/en<#ComputerUseService.Keyboard>).
+KeyboardService enables typing text, pressing keys, and executing keyboard shortcuts. Access through [ComputerUseService.Keyboard](<#ComputerUseService.Keyboard>).
 
 ```go
 type KeyboardService struct {
@@ -2732,11 +2731,11 @@ func (k *KeyboardService) KeyDown(ctx context.Context, key string) error
 
 KeyDown presses a key and holds it down.
 
-The key stays held until a matching [KeyboardService.KeyUp](https://www.daytona.io/docs/en<#KeyboardService.KeyUp>) call releases it. This enables held\-modifier workflows, such as holding "shift" across several mouse clicks, that a single [KeyboardService.Press](https://www.daytona.io/docs/en<#KeyboardService.Press>) cannot express.
+The key stays held until a matching [KeyboardService.KeyUp](<#KeyboardService.KeyUp>) call releases it. This enables held\-modifier workflows, such as holding "shift" across several mouse clicks, that a single [KeyboardService.Press](<#KeyboardService.Press>) cannot express.
 
 Parameters:
 
-- key: The key to hold. Uses the same normalized key contract as [KeyboardService.Press](https://www.daytona.io/docs/en<#KeyboardService.Press>), so modifier names such as "ctrl", "alt", "shift", and "cmd" are valid keys here.
+- key: The key to hold. Uses the same normalized key contract as [KeyboardService.Press](<#KeyboardService.Press>), so modifier names such as "ctrl", "alt", "shift", and "cmd" are valid keys here.
 
 Example:
 
@@ -2759,11 +2758,11 @@ func (k *KeyboardService) KeyUp(ctx context.Context, key string) error
 
 KeyUp releases a previously held key.
 
-Use it to finish a hold started with [KeyboardService.KeyDown](https://www.daytona.io/docs/en<#KeyboardService.KeyDown>).
+Use it to finish a hold started with [KeyboardService.KeyDown](<#KeyboardService.KeyDown>).
 
 Parameters:
 
-- key: The key to release. Uses the same normalized key contract as [KeyboardService.Press](https://www.daytona.io/docs/en<#KeyboardService.Press>).
+- key: The key to release. Uses the same normalized key contract as [KeyboardService.Press](<#KeyboardService.Press>).
 
 Example:
 
@@ -2906,7 +2905,7 @@ type ListSnapshotsQuery struct {
 
 LspServerService provides Language Server Protocol \(LSP\) operations for a sandbox.
 
-LspServerService enables IDE\-like features such as code completion, symbol search, and document analysis through LSP. The service manages a language server instance for a specific language and project path. Access through [Sandbox.CreateLspServer](https://www.daytona.io/docs/en<#Sandbox.CreateLspServer>).
+LspServerService enables IDE\-like features such as code completion, symbol search, and document analysis through LSP. The service manages a language server instance for a specific language and project path. Access through [Sandbox.CreateLspServer](<#Sandbox.CreateLspServer>).
 
 Example:
 
@@ -2945,7 +2944,7 @@ func NewLspServerService(toolboxClient *toolbox.APIClient, languageID types.LspL
 
 NewLspServerService creates a new LspServerService.
 
-This is typically called internally by the SDK through [Sandbox.CreateLspServer](https://www.daytona.io/docs/en<#Sandbox.CreateLspServer>). Users should obtain an LspServerService through [Sandbox.CreateLspServer](https://www.daytona.io/docs/en<#Sandbox.CreateLspServer>) rather than creating it directly.
+This is typically called internally by the SDK through [Sandbox.CreateLspServer](<#Sandbox.CreateLspServer>). Users should obtain an LspServerService through [Sandbox.CreateLspServer](<#Sandbox.CreateLspServer>) rather than creating it directly.
 
 Parameters:
 
@@ -2962,7 +2961,7 @@ func (l *LspServerService) Completions(ctx context.Context, path string, positio
 
 Completions returns code completion suggestions at a position.
 
-The file should be opened with [LspServerService.DidOpen](https://www.daytona.io/docs/en<#LspServerService.DidOpen>) before requesting completions.
+The file should be opened with [LspServerService.DidOpen](<#LspServerService.DidOpen>) before requesting completions.
 
 Parameters:
 
@@ -3094,7 +3093,7 @@ func (l *LspServerService) Start(ctx context.Context) error
 
 Start initializes and starts the language server.
 
-The language server must be started before using other LSP operations. Call [LspServerService.Stop](https://www.daytona.io/docs/en<#LspServerService.Stop>) when finished to release resources.
+The language server must be started before using other LSP operations. Call [LspServerService.Stop](<#LspServerService.Stop>) when finished to release resources.
 
 Example:
 
@@ -3127,7 +3126,7 @@ Returns an error if the server fails to stop gracefully.
 <a name="MouseClickOption"></a>
 ## type MouseClickOption
 
-MouseClickOption configures the behavior of [MouseService.Click](https://www.daytona.io/docs/en<#MouseService.Click>).
+MouseClickOption configures the behavior of [MouseService.Click](<#MouseService.Click>).
 
 ```go
 type MouseClickOption func(*mouseClickConfig)
@@ -3156,7 +3155,7 @@ Valid values are 1 through 10. The value is always sent explicitly, so an out\-o
 <a name="MouseDragOption"></a>
 ## type MouseDragOption
 
-MouseDragOption configures the behavior of [MouseService.Drag](https://www.daytona.io/docs/en<#MouseService.Drag>).
+MouseDragOption configures the behavior of [MouseService.Drag](<#MouseService.Drag>).
 
 ```go
 type MouseDragOption func(*mouseDragConfig)
@@ -3174,7 +3173,7 @@ WithDragModifiers returns an option that sets the modifier keys held down for th
 <a name="MouseScrollOption"></a>
 ## type MouseScrollOption
 
-MouseScrollOption configures the behavior of [MouseService.Scroll](https://www.daytona.io/docs/en<#MouseService.Scroll>).
+MouseScrollOption configures the behavior of [MouseService.Scroll](<#MouseService.Scroll>).
 
 ```go
 type MouseScrollOption func(*mouseScrollConfig)
@@ -3194,7 +3193,7 @@ WithScrollModifiers returns an option that sets the modifier keys held down whil
 
 MouseService provides mouse control operations.
 
-MouseService enables cursor movement, clicking, dragging, and scrolling. Access through [ComputerUseService.Mouse](https://www.daytona.io/docs/en<#ComputerUseService.Mouse>).
+MouseService enables cursor movement, clicking, dragging, and scrolling. Access through [ComputerUseService.Mouse](<#ComputerUseService.Mouse>).
 
 ```go
 type MouseService struct {
@@ -3226,7 +3225,7 @@ Parameters:
 - y: Y coordinate to click
 - button: Mouse button \("left", "right", "middle"\), nil for left click
 - double: Whether to double\-click, nil for single click
-- opts: Optional settings such as [WithClicks](https://www.daytona.io/docs/en<#WithClicks>) and [WithClickModifiers](https://www.daytona.io/docs/en<#WithClickModifiers>)
+- opts: Optional settings such as [WithClicks](<#WithClicks>) and [WithClickModifiers](<#WithClickModifiers>)
 
 Example:
 
@@ -3258,7 +3257,7 @@ func (m *MouseService) Down(ctx context.Context, button *string, x, y *int) (map
 
 Down presses a mouse button and holds it down.
 
-The button stays held until a matching [MouseService.Up](https://www.daytona.io/docs/en<#MouseService.Up>) call releases it, which makes it possible to build custom press\-move\-release gestures such as marquee selection or drawing strokes.
+The button stays held until a matching [MouseService.Up](<#MouseService.Up>) call releases it, which makes it possible to build custom press\-move\-release gestures such as marquee selection or drawing strokes.
 
 Parameters:
 
@@ -3299,7 +3298,7 @@ Parameters:
 - startX, startY: Starting coordinates
 - endX, endY: Ending coordinates
 - button: Mouse button to use, nil for left button
-- opts: Optional settings such as [WithDragModifiers](https://www.daytona.io/docs/en<#WithDragModifiers>)
+- opts: Optional settings such as [WithDragModifiers](<#WithDragModifiers>)
 
 Example:
 
@@ -3370,7 +3369,7 @@ Parameters:
 - x, y: Coordinates where the scroll occurs
 - direction: Scroll direction \("up", "down", "left", "right"\)
 - amount: Scroll amount, nil for default
-- opts: Optional settings such as [WithScrollModifiers](https://www.daytona.io/docs/en<#WithScrollModifiers>)
+- opts: Optional settings such as [WithScrollModifiers](<#WithScrollModifiers>)
 
 Example:
 
@@ -3397,7 +3396,7 @@ func (m *MouseService) Up(ctx context.Context, button *string, x, y *int) (map[s
 
 Up releases a previously held mouse button.
 
-Use it to finish a gesture started with [MouseService.Down](https://www.daytona.io/docs/en<#MouseService.Down>).
+Use it to finish a gesture started with [MouseService.Down](<#MouseService.Down>).
 
 Parameters:
 
@@ -3471,7 +3470,7 @@ type OutputChannels struct {
 
 ProcessService provides process execution operations for a sandbox.
 
-ProcessService enables command execution, session management, and PTY \(pseudo\-terminal\) operations. It supports both synchronous command execution and interactive terminal sessions. Access through [Sandbox.Process](https://www.daytona.io/docs/en<#Sandbox>).
+ProcessService enables command execution, session management, and PTY \(pseudo\-terminal\) operations. It supports both synchronous command execution and interactive terminal sessions. Access through [Sandbox.Process](<#Sandbox>).
 
 Example:
 
@@ -3506,7 +3505,7 @@ func NewProcessService(toolboxClient *toolbox.APIClient, otel *otelState, langua
 
 NewProcessService creates a new ProcessService with the provided toolbox client.
 
-This is typically called internally by the SDK when creating a [Sandbox](https://www.daytona.io/docs/en<#Sandbox>). Users should access ProcessService through [Sandbox.Process](https://www.daytona.io/docs/en<#Sandbox>) rather than creating it directly.
+This is typically called internally by the SDK when creating a [Sandbox](<#Sandbox>). Users should access ProcessService through [Sandbox.Process](<#Sandbox>) rather than creating it directly.
 
 <a name="ProcessService.CodeRun"></a>
 ### func \(\*ProcessService\) CodeRun
@@ -3517,7 +3516,7 @@ func (p *ProcessService) CodeRun(ctx context.Context, code string, opts ...func(
 
 CodeRun executes code in a language\-specific runtime and returns the result.
 
-The code is executed directly by the daemon's code\-run endpoint using the specified language runtime \(Python, JavaScript, or TypeScript\). This is different from [ProcessService.ExecuteCommand](https://www.daytona.io/docs/en<#ProcessService.ExecuteCommand>) which runs shell commands.
+The code is executed directly by the daemon's code\-run endpoint using the specified language runtime \(Python, JavaScript, or TypeScript\). This is different from [ProcessService.ExecuteCommand](<#ProcessService.ExecuteCommand>) which runs shell commands.
 
 Parameters:
 
@@ -3557,7 +3556,7 @@ func (p *ProcessService) ConnectPty(ctx context.Context, sessionID string) (*Pty
 
 ConnectPty establishes a WebSocket connection to an existing PTY session.
 
-Returns a [PtyHandle](https://www.daytona.io/docs/en<#PtyHandle>) for interacting with the terminal. The handle provides:
+Returns a [PtyHandle](<#PtyHandle>) for interacting with the terminal. The handle provides:
 
 - DataChan\(\): Channel for receiving terminal output
 - SendInput\(\): Method for sending keyboard input
@@ -3588,7 +3587,7 @@ for data := range handle.DataChan() {
 }
 ```
 
-Returns a [PtyHandle](https://www.daytona.io/docs/en<#PtyHandle>) for terminal interaction, or an error.
+Returns a [PtyHandle](<#PtyHandle>) for terminal interaction, or an error.
 
 <a name="ProcessService.CreatePty"></a>
 ### func \(\*ProcessService\) CreatePty
@@ -3599,7 +3598,7 @@ func (p *ProcessService) CreatePty(ctx context.Context, id string, opts ...func(
 
 CreatePty creates a new PTY session and immediately connects to it.
 
-This is a convenience method that combines [ProcessService.CreatePtySession](https://www.daytona.io/docs/en<#ProcessService.CreatePtySession>) and [ProcessService.ConnectPty](https://www.daytona.io/docs/en<#ProcessService.ConnectPty>) into a single operation.
+This is a convenience method that combines [ProcessService.CreatePtySession](<#ProcessService.CreatePtySession>) and [ProcessService.ConnectPty](<#ProcessService.ConnectPty>) into a single operation.
 
 Parameters:
 
@@ -3636,7 +3635,7 @@ for data := range handle.DataChan() {
 }
 ```
 
-Returns a [PtyHandle](https://www.daytona.io/docs/en<#PtyHandle>) for terminal interaction, or an error.
+Returns a [PtyHandle](<#PtyHandle>) for terminal interaction, or an error.
 
 <a name="ProcessService.CreatePtySession"></a>
 ### func \(\*ProcessService\) CreatePtySession
@@ -3647,7 +3646,7 @@ func (p *ProcessService) CreatePtySession(ctx context.Context, id string, opts .
 
 CreatePtySession creates a PTY \(pseudo\-terminal\) session.
 
-A PTY session provides a terminal interface for interactive applications. Use [ProcessService.ConnectPty](https://www.daytona.io/docs/en<#ProcessService.ConnectPty>) to connect to the session after creation.
+A PTY session provides a terminal interface for interactive applications. Use [ProcessService.ConnectPty](<#ProcessService.ConnectPty>) to connect to the session after creation.
 
 Parameters:
 
@@ -3732,7 +3731,7 @@ The command is executed in a shell context. For complex commands, consider using
 
 The command is run by the first available of zsh, bash or sh in the sandbox, which is zsh in the default snapshots. Quote arguments that contain glob characters, for example \`pip install \-e '.\[test\]'\`, or wrap bash\-specific scripts in \`bash \-c '...'\`.
 
-The call returns when the command finishes. To start a long\-running process such as a server, run it in the background with its output redirected, e.g. \`python3 \-m http.server 8000 \> server.log 2\>&1 &\`, or use a session with runAsync set \(see [ProcessService.ExecuteSessionCommand](https://www.daytona.io/docs/en<#ProcessService.ExecuteSessionCommand>)\). A background process that keeps the command's output open \(\`cmd &\` without a redirect\) can block the call until that process exits.
+The call returns when the command finishes. To start a long\-running process such as a server, run it in the background with its output redirected, e.g. \`python3 \-m http.server 8000 \> server.log 2\>&1 &\`, or use a session with runAsync set \(see [ProcessService.ExecuteSessionCommand](<#ProcessService.ExecuteSessionCommand>)\). A background process that keeps the command's output open \(\`cmd &\` without a redirect\) can block the call until that process exits.
 
 Tools in the sandbox may report the host's CPU count and memory \(for example \`nproc\` or runtime.NumCPU\) rather than the sandbox's own limits. Size worker pools from the sandbox's CPU and memory instead, e.g. \`pytest \-n 2\` rather than \`pytest \-n auto\`.
 
@@ -3782,7 +3781,7 @@ Parameters:
 - runAsync: If true, return immediately without waiting for completion
 - suppressInputEcho: If true, suppress input echo
 
-When runAsync is true, use [ProcessService.GetSessionCommand](https://www.daytona.io/docs/en<#ProcessService.GetSessionCommand>) to check status and [ProcessService.GetSessionCommandLogs](https://www.daytona.io/docs/en<#ProcessService.GetSessionCommandLogs>) to retrieve output.
+When runAsync is true, use [ProcessService.GetSessionCommand](<#ProcessService.GetSessionCommand>) to check status and [ProcessService.GetSessionCommandLogs](<#ProcessService.GetSessionCommandLogs>) to retrieve output.
 
 Example:
 
@@ -4171,9 +4170,9 @@ Returns updated \[types.PtySessionInfo\], or an error.
 
 PtyHandle manages a WebSocket connection to a PTY \(pseudo\-terminal\) session.
 
-PtyHandle provides methods for sending input, receiving output via channels, resizing the terminal, and managing the connection lifecycle. It implements [io.Reader](https://www.daytona.io/docs/en<https://pkg.go.dev/io#Reader>) and [io.Writer](https://www.daytona.io/docs/en<https://pkg.go.dev/io#Writer>) interfaces for integration with standard Go I/O.
+PtyHandle provides methods for sending input, receiving output via channels, resizing the terminal, and managing the connection lifecycle. It implements [io.Reader](<https://pkg.go.dev/io/#Reader>) and [io.Writer](<https://pkg.go.dev/io/#Writer>) interfaces for integration with standard Go I/O.
 
-Create a PtyHandle using [ProcessService.CreatePty](https://www.daytona.io/docs/en<#ProcessService.CreatePty>).
+Create a PtyHandle using [ProcessService.CreatePty](<#ProcessService.CreatePty>).
 
 Example:
 
@@ -4236,7 +4235,7 @@ func (h *PtyHandle) Disconnect() error
 
 Disconnect closes the WebSocket connection and releases resources.
 
-Call this when done with the PTY session. This does not terminate the underlying process \- use [PtyHandle.Kill](https://www.daytona.io/docs/en<#PtyHandle.Kill>) for that.
+Call this when done with the PTY session. This does not terminate the underlying process \- use [PtyHandle.Kill](<#PtyHandle.Kill>) for that.
 
 Example:
 
@@ -4299,9 +4298,9 @@ Returns an error if the kill operation fails.
 func (h *PtyHandle) Read(p []byte) (n int, err error)
 ```
 
-Read implements [io.Reader](https://www.daytona.io/docs/en<https://pkg.go.dev/io#Reader>) for reading PTY output.
+Read implements [io.Reader](<https://pkg.go.dev/io/#Reader>) for reading PTY output.
 
-This method blocks until data is available or the PTY closes \(returns [io.EOF](https://www.daytona.io/docs/en<https://pkg.go.dev/io#EOF>)\). Use with [io.Copy](https://www.daytona.io/docs/en<https://pkg.go.dev/io#Copy>), [bufio.Scanner](https://www.daytona.io/docs/en<https://pkg.go.dev/bufio#Scanner>), or any standard Go I/O utilities.
+This method blocks until data is available or the PTY closes \(returns [io.EOF](<https://pkg.go.dev/io/#EOF>)\). Use with [io.Copy](<https://pkg.go.dev/io/#Copy>), [bufio.Scanner](<https://pkg.go.dev/bufio/#Scanner>), or any standard Go I/O utilities.
 
 Example:
 
@@ -4424,7 +4423,7 @@ Returns an error if the connection times out or fails.
 func (h *PtyHandle) Write(p []byte) (n int, err error)
 ```
 
-Write implements [io.Writer](https://www.daytona.io/docs/en<https://pkg.go.dev/io#Writer>) for sending input to the PTY.
+Write implements [io.Writer](<https://pkg.go.dev/io/#Writer>) for sending input to the PTY.
 
 Example:
 
@@ -4441,7 +4440,7 @@ io.Copy(handle, strings.NewReader("echo hello\n"))
 
 PushAccessCredentials holds temporary credentials for uploading to object storage.
 
-These credentials are obtained from the API and used for uploading build contexts when creating snapshots with custom [DockerImage](https://www.daytona.io/docs/en<#DockerImage>) definitions.
+These credentials are obtained from the API and used for uploading build contexts when creating snapshots with custom [DockerImage](<#DockerImage>) definitions.
 
 ```go
 type PushAccessCredentials struct {
@@ -4460,7 +4459,7 @@ type PushAccessCredentials struct {
 
 RecordingService provides screen recording operations.
 
-RecordingService enables starting, stopping, and managing screen recordings. Access through [ComputerUseService.Recording](https://www.daytona.io/docs/en<#ComputerUseService.Recording>).
+RecordingService enables starting, stopping, and managing screen recordings. Access through [ComputerUseService.Recording](<#ComputerUseService.Recording>).
 
 ```go
 type RecordingService struct {
@@ -4539,7 +4538,7 @@ func (r *RecordingService) Get(ctx context.Context, id string) (*toolbox.Recordi
 
 Get gets details of a specific recording by ID.
 
-While the status is "recording" the recording is live, so do not use its file yet. A recording whose capture failed is still returned, with status "failed". Check a recording's status as described on [RecordingService.Stop](https://www.daytona.io/docs/en<#RecordingService.Stop>) before using its file.
+While the status is "recording" the recording is live, so do not use its file yet. A recording whose capture failed is still returned, with status "failed". Check a recording's status as described on [RecordingService.Stop](<#RecordingService.Stop>) before using its file.
 
 Parameters:
 
@@ -4568,7 +4567,7 @@ func (r *RecordingService) List(ctx context.Context) (*toolbox.ListRecordingsRes
 
 List lists all recordings \(active and completed\).
 
-A recording that did not complete cleanly stays in the list with status "failed". A recording with status "recording" is still live. Check a recording's status as described on [RecordingService.Stop](https://www.daytona.io/docs/en<#RecordingService.Stop>) before using its file.
+A recording that did not complete cleanly stays in the list with status "failed". A recording with status "recording" is still live. Check a recording's status as described on [RecordingService.Stop](<#RecordingService.Stop>) before using its file.
 
 Example:
 
@@ -4668,7 +4667,7 @@ Access sandbox capabilities through the service fields:
 - CodeInterpreter: Python code execution
 - ComputerUse: Desktop automation \(mouse, keyboard, screenshots\)
 
-Language Server Protocol \(LSP\) servers are created on demand via [Sandbox.CreateLspServer](https://www.daytona.io/docs/en<#Sandbox.CreateLspServer>).
+Language Server Protocol \(LSP\) servers are created on demand via [Sandbox.CreateLspServer](<#Sandbox.CreateLspServer>).
 
 Example:
 
@@ -4801,9 +4800,9 @@ func NewSandbox(client *Client, toolboxClient *toolbox.APIClient, dto sandboxDTO
 
 NewSandbox creates a new Sandbox instance from an API DTO.
 
-dto may be either \*\[apiclient.Sandbox\] \(returned by single\-sandbox endpoints such as Create, Get, Fork, RefreshData\) or \*\[apiclient.SandboxListItem\] \(returned by the list endpoint\). When dto is a \*\[apiclient.SandboxListItem\], the fields documented as "Not populated by [Client.List](https://www.daytona.io/docs/en<#Client.List>)" remain at their zero values; call [Sandbox.RefreshData](https://www.daytona.io/docs/en<#Sandbox.RefreshData>) to populate them.
+dto may be either \*\[apiclient.Sandbox\] \(returned by single\-sandbox endpoints such as Create, Get, Fork, RefreshData\) or \*\[apiclient.SandboxListItem\] \(returned by the list endpoint\). When dto is a \*\[apiclient.SandboxListItem\], the fields documented as "Not populated by [Client.List](<#Client.List>)" remain at their zero values; call [Sandbox.RefreshData](<#Sandbox.RefreshData>) to populate them.
 
-This is typically called internally by the SDK. Users should obtain sandboxes via [Client.Create](https://www.daytona.io/docs/en<#Client.Create>), [Client.Get](https://www.daytona.io/docs/en<#Client.Get>), or [Client.List](https://www.daytona.io/docs/en<#Client.List>) rather than calling this directly.
+This is typically called internally by the SDK. Users should obtain sandboxes via [Client.Create](<#Client.Create>), [Client.Get](<#Client.Get>), or [Client.List](<#Client.List>) rather than calling this directly.
 
 <a name="Sandbox.Archive"></a>
 ### func \(\*Sandbox\) Archive
@@ -4814,7 +4813,7 @@ func (s *Sandbox) Archive(ctx context.Context) error
 
 Archive archives the sandbox, preserving its state in cost\-effective storage.
 
-When sandboxes are archived, the entire filesystem state is moved to object storage, making it possible to keep sandboxes available for extended periods at reduced cost. Use [Sandbox.Start](https://www.daytona.io/docs/en<#Sandbox.Start>) to unarchive and resume.
+When sandboxes are archived, the entire filesystem state is moved to object storage, making it possible to keep sandboxes available for extended periods at reduced cost. Use [Sandbox.Start](<#Sandbox.Start>) to unarchive and resume.
 
 Example:
 
@@ -4835,7 +4834,7 @@ func (s *Sandbox) CreateLspServer(languageID types.LspLanguageID, pathToProject 
 
 CreateLspServer creates a Language Server Protocol \(LSP\) server scoped to a language and project path within the sandbox.
 
-The returned [LspServerService](https://www.daytona.io/docs/en<#LspServerService>) must be started with [LspServerService.Start](https://www.daytona.io/docs/en<#LspServerService.Start>) before use, and stopped with [LspServerService.Stop](https://www.daytona.io/docs/en<#LspServerService.Stop>) when finished.
+The returned [LspServerService](<#LspServerService>) must be started with [LspServerService.Start](<#LspServerService.Start>) before use, and stopped with [LspServerService.Stop](<#LspServerService.Stop>) when finished.
 
 Example:
 
@@ -4878,7 +4877,7 @@ func (s *Sandbox) CreateSnapshotWithTimeout(ctx context.Context, name string, ti
 
 CreateSnapshotWithTimeout creates a snapshot from the current state of the sandbox with a custom timeout. 0 means no timeout.
 
-As with [Sandbox.CreateSnapshot](https://www.daytona.io/docs/en<#Sandbox.CreateSnapshot>), memory is excluded by default. Use \[options.WithIncludeMemory\] only for a running Windows or Linux VM Sandbox without a GPU.
+As with [Sandbox.CreateSnapshot](<#Sandbox.CreateSnapshot>), memory is excluded by default. Use \[options.WithIncludeMemory\] only for a running Windows or Linux VM Sandbox without a GPU.
 
 Example:
 
@@ -4904,7 +4903,7 @@ func (s *Sandbox) Delete(ctx context.Context) error
 
 Delete requests deletion of the sandbox and returns without waiting for it to be destroyed. The API call has a default timeout of 60 seconds.
 
-The method returns as soon as the deletion request is accepted, so the sandbox can still be returned by [Client.Get](https://www.daytona.io/docs/en<#Client.Get>) and [Client.List](https://www.daytona.io/docs/en<#Client.List>) for a short time. Use [Sandbox.DeleteAndWait](https://www.daytona.io/docs/en<#Sandbox.DeleteAndWait>) to block until the sandbox reaches the "destroyed" state.
+The method returns as soon as the deletion request is accepted, so the sandbox can still be returned by [Client.Get](<#Client.Get>) and [Client.List](<#Client.List>) for a short time. Use [Sandbox.DeleteAndWait](<#Sandbox.DeleteAndWait>) to block until the sandbox reaches the "destroyed" state.
 
 Example:
 
@@ -4936,7 +4935,7 @@ func (s *Sandbox) DeleteWithTimeout(ctx context.Context, timeout time.Duration) 
 
 DeleteWithTimeout requests deletion of the sandbox, with a custom timeout for the API call, and returns without waiting for it to be destroyed. 0 means no timeout.
 
-Like [Sandbox.Delete](https://www.daytona.io/docs/en<#Sandbox.Delete>), this returns as soon as the API call completes without waiting for the "destroyed" state. Use [Sandbox.DeleteAndWait](https://www.daytona.io/docs/en<#Sandbox.DeleteAndWait>) to block until destruction.
+Like [Sandbox.Delete](<#Sandbox.Delete>), this returns as soon as the API call completes without waiting for the "destroyed" state. Use [Sandbox.DeleteAndWait](<#Sandbox.DeleteAndWait>) to block until destruction.
 
 Example:
 
@@ -5121,7 +5120,7 @@ func (s *Sandbox) GetPreviewLink(ctx context.Context, port int) (*types.PreviewL
 
 GetPreviewLink returns a preview link for accessing a port on the sandbox.
 
-The returned PreviewLink contains both the URL and an authentication token. For a private sandbox, requests to the URL must authenticate, otherwise they are answered with 401 Unauthorized: send the token in the "X\-Daytona\-Preview\-Token" request header, or send your Daytona API key as "Authorization: Bearer \<api key\>". To get a URL that works without extra headers \(for example to open it in a browser or share it\), use [Sandbox.GetSignedPreviewLink](https://www.daytona.io/docs/en<#Sandbox.GetSignedPreviewLink>) instead. Public sandboxes need no credentials.
+The returned PreviewLink contains both the URL and an authentication token. For a private sandbox, requests to the URL must authenticate, otherwise they are answered with 401 Unauthorized: send the token in the "X\-Daytona\-Preview\-Token" request header, or send your Daytona API key as "Authorization: Bearer \<api key\>". To get a URL that works without extra headers \(for example to open it in a browser or share it\), use [Sandbox.GetSignedPreviewLink](<#Sandbox.GetSignedPreviewLink>) instead. Public sandboxes need no credentials.
 
 Example:
 
@@ -5154,7 +5153,7 @@ func (s *Sandbox) GetSignedPreviewLink(ctx context.Context, port int, expiresInS
 
 GetSignedPreviewLink retrieves a signed preview URL for the sandbox at the specified port, valid for up to expiresInSeconds seconds.
 
-The access token is embedded in the returned URL, so it can be used without any headers, for example in a browser or by another service. The URL stops working when it expires or when it is expired with [Sandbox.ExpireSignedPreviewLink](https://www.daytona.io/docs/en<#Sandbox.ExpireSignedPreviewLink>).
+The access token is embedded in the returned URL, so it can be used without any headers, for example in a browser or by another service. The URL stops working when it expires or when it is expired with [Sandbox.ExpireSignedPreviewLink](<#Sandbox.ExpireSignedPreviewLink>).
 
 Example:
 
@@ -5257,7 +5256,7 @@ func (s *Sandbox) RefreshData(ctx context.Context) error
 
 RefreshData refreshes the sandbox data from the API.
 
-This updates all sandbox fields from the server, including those not populated by [Client.List](https://www.daytona.io/docs/en<#Client.List>) \(Env, NetworkBlockAll, NetworkAllowList, DomainAllowList, OutboundProxyUrl, Volumes, BuildInfo, BackupCreatedAt\).
+This updates all sandbox fields from the server, including those not populated by [Client.List](<#Client.List>) \(Env, NetworkBlockAll, NetworkAllowList, DomainAllowList, OutboundProxyUrl, Volumes, BuildInfo, BackupCreatedAt\).
 
 Example:
 
@@ -5404,7 +5403,7 @@ func (s *Sandbox) SetPublic(ctx context.Context, isPublic bool) error
 
 SetPublic sets whether the sandbox's preview URLs are publicly accessible.
 
-When public, preview URLs \(see [Sandbox.GetPreviewLink](https://www.daytona.io/docs/en<#Sandbox.GetPreviewLink>)\) can be opened without a preview token or API key. When private, every preview request must authenticate.
+When public, preview URLs \(see [Sandbox.GetPreviewLink](<#Sandbox.GetPreviewLink>)\) can be opened without a preview token or API key. When private, every preview request must authenticate.
 
 Example:
 
@@ -5423,7 +5422,7 @@ func (s *Sandbox) Start(ctx context.Context) error
 
 Start starts the sandbox with a default timeout of 60 seconds.
 
-If the sandbox is already running, this is a no\-op. Resuming a Windows or Linux VM Sandbox can take minutes, longer than the 60\-second default. Use [Sandbox.StartWithTimeout](https://www.daytona.io/docs/en<#Sandbox.StartWithTimeout>) with a longer timeout for VMs.
+If the sandbox is already running, this is a no\-op. Resuming a Windows or Linux VM Sandbox can take minutes, longer than the 60\-second default. Use [Sandbox.StartWithTimeout](<#Sandbox.StartWithTimeout>) with a longer timeout for VMs.
 
 Example:
 
@@ -5444,7 +5443,7 @@ func (s *Sandbox) StartWithTimeout(ctx context.Context, timeout time.Duration) e
 
 StartWithTimeout starts the sandbox with a custom timeout.
 
-The method blocks until the sandbox reaches the "started" state or the timeout is exceeded. 0 means no timeout. Resuming a Windows or Linux VM Sandbox can take minutes, so pass a longer timeout than the 60\-second default of [Sandbox.Start](https://www.daytona.io/docs/en<#Sandbox.Start>).
+The method blocks until the sandbox reaches the "started" state or the timeout is exceeded. 0 means no timeout. Resuming a Windows or Linux VM Sandbox can take minutes, so pass a longer timeout than the 60\-second default of [Sandbox.Start](<#Sandbox.Start>).
 
 Example:
 
@@ -5465,7 +5464,7 @@ func (s *Sandbox) Stop(ctx context.Context) error
 
 Stop stops the sandbox with a default timeout of 60 seconds.
 
-Stopping a sandbox preserves its state. Use [Sandbox.Start](https://www.daytona.io/docs/en<#Sandbox.Start>) to resume. For custom timeout or force stop, use [Sandbox.StopWithTimeout](https://www.daytona.io/docs/en<#Sandbox.StopWithTimeout>).
+Stopping a sandbox preserves its state. Use [Sandbox.Start](<#Sandbox.Start>) to resume. For custom timeout or force stop, use [Sandbox.StopWithTimeout](<#Sandbox.StopWithTimeout>).
 
 Example:
 
@@ -5608,9 +5607,9 @@ err := sandbox.WaitForStop(ctx, 2*time.Minute)
 <a name="SandboxIterator"></a>
 ## type SandboxIterator
 
-SandboxIterator iterates over Sandboxes returned by [Client.List](https://www.daytona.io/docs/en<#Client.List>), following the standard Go iterator pattern used by [database/sql.Rows](https://www.daytona.io/docs/en<https://pkg.go.dev/database/sql#Rows>) and [bufio.Scanner](https://www.daytona.io/docs/en<https://pkg.go.dev/bufio#Scanner>).
+SandboxIterator iterates over Sandboxes returned by [Client.List](<#Client.List>), following the standard Go iterator pattern used by [database/sql.Rows](<https://pkg.go.dev/database/sql/#Rows>) and [bufio.Scanner](<https://pkg.go.dev/bufio/#Scanner>).
 
-For Go 1.23\+ range\-over\-func consumers, see [Client.ListSeq](https://www.daytona.io/docs/en<#Client.ListSeq>).
+For Go 1.23\+ range\-over\-func consumers, see [Client.ListSeq](<#Client.ListSeq>).
 
 ```go
 type SandboxIterator struct {
@@ -5625,7 +5624,7 @@ type SandboxIterator struct {
 func (it *SandboxIterator) Err() error
 ```
 
-Err returns the first error encountered during iteration, if any. Callers should check Err after [SandboxIterator.Next](https://www.daytona.io/docs/en<#SandboxIterator.Next>) returns false.
+Err returns the first error encountered during iteration, if any. Callers should check Err after [SandboxIterator.Next](<#SandboxIterator.Next>) returns false.
 
 <a name="SandboxIterator.Next"></a>
 ### func \(\*SandboxIterator\) Next
@@ -5634,7 +5633,7 @@ Err returns the first error encountered during iteration, if any. Callers should
 func (it *SandboxIterator) Next() bool
 ```
 
-Next advances the iterator to the next sandbox. It returns true if a sandbox is available \(accessible via [SandboxIterator.Value](https://www.daytona.io/docs/en<#SandboxIterator.Value>)\), or false if iteration has finished or an error occurred. After Next returns false, callers should inspect [SandboxIterator.Err](https://www.daytona.io/docs/en<#SandboxIterator.Err>).
+Next advances the iterator to the next sandbox. It returns true if a sandbox is available \(accessible via [SandboxIterator.Value](<#SandboxIterator.Value>)\), or false if iteration has finished or an error occurred. After Next returns false, callers should inspect [SandboxIterator.Err](<#SandboxIterator.Err>).
 
 <a name="SandboxIterator.Value"></a>
 ### func \(\*SandboxIterator\) Value
@@ -5643,12 +5642,12 @@ Next advances the iterator to the next sandbox. It returns true if a sandbox is 
 func (it *SandboxIterator) Value() *Sandbox
 ```
 
-Value returns the current sandbox. Only valid after [SandboxIterator.Next](https://www.daytona.io/docs/en<#SandboxIterator.Next>) has returned true.
+Value returns the current sandbox. Only valid after [SandboxIterator.Next](<#SandboxIterator.Next>) has returned true.
 
 <a name="SandboxListSortDirection"></a>
 ## type SandboxListSortDirection
 
-SandboxListSortDirection selects ascending or descending order for [Client.List](https://www.daytona.io/docs/en<#Client.List>).
+SandboxListSortDirection selects ascending or descending order for [Client.List](<#Client.List>).
 
 ```go
 type SandboxListSortDirection = apiclient.SandboxListSortDirection
@@ -5657,7 +5656,7 @@ type SandboxListSortDirection = apiclient.SandboxListSortDirection
 <a name="SandboxListSortField"></a>
 ## type SandboxListSortField
 
-SandboxListSortField selects the field used to order results from [Client.List](https://www.daytona.io/docs/en<#Client.List>).
+SandboxListSortField selects the field used to order results from [Client.List](<#Client.List>).
 
 ```go
 type SandboxListSortField = apiclient.SandboxListSortField
@@ -5734,7 +5733,7 @@ Warnings returns advisory messages from all\-node execution.
 <a name="SandboxNodes"></a>
 ## type SandboxNodes
 
-SandboxNodes is a point\-in\-time membership view. Fetch it again with [Sandbox.Nodes](https://www.daytona.io/docs/en<#Sandbox.Nodes>) after a topology change. Mutations use the generation read with the view so they cannot act on a different topology.
+SandboxNodes is a point\-in\-time membership view. Fetch it again with [Sandbox.Nodes](<#Sandbox.Nodes>) after a topology change. Mutations use the generation read with the view so they cannot act on a different topology.
 
 ```go
 type SandboxNodes struct {
@@ -5822,7 +5821,7 @@ TopologyGeneration returns the committed generation, or zero when membership mut
 func (c *SandboxNodes) UploadFile(ctx context.Context, source any, destination string) error
 ```
 
-UploadFile streams a local file or byte slice to every member. Invalid sources return a single error. A [NodeErrors](https://www.daytona.io/docs/en<#NodeErrors>) result identifies failed uploads by rank.
+UploadFile streams a local file or byte slice to every member. Invalid sources return a single error. A [NodeErrors](<#NodeErrors>) result identifies failed uploads by rank.
 
 <a name="SandboxState"></a>
 ## type SandboxState
@@ -5838,7 +5837,7 @@ type SandboxState = apiclient.SandboxState
 
 ScreenshotService provides screen capture operations.
 
-ScreenshotService enables capturing full screen or region screenshots. Access through [ComputerUseService.Screenshot](https://www.daytona.io/docs/en<#ComputerUseService.Screenshot>).
+ScreenshotService enables capturing full screen or region screenshots. Access through [ComputerUseService.Screenshot](<#ComputerUseService.Screenshot>).
 
 ```go
 type ScreenshotService struct {
@@ -5917,7 +5916,7 @@ Returns \[types.ScreenshotResponse\] with the captured image.
 
 SecretService provides organization\-scoped secret management operations.
 
-SecretService enables creating, listing, retrieving, updating, and deleting secrets. A secret stores a write\-only plaintext value that is never returned by the API. Provision secrets from a trusted host or the dashboard, and keep Daytona client credentials on the trusted host, not in the sandbox. Reference existing secret names through \[types.SandboxBaseParams.Secrets\]. The sandbox receives opaque placeholders, substituted only in HTTPS request headers to allowed hosts. Secrets created with omitted or empty Hosts permit any HTTPS destination. Set a narrow list of exact provider hostnames for every secret. See \[types.Secret\] for supported transports and host restrictions. Access through [Client.Secret](https://www.daytona.io/docs/en<#Client>).
+SecretService enables creating, listing, retrieving, updating, and deleting secrets. A secret stores a write\-only plaintext value that is never returned by the API. Provision secrets from a trusted host or the dashboard, and keep Daytona client credentials on the trusted host, not in the sandbox. Reference existing secret names through \[types.SandboxBaseParams.Secrets\]. The sandbox receives opaque placeholders, substituted only in HTTPS request headers to allowed hosts. Secrets created with omitted or empty Hosts permit any HTTPS destination. Set a narrow list of exact provider hostnames for every secret. See \[types.Secret\] for supported transports and host restrictions. Access through [Client.Secret](<#Client>).
 
 Example:
 
@@ -5951,7 +5950,7 @@ func NewSecretService(client *Client) *SecretService
 
 NewSecretService creates a new SecretService.
 
-This is typically called internally by the SDK when creating a [Client](https://www.daytona.io/docs/en<#Client>). Users should access SecretService through [Client.Secret](https://www.daytona.io/docs/en<#Client>) rather than creating it directly.
+This is typically called internally by the SDK when creating a [Client](<#Client>). Users should access SecretService through [Client.Secret](<#Client>) rather than creating it directly.
 
 <a name="SecretService.Create"></a>
 ### func \(\*SecretService\) Create
@@ -6112,7 +6111,7 @@ Returns the updated \[types.Secret\] or an error if the ID is unknown \(404\).
 
 SnapshotService provides snapshot \(image template\) management operations.
 
-SnapshotService enables creating, managing, and deleting snapshots that serve as templates for sandboxes. Snapshots can be built from Docker images or custom [DockerImage](https://www.daytona.io/docs/en<#DockerImage>) definitions with build contexts. Access through [Client.Snapshot](https://www.daytona.io/docs/en<#Client>).
+SnapshotService enables creating, managing, and deleting snapshots that serve as templates for sandboxes. Snapshots can be built from Docker images or custom [DockerImage](<#DockerImage>) definitions with build contexts. Access through [Client.Snapshot](<#Client>).
 
 Example:
 
@@ -6156,7 +6155,7 @@ func NewSnapshotService(client *Client) *SnapshotService
 
 NewSnapshotService creates a new SnapshotService.
 
-This is typically called internally by the SDK when creating a [Client](https://www.daytona.io/docs/en<#Client>). Users should access SnapshotService through [Client.Snapshot](https://www.daytona.io/docs/en<#Client>) rather than creating it directly.
+This is typically called internally by the SDK when creating a [Client](<#Client>). Users should access SnapshotService through [Client.Snapshot](<#Client>) rather than creating it directly.
 
 <a name="SnapshotService.Activate"></a>
 ### func \(\*SnapshotService\) Activate
@@ -6200,7 +6199,7 @@ func (s *SnapshotService) Create(ctx context.Context, params *types.CreateSnapsh
 
 Create builds a new snapshot from an image and streams build logs.
 
-The image parameter can be either a Docker image reference string \(e.g., "python:3.11"\) or an [DockerImage](https://www.daytona.io/docs/en<#DockerImage>) builder object for custom Dockerfile definitions.
+The image parameter can be either a Docker image reference string \(e.g., "python:3.11"\) or an [DockerImage](<#DockerImage>) builder object for custom Dockerfile definitions.
 
 Parameters:
 
@@ -6406,7 +6405,7 @@ WithUploadProgress returns an option that enables progress tracking for streamin
 
 VolumeService provides persistent storage volume management operations.
 
-VolumeService enables creating, managing, and deleting persistent storage volumes that can be attached to sandboxes. Volumes persist data independently of sandbox lifecycle and can be shared between sandboxes. Access through [Client.Volume](https://www.daytona.io/docs/en<#Client>).
+VolumeService enables creating, managing, and deleting persistent storage volumes that can be attached to sandboxes. Volumes persist data independently of sandbox lifecycle and can be shared between sandboxes. Access through [Client.Volume](<#Client>).
 
 Example:
 
@@ -6442,7 +6441,7 @@ func NewVolumeService(client *Client) *VolumeService
 
 NewVolumeService creates a new VolumeService.
 
-This is typically called internally by the SDK when creating a [Client](https://www.daytona.io/docs/en<#Client>). Users should access VolumeService through [Client.Volume](https://www.daytona.io/docs/en<#Client>) rather than creating it directly.
+This is typically called internally by the SDK when creating a [Client](<#Client>). Users should access VolumeService through [Client.Volume](<#Client>) rather than creating it directly.
 
 <a name="VolumeService.Create"></a>
 ### func \(\*VolumeService\) Create
@@ -6453,7 +6452,7 @@ func (v *VolumeService) Create(ctx context.Context, name string) (*types.Volume,
 
 Create creates a new persistent storage volume.
 
-The volume starts in "pending" state and transitions to "ready" when available. Use [VolumeService.WaitForReady](https://www.daytona.io/docs/en<#VolumeService.WaitForReady>) to wait for the volume to become ready.
+The volume starts in "pending" state and transitions to "ready" when available. Use [VolumeService.WaitForReady](<#VolumeService.WaitForReady>) to wait for the volume to become ready.
 
 Parameters:
 
@@ -6585,7 +6584,7 @@ Returns the updated \[types.Volume\] when ready, or an error if the timeout expi
 
 WarmPoolService provides warm pool management operations.
 
-WarmPoolService enables listing, creating, updating, and deleting warm pools of ready\-to\-use sandboxes for a snapshot. A pool's CurrentSize versus Pool is its status: CurrentSize is the number of ready warm sandboxes, Pool is the desired number, and ErrorReason is set when the pool cannot be filled. Access through [Client.WarmPool](https://www.daytona.io/docs/en<#Client>).
+WarmPoolService enables listing, creating, updating, and deleting warm pools of ready\-to\-use sandboxes for a snapshot. A pool's CurrentSize versus Pool is its status: CurrentSize is the number of ready warm sandboxes, Pool is the desired number, and ErrorReason is set when the pool cannot be filled. Access through [Client.WarmPool](<#Client>).
 
 Example:
 
@@ -6618,7 +6617,7 @@ func NewWarmPoolService(client *Client) *WarmPoolService
 
 NewWarmPoolService creates a new WarmPoolService.
 
-This is typically called internally by the SDK when creating a [Client](https://www.daytona.io/docs/en<#Client>). Users should access WarmPoolService through [Client.WarmPool](https://www.daytona.io/docs/en<#Client>) rather than creating it directly.
+This is typically called internally by the SDK when creating a [Client](<#Client>). Users should access WarmPoolService through [Client.WarmPool](<#Client>) rather than creating it directly.
 
 <a name="WarmPoolService.Create"></a>
 ### func \(\*WarmPoolService\) Create

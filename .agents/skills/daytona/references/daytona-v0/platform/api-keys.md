@@ -12,7 +12,6 @@
 
 
 
-
 Daytona API keys authenticate requests to the Daytona API. They are used by the Daytona SDKs and CLI to access and manage resources in your organization. An API key belongs to one organization and carries a set of [permissions](#permissions--scopes). See [authentication](../python-sdk/authentication.md) for how the SDKs, CLI, and API read the key.
 
 ## Create an API key
@@ -20,10 +19,13 @@ Daytona API keys authenticate requests to the Daytona API. They are used by the 
 Create API keys to authenticate Daytona SDKs, API, and CLI requests.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/keys)
-2. Click <Button>Create Key</Button>
+2. Click **Create Key**
 3. Enter the name of the API key, set the expiration date, and [select permissions](#permissions--scopes)
-4. Click <Button>Create</Button>
+4. Click **Create**
 5. Copy the API key to your clipboard and use it to authenticate requests
+
+> **Note: Daytona v2 snapshots**
+> API keys created on Daytona v0 cannot access Daytona v2 snapshots. Create a key in the [Daytona v2 Dashboard ↗](https://app.daytona.com/dashboard/keys) instead. See [how permissions map to Daytona v2](../python-sdk/upgrade-to-v2.md#api-keys).
 
 ## Permissions & Scopes
 
@@ -112,7 +114,7 @@ Delete an API key.
 The key is revoked immediately and cannot be recovered.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/keys)
-2. Click <Button>Revoke</Button> next to the API key you want to delete
+2. Click **Revoke** next to the API key you want to delete
 3. Confirm the revocation
 
 **API:**
@@ -158,10 +160,10 @@ When authenticated with a manager key:
 Create a manager key.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/keys)
-2. Click <Button>Create Key</Button>
+2. Click **Create Key**
 3. Enter the key name, set the expiration date, and enable **Manage API keys**
 4. Select the resource scopes child keys may use
-5. Click <Button>Create</Button>
+5. Click **Create**
 6. Copy the API key to your clipboard
 
 **API:**

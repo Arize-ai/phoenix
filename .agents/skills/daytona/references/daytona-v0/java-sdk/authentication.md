@@ -10,7 +10,6 @@
 
 
 
-
 Daytona authenticates SDK, CLI, and API requests with an [API key](../platform/api-keys.md). The key identifies the organization that owns the resources a request touches and carries the [permissions](../platform/api-keys.md#permissions--scopes) the request may use. Every request sends the key as a bearer token.
 
 A [JWT token](#jwt-tokens) from the CLI login is the alternative for account-level operations. A JWT token identifies a user instead of an organization, so every JWT-authenticated request also names the organization it acts on.
@@ -34,9 +33,9 @@ For third-party credentials used by sandbox code, prefer [named Secrets](./secre
 A role or API key with `write:sandboxes` can mount any Secret in its organization, including Secrets provisioned for other applications. Secret names are not an access boundary. Restrict organization access and each provider credential's permissions and quota.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/keys)
-2. Click <Button>Create Key</Button>
+2. Click **Create Key**
 3. Enter the name of the API key, set the expiration date, and [select permissions](../platform/api-keys.md#permissions--scopes)
-4. Click <Button>Create</Button>
+4. Click **Create**
 5. Copy the API key and save it as an environment variable
 
 ## Environment variables
@@ -48,15 +47,15 @@ The SDKs and the CLI read their configuration from environment variables. The SD
 3. **`.env.local`** and **`.env`** files in the working directory (Python, TypeScript, and Ruby)
 4. Default values
 
-The API URL is the exception: the SDKs read it from code or from the process environment only. A `DAYTONA_API_URL` value in a `.env` file is ignored and reported, so a file in the working directory cannot redirect your API key to another endpoint. The Python and TypeScript SDKs have no API URL setting: Daytona v0 calls ignore `DAYTONA_API_URL`, and Daytona v2 calls use it as the Daytona v2 API URL.
+The API URL is the exception: the SDKs read it from code or from the process environment only. A `DAYTONA_API_URL` value in a `.env` file is ignored and reported, so a file in the working directory cannot redirect your API key to another endpoint. SDK 2.x (Python and TypeScript) ignores `DAYTONA_API_URL` for both Daytona v0 and Daytona v2 calls, and logs a warning once when it names a URL other than Daytona Cloud. `DAYTONA_V2_API_URL` overrides the Daytona v2 API URL; it is meant for test environments, so leave it unset for Daytona Cloud.
 
-| **Variable**                  | **Description**                                                                                     |
-| ----------------------------- | --------------------------------------------------------------------------------------------------- |
-| **`DAYTONA_API_KEY`**         | Your Daytona API key. <br /> Required unless a JWT token is set.                                    |
-| **`DAYTONA_API_URL`**         | URL of the Daytona API. <br /> Default: **`https://app.daytona.io/api`**                            |
-| **`DAYTONA_TARGET`**          | Default [region](./regions.md) for sandboxes and snapshots. <br /> Optional.                    |
-| **`DAYTONA_JWT_TOKEN`**       | JWT token from **`daytona-v0 login`**. <br /> Alternative to the API key.                              |
-| **`DAYTONA_ORGANIZATION_ID`** | Your organization ID. <br /> Required when authenticating with a JWT token.                         |
+| **Variable**                  | **Description**                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **`DAYTONA_API_KEY`**         | Your Daytona API key. <br /> Required unless a JWT token is set.                                                         |
+| **`DAYTONA_API_URL`**         | URL of the Daytona API for SDK 0.x and the 0.x CLI. SDK 2.x ignores it. <br /> Default: **`https://app.daytona.io/api`** |
+| **`DAYTONA_TARGET`**          | Default [region](./regions.md) for sandboxes and snapshots. <br /> Optional.                                         |
+| **`DAYTONA_JWT_TOKEN`**       | JWT token from **`daytona-v0 login`**. <br /> Alternative to the API key.                                                |
+| **`DAYTONA_ORGANIZATION_ID`** | Your organization ID. <br /> Required when authenticating with a JWT token.                                              |
 
 ### .env file
 
@@ -83,7 +82,7 @@ $env:DAYTONA_TARGET="us"
 
 ## Authenticate the SDK
 
-Construct the client without arguments to read the environment variables, or pass the configuration in code. Each configuration field falls back to its environment variable on its own, so you can set the API key in code and the target in the environment. When no API key and no JWT token is found, the constructor raises an authentication error. The Python and TypeScript SDKs raise it on the first access to the Daytona v0 namespace instead.
+Construct the client without arguments to read the environment variables, or pass the configuration in code. The target and the API URL are resolved separately from the credentials, so you can set the API key in code and the target in the environment. The Python, TypeScript, and Ruby SDKs resolve the API key and the JWT token together: they use the first source that sets either one, and prefer the API key when that source sets both. A JWT token in the process environment therefore takes precedence over an API key in a `.env` file. When no API key and no JWT token is found, the constructor raises an authentication error. The Python and TypeScript SDKs raise it on the first access to the Daytona v0 namespace instead.
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -141,7 +140,7 @@ curl 'https://app.daytona.io/api/sandbox' \
 JWT tokens authenticate account-level operations with the Daytona API. A JWT token identifies a user, so every JWT-authenticated request must include the `X-Daytona-Organization-ID` header set to the organization it acts on. JWT tokens expire after a short period. The Python, TypeScript, Ruby, and Go SDKs accept a JWT token and an organization ID in place of an API key. The Java SDK accepts API keys only.
 
 1. Run [**`daytona-v0 login`**](../cli.md#daytona-v0-login)
-2. Select <Button>Login with Browser</Button>
+2. Select **Login with Browser**
 3. Complete the sign-in in your browser
 4. The CLI saves the access token to `config.json` in the Daytona config directory
 

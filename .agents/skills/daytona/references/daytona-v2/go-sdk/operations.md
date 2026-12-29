@@ -62,7 +62,7 @@ func main() {
 
 > **Notes:**
 >
-> - **Effects:** The list holds the newest sandboxes first, including the ones that are being destroyed. A new or changed sandbox can take a few seconds to show in the list, so get it by its ID to read it at once.
+> - **Effects:** The list holds the newest sandboxes first, including the ones that are being destroyed. It also holds the sandboxes that wait in the [capacity queue](./lifecycle.md#capacity-queue), and for about a day the sandboxes whose create timed out in the queue. A new or changed sandbox can take a few seconds to show in the list, so get it by its ID to read it at once.
 
 ### Iterate over all sandboxes
 
@@ -156,7 +156,7 @@ func main() {
 
 > **Notes:**
 >
-> - **Effects:** The results include the sandboxes that are being destroyed, so filter by state to leave them out. A new or changed sandbox can take a few seconds to show in the results, so get it by its ID to read it at once.
+> - **Effects:** The results include the sandboxes that are being destroyed, so filter by state to leave them out. They also include the sandboxes that wait in the [capacity queue](./lifecycle.md#capacity-queue), and for about a day the sandboxes whose create timed out in the queue. A new or changed sandbox can take a few seconds to show in the results, so get it by its ID to read it at once.
 
 ### Iterate over search results
 
@@ -342,7 +342,7 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Matches the sandbox name exactly.<br />**Required** |
-| `Region` | Limits the lookup to the sandboxes in this region or a region inside it.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `local` for every region |
+| `Region` | Limits the lookup to the sandboxes in this region or a region inside it.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-central-prg-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `local` for every region |
 
 > **Notes:**
 >

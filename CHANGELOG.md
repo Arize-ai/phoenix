@@ -1,5 +1,25 @@
 # Changelog
 
+## [23.5.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v23.4.0...arize-phoenix-v23.5.0) (2026-12-29)
+
+
+### Features
+
+* **annotations:** link project evaluator annotations to their evaluator trace ([#18806](https://github.com/Arize-ai/phoenix/issues/18806)) ([f404bfa](https://github.com/Arize-ai/phoenix/commit/f404bfab68d566e67b5396968cfa94e0c7d4fee0))
+* **playground:** first-class OpenRouter support with chat and decision models ([#19121](https://github.com/Arize-ai/phoenix/issues/19121)) ([8f2f03f](https://github.com/Arize-ai/phoenix/commit/8f2f03f091ef20a6df3a02bd3d3ece05d6e15d8e))
+
+
+### Bug Fixes
+
+* **deps:** update arize-phoenix-otel to 0.17.5 ([#19246](https://github.com/Arize-ai/phoenix/issues/19246)) ([36c3e63](https://github.com/Arize-ai/phoenix/commit/36c3e634554e211c97464b6661840fff35a2b206))
+* **evaluators:** reject LLM evaluators whose prompt can't answer every output ([#19228](https://github.com/Arize-ai/phoenix/issues/19228)) ([0c17989](https://github.com/Arize-ai/phoenix/commit/0c17989e907633884c94eab2f7c0925ced279b30))
+
+
+### Documentation
+
+* adopt the golden rule for AI-assisted contributions in CONTRIBUTING.md ([#19266](https://github.com/Arize-ai/phoenix/issues/19266)) ([7710601](https://github.com/Arize-ai/phoenix/commit/77106018f30de472dabd1f0f46eb343cc6e0fddc))
+* **skills:** list TypeSafe AI in auto-instrumentation and fix its TypeScript minimum version ([#19249](https://github.com/Arize-ai/phoenix/issues/19249)) ([c1a307e](https://github.com/Arize-ai/phoenix/commit/c1a307e2be95336ea8f57175a6c292ae12d3b9d7))
+
 ## [23.4.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v23.3.0...arize-phoenix-v23.4.0) (2026-12-28)
 
 

@@ -50,6 +50,7 @@ See [Authentication](../README.md#before-you-start) for how to obtain an API key
 | `GET` | `/jobs` | [List jobs for the runner](./jobs.md#daytona/tag/jobs/GET/jobs) | [jobs](./jobs.md) |
 | `GET` | `/jobs/poll` | [Long poll for jobs](./jobs.md#daytona/tag/jobs/GET/jobs/poll) | [jobs](./jobs.md) |
 | `GET` | `/jobs/{jobId}` | [Get job details](./jobs.md#daytona/tag/jobs/GET/jobs/{jobId}) | [jobs](./jobs.md) |
+| `POST` | `/jobs/{jobId}/registry-mtls/{registryId}` | [Redeem registry mTLS credentials for an active job](./jobs.md#daytona/tag/jobs/POST/jobs/{jobId}/registry-mtls/{registryId}) | [jobs](./jobs.md) |
 | `POST` | `/jobs/{jobId}/status` | [Update job status](./jobs.md#daytona/tag/jobs/POST/jobs/{jobId}/status) | [jobs](./jobs.md) |
 | `GET` | `/object-storage/push-access` | [Get temporary storage access for pushing objects](./object-storage.md#daytona/tag/object-storage/GET/object-storage/push-access) | [object-storage](./object-storage.md) |
 | `GET` | `/organizations/invitations` | [List organization invitations for authenticated user](./organizations.md#daytona/tag/organizations/GET/organizations/invitations) | [organizations](./organizations.md) |
@@ -67,6 +68,7 @@ See [Authentication](../README.md#before-you-start) for how to obtain an API key
 | `POST` | `/organizations/{organizationId}/leave` | [Leave organization](./organizations.md#daytona/tag/organizations/POST/organizations/{organizationId}/leave) | [organizations](./organizations.md) |
 | `GET` | `/organizations/otel-config/by-sandbox-auth-token/{authToken}` | [Get organization OTEL config by sandbox auth token](./organizations.md#daytona/tag/organizations/GET/organizations/otel-config/by-sandbox-auth-token/{authToken}) | [organizations](./organizations.md) |
 | `GET` | `/organizations/sandbox-identity/by-sandbox-auth-token/{authToken}` | [Get sandbox identity by sandbox auth token](./organizations.md#daytona/tag/organizations/GET/organizations/sandbox-identity/by-sandbox-auth-token/{authToken}) | [organizations](./organizations.md) |
+| `GET` | `/organizations/sandbox-telemetry/disabled-organization-ids` | [List organizations whose sandbox telemetry must not be stored](./organizations.md#daytona/tag/organizations/GET/organizations/sandbox-telemetry/disabled-organization-ids) | [organizations](./organizations.md) |
 | `GET` | `/organizations/{organizationId}/otel-config` | [Get organization OTEL config by organization ID](./organizations.md#daytona/tag/organizations/GET/organizations/{organizationId}/otel-config) | [organizations](./organizations.md) |
 | `PUT` | `/organizations/{organizationId}/otel-config` | [Update organization OpenTelemetry configuration](./organizations.md#daytona/tag/organizations/PUT/organizations/{organizationId}/otel-config) | [organizations](./organizations.md) |
 | `DELETE` | `/organizations/{organizationId}/otel-config` | [Delete organization OpenTelemetry configuration](./organizations.md#daytona/tag/organizations/DELETE/organizations/{organizationId}/otel-config) | [organizations](./organizations.md) |
@@ -110,13 +112,19 @@ See [Authentication](../README.md#before-you-start) for how to obtain an API key
 | `POST` | `/runners` | [Create runner](./runners.md#daytona/tag/runners/POST/runners) | [runners](./runners.md) |
 | `GET` | `/runners/me` | [Get info for authenticated runner](./runners.md#daytona/tag/runners/GET/runners/me) | [runners](./runners.md) |
 | `GET` | `/runners/me/snapshots` | [Get snapshot refs for authenticated runner](./runners.md#daytona/tag/runners/GET/runners/me/snapshots) | [runners](./runners.md) |
+| `POST` | `/runners/me/api-key/rotate` | [Rotate API key for authenticated runner](./runners.md#daytona/tag/runners/POST/runners/me/api-key/rotate) | [runners](./runners.md) |
 | `GET` | `/runners/by-sandbox/{sandboxId}` | [Get runner by sandbox ID](./runners.md#daytona/tag/runners/GET/runners/by-sandbox/{sandboxId}) | [runners](./runners.md) |
+| `GET` | `/runners/by-snapshot/{snapshotId}` | [Get the runner that built a snapshot](./runners.md#daytona/tag/runners/GET/runners/by-snapshot/{snapshotId}) | [runners](./runners.md) |
 | `GET` | `/runners/by-snapshot-ref` | [Get runners by snapshot ref](./runners.md#daytona/tag/runners/GET/runners/by-snapshot-ref) | [runners](./runners.md) |
 | `GET` | `/runners/{id}` | [Get runner by ID](./runners.md#daytona/tag/runners/GET/runners/{id}) | [runners](./runners.md) |
 | `DELETE` | `/runners/{id}` | [Delete runner](./runners.md#daytona/tag/runners/DELETE/runners/{id}) | [runners](./runners.md) |
-| `GET` | `/runners/{id}/full` | [Get runner by ID](./runners.md#daytona/tag/runners/GET/runners/{id}/full) | [runners](./runners.md) |
 | `PATCH` | `/runners/{id}/scheduling` | [Update runner scheduling status](./runners.md#daytona/tag/runners/PATCH/runners/{id}/scheduling) | [runners](./runners.md) |
 | `PATCH` | `/runners/{id}/draining` | [Update runner draining status](./runners.md#daytona/tag/runners/PATCH/runners/{id}/draining) | [runners](./runners.md) |
+| `POST` | `/runners/{id}/api-key/rotate` | [Stage runner API key rotation](./runners.md#daytona/tag/runners/POST/runners/{id}/api-key/rotate) | [runners](./runners.md) |
+| `DELETE` | `/runners/{id}/api-key/rotate` | [Abort runner API key rotation](./runners.md#daytona/tag/runners/DELETE/runners/{id}/api-key/rotate) | [runners](./runners.md) |
+| `POST` | `/runners/{id}/api-key/rotate/commit` | [Commit runner API key rotation](./runners.md#daytona/tag/runners/POST/runners/{id}/api-key/rotate/commit) | [runners](./runners.md) |
+| `DELETE` | `/runners/{id}/api-key/previous` | [Revoke previous runner API key](./runners.md#daytona/tag/runners/DELETE/runners/{id}/api-key/previous) | [runners](./runners.md) |
+| `POST` | `/runners/{id}/api-key/rotate/rollback` | [Roll back runner API key rotation](./runners.md#daytona/tag/runners/POST/runners/{id}/api-key/rotate/rollback) | [runners](./runners.md) |
 | `POST` | `/runners/healthcheck` | [Runner healthcheck](./runners.md#daytona/tag/runners/POST/runners/healthcheck) | [runners](./runners.md) |
 | `GET` | `/sandbox` | [List sandboxes](./sandbox.md#daytona/tag/sandbox/GET/sandbox) | [sandbox](./sandbox.md) |
 | `POST` | `/sandbox` | [Create a new sandbox](./sandbox.md#daytona/tag/sandbox/POST/sandbox) | [sandbox](./sandbox.md) |
@@ -128,6 +136,10 @@ See [Authentication](../README.md#before-you-start) for how to obtain an API key
 | `POST` | `/sandbox/{sandboxIdOrName}/stop` | [Stop sandbox](./sandbox.md#daytona/tag/sandbox/POST/sandbox/{sandboxIdOrName}/stop) | [sandbox](./sandbox.md) |
 | `POST` | `/sandbox/{sandboxIdOrName}/pause` | [Pause sandbox](./sandbox.md#daytona/tag/sandbox/POST/sandbox/{sandboxIdOrName}/pause) | [sandbox](./sandbox.md) |
 | `POST` | `/sandbox/{sandboxIdOrName}/resize` | [Resize sandbox resources](./sandbox.md#daytona/tag/sandbox/POST/sandbox/{sandboxIdOrName}/resize) | [sandbox](./sandbox.md) |
+| `POST` | `/sandbox/{sandboxIdOrName}/nodes` | [Append nodes to a multi-node sandbox](./sandbox.md#daytona/tag/sandbox/POST/sandbox/{sandboxIdOrName}/nodes) | [sandbox](./sandbox.md) |
+| `POST` | `/sandbox/{sandboxIdOrName}/nodes/remove` | [Remove the highest ranks from a multi-node sandbox](./sandbox.md#daytona/tag/sandbox/POST/sandbox/{sandboxIdOrName}/nodes/remove) | [sandbox](./sandbox.md) |
+| `POST` | `/sandbox/{sandboxIdOrName}/nodes/{rank}/replace` | [Replace a failed multi-node sandbox rank](./sandbox.md#daytona/tag/sandbox/POST/sandbox/{sandboxIdOrName}/nodes/{rank}/replace) | [sandbox](./sandbox.md) |
+| `GET` | `/sandbox/{sandboxIdOrName}/membership-operations/{operationId}` | [Get a membership operation of a multi-node GPU sandbox](./sandbox.md#daytona/tag/sandbox/GET/sandbox/{sandboxIdOrName}/membership-operations/{operationId}) | [sandbox](./sandbox.md) |
 | `PUT` | `/sandbox/{sandboxIdOrName}/labels` | [Replace sandbox labels](./sandbox.md#daytona/tag/sandbox/PUT/sandbox/{sandboxIdOrName}/labels) | [sandbox](./sandbox.md) |
 | `PUT` | `/sandbox/{sandboxId}/state` | [Update sandbox state](./sandbox.md#daytona/tag/sandbox/PUT/sandbox/{sandboxId}/state) | [sandbox](./sandbox.md) |
 | `POST` | `/sandbox/{sandboxIdOrName}/backup` | [Create sandbox backup](./sandbox.md#daytona/tag/sandbox/POST/sandbox/{sandboxIdOrName}/backup) | [sandbox](./sandbox.md) |
@@ -164,10 +176,6 @@ See [Authentication](../README.md#before-you-start) for how to obtain an API key
 | `GET` | `/sandbox/{sandboxId}/telemetry/traces` | [Get sandbox traces](./sandbox.md#daytona/tag/sandbox/GET/sandbox/{sandboxId}/telemetry/traces) | [sandbox](./sandbox.md) |
 | `GET` | `/sandbox/{sandboxId}/telemetry/traces/{traceId}` | [Get trace spans](./sandbox.md#daytona/tag/sandbox/GET/sandbox/{sandboxId}/telemetry/traces/{traceId}) | [sandbox](./sandbox.md) |
 | `GET` | `/sandbox/{sandboxId}/telemetry/metrics` | [Get sandbox metrics](./sandbox.md#daytona/tag/sandbox/GET/sandbox/{sandboxId}/telemetry/metrics) | [sandbox](./sandbox.md) |
-| `POST` | `/sandbox/{sandboxIdOrName}/nodes` | [Append nodes to a multi-node sandbox](./sandbox-membership.md#daytona/tag/sandbox-membership/POST/sandbox/{sandboxIdOrName}/nodes) | [sandbox-membership](./sandbox-membership.md) |
-| `POST` | `/sandbox/{sandboxIdOrName}/nodes/remove` | [Remove the highest ranks from a multi-node sandbox](./sandbox-membership.md#daytona/tag/sandbox-membership/POST/sandbox/{sandboxIdOrName}/nodes/remove) | [sandbox-membership](./sandbox-membership.md) |
-| `POST` | `/sandbox/{sandboxIdOrName}/nodes/{rank}/replace` | [Replace a failed multi-node sandbox rank](./sandbox-membership.md#daytona/tag/sandbox-membership/POST/sandbox/{sandboxIdOrName}/nodes/{rank}/replace) | [sandbox-membership](./sandbox-membership.md) |
-| `GET` | `/sandbox/{sandboxIdOrName}/membership-operations/{operationId}` | [Get a gang membership operation](./sandbox-membership.md#daytona/tag/sandbox-membership/GET/sandbox/{sandboxIdOrName}/membership-operations/{operationId}) | [sandbox-membership](./sandbox-membership.md) |
 | `GET` | `/secret` | [List secrets](./secret.md#daytona/tag/secret/GET/secret) | [secret](./secret.md) |
 | `POST` | `/secret` | [Create secret](./secret.md#daytona/tag/secret/POST/secret) | [secret](./secret.md) |
 | `GET` | `/secret/paginated` | [List secrets with pagination](./secret.md#daytona/tag/secret/GET/secret/paginated) | [secret](./secret.md) |
@@ -184,6 +192,7 @@ See [Authentication](../README.md#before-you-start) for how to obtain an API key
 | `POST` | `/snapshots/{id}/deactivate` | [Deactivate a snapshot](./snapshots.md#daytona/tag/snapshots/POST/snapshots/{id}/deactivate) | [snapshots](./snapshots.md) |
 | `GET` | `/users/me` | [Get authenticated user](./users.md#daytona/tag/users/GET/users/me) | [users](./users.md) |
 | `POST` | `/users/me/logins` | [Record a completed login](./users.md#daytona/tag/users/POST/users/me/logins) | [users](./users.md) |
+| `POST` | `/users/me/support-contacts` | [Record that a user refused by the email access gate reached for support](./users.md#daytona/tag/users/POST/users/me/support-contacts) | [users](./users.md) |
 | `POST` | `/users/privacy-policies/accept` | [Accept the current privacy policies](./users.md#daytona/tag/users/POST/users/privacy-policies/accept) | [users](./users.md) |
 | `GET` | `/users/account-providers` | [Get account providers](./users.md#daytona/tag/users/GET/users/account-providers) | [users](./users.md) |
 | `POST` | `/users/linked-accounts` | [Link account (withdrawn)](./users.md#daytona/tag/users/POST/users/linked-accounts) | [users](./users.md) |
@@ -211,17 +220,16 @@ See [Authentication](../README.md#before-you-start) for how to obtain an API key
 - [audit](./audit.md) (2 endpoints) {#daytona/tag/audit}
 - [config](./config.md) (1 endpoints) {#daytona/tag/config}
 - [docker-registry](./docker-registry.md) (6 endpoints) {#daytona/tag/docker-registry}
-- [jobs](./jobs.md) (4 endpoints) {#daytona/tag/jobs}
+- [jobs](./jobs.md) (5 endpoints) {#daytona/tag/jobs}
 - [object-storage](./object-storage.md) (1 endpoints) {#daytona/tag/object-storage}
-- [organizations](./organizations.md) (47 endpoints) {#daytona/tag/organizations}
+- [organizations](./organizations.md) (48 endpoints) {#daytona/tag/organizations}
 - [preview](./preview.md) (6 endpoints) {#daytona/tag/preview}
 - [regions](./regions.md) (1 endpoints) {#daytona/tag/regions}
-- [runners](./runners.md) (12 endpoints) {#daytona/tag/runners}
-- [sandbox](./sandbox.md) (46 endpoints) {#daytona/tag/sandbox}
-- [sandbox-membership](./sandbox-membership.md) (4 endpoints) {#daytona/tag/sandbox-membership}
+- [runners](./runners.md) (18 endpoints) {#daytona/tag/runners}
+- [sandbox](./sandbox.md) (50 endpoints) {#daytona/tag/sandbox}
 - [secret](./secret.md) (6 endpoints) {#daytona/tag/secret}
 - [snapshots](./snapshots.md) (8 endpoints) {#daytona/tag/snapshots}
-- [users](./users.md) (8 endpoints) {#daytona/tag/users}
+- [users](./users.md) (9 endpoints) {#daytona/tag/users}
 - [volumes](./volumes.md) (5 endpoints) {#daytona/tag/volumes}
 - [warm-pools](./warm-pools.md) (4 endpoints) {#daytona/tag/warm-pools}
 - [webhooks](./webhooks.md) (4 endpoints) {#daytona/tag/webhooks}

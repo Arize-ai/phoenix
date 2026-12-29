@@ -9,7 +9,9 @@
 - [MacReservation](#macreservation)
 - [MacReservationBatch](#macreservationbatch)
 - [MacReservationEndReason](#macreservationendreason)
+- [MacReservationFeature](#macreservationfeature)
 - [MacReservationOrigin](#macreservationorigin)
+- [MacReservationSoftware](#macreservationsoftware)
 - [MacReservationStatus](#macreservationstatus)
 - [RenewReservationOptions](#renewreservationoptions)
 - [UpdateReservationOptions](#updatereservationoptions)
@@ -363,6 +365,12 @@ type MacReservation struct {
 	// bought with; automatic renewal adds one term of this length. Zero for a
 	// reservation bought with periods.
 	TermDays int64
+	// Software is the software on the reservation's Mac and the create options it
+	// supports, which can differ between the Macs of one organization. Nil when
+	// the reservation is not active, when its Mac is offline, and when the API
+	// does not report it. A Mac that has just stopped reporting can still show its
+	// last report.
+	Software *MacReservationSoftware
 }
 ```
 
@@ -411,6 +419,37 @@ const (
 )
 ```
 
+## MacReservationFeature
+
+```go
+type MacReservationFeature string
+```
+
+MacReservationFeature is a create option that needs support from the reservation's Mac.
+
+```go
+const (
+	// MacReservationFeatureUnknown indicates an unrecognized entry of RawFeatures.
+	MacReservationFeatureUnknown MacReservationFeature = "unknown"
+	// MacReservationFeatureNetworkPolicy limits a sandbox's outbound network access with a network policy.
+	MacReservationFeatureNetworkPolicy MacReservationFeature = "network_policy"
+	// MacReservationFeatureOutboundProxy sends a sandbox's outbound traffic through your proxy.
+	MacReservationFeatureOutboundProxy MacReservationFeature = "outbound_proxy"
+	// MacReservationFeatureOutboundProxyCredentials signs in to that proxy with the credentials in a secret.
+	MacReservationFeatureOutboundProxyCredentials MacReservationFeature = "outbound_proxy_credentials"
+	// MacReservationFeatureOutboundProxyIdentity sends the sandbox's identity token to that proxy.
+	MacReservationFeatureOutboundProxyIdentity MacReservationFeature = "outbound_proxy_identity"
+	// MacReservationFeaturePassthroughDomains relays TLS connections to passthrough domains without decrypting them.
+	MacReservationFeaturePassthroughDomains MacReservationFeature = "passthrough_domains"
+	// MacReservationFeatureIdentityTokens adds identity tokens to a sandbox's requests.
+	MacReservationFeatureIdentityTokens MacReservationFeature = "identity_tokens"
+	// MacReservationFeatureIdentityFetch lets a sandbox fetch its own identity tokens.
+	MacReservationFeatureIdentityFetch MacReservationFeature = "identity_fetch"
+	// MacReservationFeatureCACertificates trusts your own certificate authorities in a sandbox.
+	MacReservationFeatureCACertificates MacReservationFeature = "ca_certificates"
+)
+```
+
 ## MacReservationOrigin
 
 ```go
@@ -429,6 +468,30 @@ const (
 	MacReservationOriginAuto MacReservationOrigin = "auto"
 )
 ```
+
+## MacReservationSoftware
+
+```go
+type MacReservationSoftware struct {
+	// Version is the Daytona release the software belongs to, or empty when
+	// unreported. Builds between two releases report the same version; BuildSHA
+	// tells them apart.
+	Version string
+	// BuildSHA is the build identifier, or empty when unreported.
+	BuildSHA string
+	// BuiltAt is when the software was built, or zero when unknown.
+	BuiltAt time.Time
+	// Features lists the create options this Mac supports. A create that names
+	// the reservation and uses one that is not listed is refused. A listed option
+	// does not mean that the Mac can take another sandbox now.
+	Features []MacReservationFeature
+	// RawFeatures preserves the server's options verbatim, in the same order.
+	RawFeatures []string
+}
+```
+
+MacReservationSoftware is the software on a reservation's Mac, as the Mac last
+reported it.
 
 ## MacReservationStatus
 

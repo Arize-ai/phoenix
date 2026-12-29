@@ -70,10 +70,6 @@ Virtualization is the running of virtual machines directly on server processors,
 
 **GPU** sandboxes run on QEMU under KVM, because their GPUs attach to the virtual machine as devices of the host. The GPUs of a GPU sandbox are dedicated devices of its host, reserved for that one sandbox while it runs.
 
-### Nested virtualization
-
-[Nested virtualization](../python-sdk/linux-sandboxes/virtualization.md#nested-virtualization) is the running of virtual machines inside a virtual machine, which passes the virtualization instructions of the processor on to its guest. It lets a sandbox run software that needs a hypervisor of its own, such as a device emulator.
-
 ### CPU architectures
 
 [CPU architectures](../python-sdk/linux-sandboxes/cpu-architectures.md) are the instruction sets that processors run, and a program compiled for one architecture does not run natively in a sandbox of another, only through slower emulation. A sandbox has the architecture of the processor of its host.
@@ -173,12 +169,6 @@ A kernel is the core of an operating system, which manages the processor, memory
 | **Windows** | Windows NT, build 20348      |
 | **macOS**     | XNU, Darwin 25               |
 
-**Linux** sandboxes run a Linux kernel of the 6.18 long-term series that belongs to each sandbox alone, and every Linux sandbox has the same one, whichever image it starts from. It runs containers and firewalls inside a sandbox without a virtual machine of their own. Nested virtual machines do not run, because the kernel gets no hardware virtualization from the host.
-
-**Windows** sandboxes run the Windows NT kernel of Windows Server 2022, the same kernel that Windows Server runs on a physical server. Programs built for Windows Server 2022 run on it unchanged. Every Windows sandbox starts with the kernel of the Windows base image, and an image captured from a Windows sandbox keeps the kernel it had.
-
-**macOS** sandboxes run XNU, the kernel of macOS, which macOS 26 ships as Darwin 25. It runs as a guest of Apple's Virtualization framework on Apple silicon, so programs built for macOS on Apple silicon run on it unchanged. Every macOS sandbox starts with the kernel of the macOS base image.
-
 ### Desktop
 
 A desktop is the graphical interface of an operating system, operated with a mouse and keyboard. Remote desktop protocols, such as VNC, show the desktop of a sandbox on another screen and pass input back to it.
@@ -257,6 +247,7 @@ Storage is the disk space that a sandbox reads and writes, on a disk of its host
 | `└─` **Europe**              | 1.15×          |
 | `   └─` **EU Central**       | 1.75×          |
 | `      ├─` **Frankfurt**     | 2.0×           |
+| `      ├─` **Prague**        | 2.0×           |
 | `      └─` **Dublin**        | 2.0×           |
 
 ## Network

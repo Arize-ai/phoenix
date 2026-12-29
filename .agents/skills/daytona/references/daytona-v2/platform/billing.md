@@ -96,9 +96,9 @@ daytona billing plan set team --org ORGANIZATION_ID
 
 > **Notes:**
 >
-> - **Prerequisites:** A pre-paid organization must have a payment method on file to move to a plan with a monthly fee.
+> - **Prerequisites:** A pre-paid organization must have a payment method on file to move to a plan with a monthly fee. An upgrade first charges the missed invoices of the organization, and is refused while one stays unpaid.
 > - **Compatibility:** An organization on the `enterprise` plan cannot change its plan with this request.
-> - **Effects:** A move off the Team plan is scheduled for the end of the billing period, and every other move applies at once, so get the plan to see when a scheduled change takes effect.
+> - **Effects:** A move off the Team plan is scheduled for the end of the billing period, and every other move applies at once, so get the plan to see when a scheduled change takes effect. A pre-paid Team organization with a failed charge or a past-due invoice for more than 24 hours moves to Starter at once, until it pays the missed invoices.
 
 **API:**
 
@@ -116,9 +116,9 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/plan' \
 
 > **Notes:**
 >
-> - **Prerequisites:** A pre-paid organization must have a payment method on file to move to a plan with a monthly fee.
+> - **Prerequisites:** A pre-paid organization must have a payment method on file to move to a plan with a monthly fee. An upgrade first charges the missed invoices of the organization, and is refused while one stays unpaid.
 > - **Compatibility:** An organization on the `enterprise` plan cannot change its plan with this request.
-> - **Effects:** A move off the Team plan is scheduled for the end of the billing period, and every other move applies at once, so get the plan to see when a scheduled change takes effect.
+> - **Effects:** A move off the Team plan is scheduled for the end of the billing period, and every other move applies at once, so get the plan to see when a scheduled change takes effect. A pre-paid Team organization with a failed charge or a past-due invoice for more than 24 hours moves to Starter at once, until it pays the missed invoices.
 
 ## Wallet
 

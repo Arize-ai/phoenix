@@ -421,6 +421,7 @@ export const fromOpenAIMessage = <T extends ModelProvider>({
     case "TOGETHER":
     case "ZAI":
     case "META":
+    case "OPENROUTER":
       return message as ProviderToMessageMap[T];
     case "ANTHROPIC":
       return openAIMessageToAnthropic.parse(message) as ProviderToMessageMap[T];
@@ -464,6 +465,7 @@ type ProviderToMessageMap = {
   TOGETHER: OpenAIMessage;
   ZAI: OpenAIMessage;
   META: OpenAIMessage;
+  OPENROUTER: OpenAIMessage;
   AWS: AwsMessage;
   ANTHROPIC: AnthropicMessage;
   // Use generic JSON type for unknown message formats / new providers

@@ -7,7 +7,6 @@
 
 
 
-
 ## LspServer
 
 Provides Language Server Protocol functionality for code intelligence to provide
@@ -259,7 +258,6 @@ Searches for symbols matching the query string across the entire Sandbox.
 Use `sandboxSymbols` instead. This method will be removed in a future version.
 
 ***
-
 
 ## LspLanguageId
 

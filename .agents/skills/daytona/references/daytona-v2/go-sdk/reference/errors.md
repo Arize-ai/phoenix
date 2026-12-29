@@ -9,6 +9,7 @@
 - [ErrorDetails](#errordetails)
 - [ImageBuildFailedError](#imagebuildfailederror)
 - [ImageBuildTimeoutError](#imagebuildtimeouterror)
+- [QueueTimeoutError](#queuetimeouterror)
 - [SandboxCreateConnectionError](#sandboxcreateconnectionerror)
 - [SandboxCreateRequestTimeoutError](#sandboxcreaterequesttimeouterror)
 - [SandboxTerminalStateError](#sandboxterminalstateerror)
@@ -226,7 +227,8 @@ type ErrorDetails struct {
 	// (CodeUnknownRegion).
 	UnknownRegion string
 	// LimitName is the machine name of the exhausted organization limit
-	// (CodeLimitExceeded).
+	// (CodeLimitExceeded); "max_queued_vms" means the queued backlog of
+	// sandboxes waiting for capacity is full.
 	LimitName string
 	// LimitCurrent is the organization's current count for LimitName
 	// (CodeLimitExceeded); nil when not reported.
@@ -287,8 +289,12 @@ Unwrap exposes the IMAGE_BUILD_FAILED error, or nil when absent.
 type ImageBuildTimeoutError struct {
 	// SDKError is the underlying REQUEST_TIMEOUT error.
 	SDKError *Error
-	// ImageID identifies the still-building image.
+	// ImageID identifies the image: still building when the caller's budget
+	// ran out, or failed when Reason is set.
 	ImageID string
+	// Reason is "queue_timed_out" when the server failed the build because no
+	// builder took it in time; empty when the caller's own budget ran out.
+	Reason string
 }
 ```
 
@@ -298,6 +304,10 @@ CreateFromBuild's BuildTimeout). The build keeps running on the server;
 ImageID lets the caller follow it (Images().FollowBuildLogs), wait on it
 (Images().Get with Wait) or delete it. It unwraps to the REQUEST_TIMEOUT
 error, so errors.Is(err, ErrRequestTimeout) still holds.
+
+It also reports a build the server gave up on because no builder took it
+before the image's CreateTimeout: the image is failed with the error
+queue_timed_out, Reason is "queue_timed_out", and nothing keeps running.
 
 #### ImageBuildTimeoutError.Error
 
@@ -314,6 +324,65 @@ func (e *ImageBuildTimeoutError) Unwrap() error
 ```
 
 Unwrap exposes the REQUEST_TIMEOUT error, or nil when absent.
+
+## QueueTimeoutError
+
+```go
+type QueueTimeoutError struct {
+	*SandboxTerminalStateError
+	// TimeoutAt is the deadline that passed: the create's create_timeout_at,
+	// or the wake's start_timeout_at from the accepted request. Zero when
+	// the server did not report it.
+	TimeoutAt time.Time
+}
+```
+
+QueueTimeoutError reports work the platform accepted but could not place
+on capacity before its deadline. It is the narrower catch inside
+*SandboxTerminalStateError for "retry, or fail over to another region":
+errors.As matches both *QueueTimeoutError and *SandboxTerminalStateError,
+errors.Is matches ErrConflict (409, CONFLICT, source SDK) and also
+ErrTimeout.
+
+A create (Create, CreateFromSnapshot, CreateFromBuild's sandbox step,
+CreateGPU and CreateMacOS) returns it when the sandbox was never placed
+before its CreateTimeout: Operation is "create", State is error, RawState
+failed and Reason queue_timed_out. The sandbox stays readable as failed for
+a day; a retry with the same idempotency key within one hour of the timeout
+returns that same failed sandbox (and this error again), so retry elsewhere
+with a new key, or delete it first. A create that was placed but did not
+boot in time returns *SandboxTerminalStateError with Reason boot_timed_out
+instead.
+
+Start, Resume and Restart return it when no capacity took the wake before
+its QueueTimeout: Operation names the call, State is the resting state the
+sandbox is back in (stopped, or paused for a resume) with its data intact,
+and Reason is the server's explanation (QUEUE_TIMEOUT when it gave none).
+
+#### QueueTimeoutError.Error
+
+```go
+func (e *QueueTimeoutError) Error() string
+```
+
+Error describes the queue timeout, even when SandboxTerminalStateError is nil.
+
+#### QueueTimeoutError.Is
+
+```go
+func (e *QueueTimeoutError) Is(target error) bool
+```
+
+Is reports ErrTimeout: a queue timeout is also a timeout. Every other
+category and code is matched through the wrapped conflict error.
+
+#### QueueTimeoutError.Unwrap
+
+```go
+func (e *QueueTimeoutError) Unwrap() error
+```
+
+Unwrap exposes the *SandboxTerminalStateError, or nil when absent.
 
 ## SandboxCreateConnectionError
 
@@ -646,6 +715,7 @@ Every error code in the generated catalog (`codes_catalog_N.go`), with the const
 | `REQUEST_CANCELLED` | `CodeRequestCancelled` | `ErrRequestCancelled` | 499 |
 | `REQUEST_TIMEOUT` | `CodeRequestTimeout` | `ErrRequestTimeout` | 408 |
 | `RESERVATION_NOT_FOUND` | `CodeReservationNotFound` | `ErrReservationNotFound` | 404 |
+| `RESERVATION_UNAVAILABLE` | `CodeReservationUnavailable` | `ErrReservationUnavailable` | 409 |
 | `ROLE_IN_USE` | `CodeRoleInUse` | `ErrRoleInUse` | 409 |
 | `RUNNER_HAS_SANDBOXES` | `CodeRunnerHasSandboxes` | `ErrRunnerHasSandboxes` | 409 |
 | `SANDBOX_ABUSE_HOLD` | `CodeSandboxAbuseHold` | `ErrSandboxAbuseHold` | 403 |

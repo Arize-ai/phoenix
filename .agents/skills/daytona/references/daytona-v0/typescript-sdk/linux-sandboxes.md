@@ -13,7 +13,6 @@
 
 
 
-
 Daytona provides **Linux sandboxes** as the default sandbox for AI agents. A Linux sandbox is an isolated runtime environment you manage programmatically to run code. Each sandbox has a dedicated filesystem, network stack, and allocated vCPU, RAM, and disk. Agents and developers can install packages, run servers, compile code, and manage processes.
 
 Linux sandboxes run as **containers** or as **Linux virtual machines (VMs)**. The snapshot sets the sandbox class, and both classes use the same SDKs, CLI, and API. Linux sandboxes start from a snapshot or a Docker image, keep their filesystem across stop and start, and are deleted when a timeout elapses or on request.
@@ -58,8 +57,8 @@ Create a container sandbox. A sandbox created without a snapshot uses the Dayton
 | **`daytona-vm-large`**  | 4        | 8GiB       | 10GiB       | Linux VM          |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Click **Create**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -73,14 +72,14 @@ const sandbox = await daytona.v0.create()
 Create a Linux sandbox from your own snapshot. Create the snapshot from any publicly accessible image, then create sandboxes from it.
 
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
-2. Click <Button>Create Snapshot</Button>
-3. Enter the <Button>Snapshot Name</Button>, for example **`my-snapshot`**
-4. Enter the <Button>Image</Button>, for example **`python:3.12`**
-5. Click <Button>Create</Button>
+2. Click **Create Snapshot**
+3. Enter the **Snapshot Name**, for example **`my-snapshot`**
+4. Enter the **Image**, for example **`python:3.12`**
+5. Click **Create**
 6. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-7. Click <Button>Create Sandbox</Button>
-8. Select the <Button>Snapshot</Button> **`my-snapshot`**
-9. Click <Button>Create</Button>
+7. Click **Create Sandbox**
+8. Select the **Snapshot** **`my-snapshot`**
+9. Click **Create**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -100,6 +99,7 @@ const sandbox = await daytona.v0.create({ snapshot: 'my-snapshot' })
 ## Create a Linux VM sandbox
 
 Create a Linux VM sandbox.
+
 > **Note: Limitations**
 > VM sandboxes can currently only be created from existing VM snapshots. Dynamic builds through the declarative builder are supported for container sandboxes only.
 
@@ -114,9 +114,9 @@ Create a Linux VM sandbox from a default snapshot.
 | **`daytona-vm-large`**  | 4        | 8GiB       | 10GiB       |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Select a VM <Button>Snapshot</Button>: **`daytona-vm-small`**, **`daytona-vm-medium`**, or **`daytona-vm-large`**
-4. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Select a VM **Snapshot**: **`daytona-vm-small`**, **`daytona-vm-medium`**, or **`daytona-vm-large`**
+4. Click **Create**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -130,15 +130,15 @@ const sandbox = await daytona.v0.create({ snapshot: 'daytona-vm-small' })
 Create a Linux VM sandbox.
 
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
-2. Click <Button>Create Snapshot</Button>
-3. Enter the <Button>Snapshot Name</Button>, for example **`my-vm-snapshot`**
-4. Enter the <Button>Image</Button>, for example **`ubuntu:22.04`**
-5. Select <Button>Sandbox Class</Button>: **`LINUX_VM`**
-6. Click <Button>Create</Button>
+2. Click **Create Snapshot**
+3. Enter the **Snapshot Name**, for example **`my-vm-snapshot`**
+4. Enter the **Image**, for example **`ubuntu:22.04`**
+5. Select **Sandbox Class**: **`LINUX_VM`**
+6. Click **Create**
 7. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-8. Click <Button>Create Sandbox</Button>
-9. Select the VM <Button>Snapshot</Button>, for example **`my-vm-snapshot`**
-10. Click <Button>Create</Button>
+8. Click **Create Sandbox**
+9. Select the VM **Snapshot**, for example **`my-vm-snapshot`**
+10. Click **Create**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -160,6 +160,7 @@ const sandbox = await daytona.v0.create({ snapshot: 'my-vm-snapshot' })
 ## Nested virtualization
 
 Daytona provides nested virtualization for Linux VM sandboxes. Nested virtualization exposes KVM (`/dev/kvm`) inside the guest, so the sandbox can run its own virtual machines with hardware acceleration.
+
 > **Note:**
 > KVM sandboxes must be enabled for your organization. Contact [support@daytona.io](mailto:support@daytona.io).
 
@@ -393,7 +394,7 @@ Stop a sandbox. The sandbox moves to the **stopped** state when shutdown complet
 Stopping terminates the running container. The filesystem is preserved, but memory state is not. Container sandboxes do not support pause; stop is the way to shut down a container sandbox when it is not in use.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click the stop/start icon <Button>⏹</Button> / <Button>▶</Button> next to the sandbox you want to stop/start
+2. Click the stop/start icon **⏹** / **▶** next to the sandbox you want to stop/start
 
 ```typescript
 await sandbox.stop()
@@ -408,7 +409,7 @@ await sandbox.start()
 Stopping shuts down the virtual machine while preserving the filesystem. Memory state is cleared. To preserve running process state without consuming CPU, use [pause / resume](#pause--resume).
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click the stop/start icon <Button>⏹</Button> / <Button>▶</Button> next to the sandbox you want to start/stop
+2. Click the stop/start icon **⏹** / **▶** next to the sandbox you want to start/stop
 
 ```typescript
 await sandbox.stop()
@@ -417,6 +418,7 @@ await sandbox.stop()
 ```typescript
 await sandbox.start()
 ```
+
 > **Note: Force stop**
 > If you need a faster shutdown, use force stop (`force=true` / `--force`) to terminate the sandbox immediately. Force stop is ungraceful and should be used when quick termination is more important than process cleanup. Avoid force stop for normal shutdowns where the process should flush buffers, write final state, or run cleanup.
 
@@ -463,7 +465,7 @@ A fork of a [KVM sandbox](#nested-virtualization) inherits the `kvm` setting. Fo
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
 2. Click the three-dot menu (**⋮**) next to the started Linux VM sandbox you want to fork
-3. Select <Button>Fork</Button>
+3. Select **Fork**
 
 ```typescript
 // Fork sandbox through the Sandbox instance
@@ -476,11 +478,12 @@ const helperForkedSandbox = await daytona.v0.fork(sandbox, { name: "my-forked-sa
 ### Delete
 
 Delete a sandbox.
+
 > **Note:**
 > By default delete is fire-and-forget: it returns as soon as the API accepts the deletion request, without waiting for the sandbox to be destroyed. Pass the `wait` flag to block until the sandbox reaches the destroyed state.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Delete</Button> next to the sandbox you want to delete
+2. Click **Delete** next to the sandbox you want to delete
 
 ```typescript
 await sandbox.delete()
@@ -519,12 +522,12 @@ Auto-pause is not supported for container sandboxes. Use [auto-stop](./sandboxes
 **Linux VM:**
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
+2. Click **Create Sandbox**
 3. Select a Linux VM snapshot
 4. Set **`auto-pause`** interval to the desired value in minutes
     - **`0`**: disables the auto-pause functionality
     - if neither auto-pause nor auto-stop is set, the default interval of 60 minutes is used with auto-stop disabled
-5. Click <Button>Create</Button>
+5. Click **Create**
 
 ```typescript
 const sandbox = await daytona.v0.create({

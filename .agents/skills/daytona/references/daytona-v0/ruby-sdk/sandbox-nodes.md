@@ -51,7 +51,7 @@ def each()
 #### []()
 
 ```ruby
-def [](https://www.daytona.io/docs/enrank)
+def [](rank)
 
 ```
 

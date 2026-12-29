@@ -42,7 +42,7 @@ Read the state of a sandbox before you act on it, and [wait for a state](#wait-f
 
 | **State**        | **API status**                 | **Kind**    | **Description**                                                                 |
 | ---------------- | ------------------------------ | ----------- | ------------------------------------------------------------------------------- |
-| **`queued`**     | **`queued`**                   | In progress | The create request is recorded and waits for its image before it is published for placement. |
+| **`queued`**     | **`queued`**                   | In progress | The create request is recorded and waits for its image or for free capacity before it is published for placement. |
 | **`creating`**   | **`pending`**, **`assigned`**  | In progress | The sandbox waits for a host, and the host it is placed on prepares its image.  |
 | **`starting`**   | **`booting`**                  | In progress | The virtual machine is booting and will be ready to use.                        |
 | **`started`**    | **`running`**                  | Active      | The sandbox is running and ready to accept requests.                            |
@@ -65,13 +65,26 @@ Read the state of a sandbox before you act on it, and [wait for a state](#wait-f
 | **`started`**     | **`pausing`**    | A pause is requested, a timeout with the pause action elapses, or the platform reclaims a persistent spot sandbox with no volume attached. |
 | **`pausing`**     | **`paused`**     | The memory and processes are saved.                                                |
 | **`paused`**      | **`stopping`**   | A stop is requested for a paused sandbox, which discards its saved memory and keeps its disk. |
-| **`stopped`**, **`paused`** | **`creating`** | A start or a resume is requested.                                        |
+| **`stopped`**, **`paused`** | **`creating`** | A start or a resume is requested, and free capacity is found for it. |
 | **`creating`**, **`starting`**, **`started`** | **`destroying`** | A delete is requested, a timeout elapses, or the platform reclaims an ephemeral spot sandbox. |
 | **`queued`**, **`creating`**, **`stopped`**, **`paused`**, **`error`** | **`destroyed`** | A delete is requested for a sandbox with no running virtual machine, so it skips **`destroying`**. |
 | **`started`**     | **`destroyed`**  | The virtual machine shuts down on its own.                                                 |
 | **`destroying`**  | **`destroyed`**  | The sandbox is removed and its resources are released.                             |
-| **`queued`**, **`creating`**, **`starting`** | **`error`** | The image build, create, or boot fails.                               |
+| **`queued`**, **`creating`**, **`starting`** | **`error`** | The image build, create, or boot fails, or the [create timeout](#create-timeout) passes. |
 | **`creating`**, **`starting`**, **`started`**, **`destroying`** | **`error`** | The host of the sandbox is lost.                       |
+
+### Capacity queue
+
+The capacity queue holds a create, start, resume, or restart that the platform accepts while no host has room for it. The request waits until a host has room or its deadline passes, and the sandbox reports the pending request while it waits.
+
+| **API field**              | **Description**                                                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **`create_timeout_at`**    | The deadline of the create, absent after the sandbox reaches its target status. A create that timed out keeps the deadline that passed. |
+| **`error`**                | The failure detail: `queue_timed_out` when the sandbox was not placed before `create_timeout_at`, `boot_timed_out` when it was placed but did not reach `running` before then, or `image_build_timed_out` when the image build that it waited for timed out before it started. |
+| **`start_pending`**        | Whether a start, resume, or restart that the sandbox accepted has not reached `running` yet. A stop cancels it.   |
+| **`start_timeout_at`**     | The deadline of the pending start, resume, or restart, absent when none is pending.                              |
+| **`last_error`**           | Why the last start, resume, or restart ended without running the sandbox, `QUEUE_TIMEOUT` when it was not placed before `start_timeout_at`, or `null`. The next accepted start, resume, or restart clears it. |
+| **`version`**              | A counter that increases with every change to the sandbox. A read with a lower version than the response to a start, resume, or restart is from before that request. |
 
 ## Wait for state
 
@@ -256,7 +269,8 @@ func main() {
 	if err = sandbox.Stop(ctx, nil); err != nil { // [!code highlight] [!code word:Stop:1]
 		log.Fatal(err)
 	}
-	if err = sandbox.Start(ctx, &daytona.LifecycleWaitOptions{Timeout: 120 * time.Second}); err != nil { // [!code highlight] [!code word:Start:1]
+	queueTimeout := 10 * time.Minute
+	if err = sandbox.Start(ctx, &daytona.LifecycleWaitOptions{Timeout: 120 * time.Second, QueueTimeout: &queueTimeout}); err != nil { // [!code highlight] [!code word:Start:1]
 		log.Fatal(err)
 	}
 
@@ -274,12 +288,14 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
+| `QueueTimeout` | Sets how long the start waits for free capacity before the sandbox returns to `stopped`.<br />**Default:** `24*time.Hour`<br />**Minimum:** `time.Second`<br />**Maximum:** `24*time.Hour`<br />**Format:** a pointer to a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum |
 | `Timeout` | Sets how long the call waits for the sandbox to reach the new state.<br />**Default:** `60*time.Second`<br />**Format:** a time.Duration<br />**Value:** `daytona.NoWait` for no wait, `daytona.WaitForever` for no limit |
 
 > **Notes:**
 >
 > - **Prerequisites:** The sandbox must be persistent, which is set when it is created. The sandbox must be `stopped` or `paused`, and a start in any other state fails, so wait for a stop or a pause to finish first.
-> - **Effects:** After a macOS sandbox starts on a different Mac, iCloud asks the user to sign in again.
+> - **Effects:** A start that finds no free capacity waits in the [capacity queue](#capacity-queue), and a stop cancels the waiting start. After a macOS sandbox starts on a different Mac, iCloud asks the user to sign in again.
+> - **Recovery:** On a queue timeout, the sandbox is `stopped` with its disk, so start it again later or with a longer queue timeout.
 
 ## Restart
 
@@ -290,7 +306,7 @@ Restart a sandbox to boot its operating system again in one request. A restart e
 | **Linux** | ✓ | Stops a running persistent sandbox, and starts it again from the kept disk. |
 | **Windows** | ✓ | Stops a running persistent sandbox, and starts it again from the kept disk. |
 | **macOS** | ✗ | A stop followed by a start takes the place of a restart. |
-| **GPU** | ✓ | Reboots the sandbox in place with the same GPUs, address, and disk, except on a DGX Spark, which cannot restart. |
+| **GPU** | ✓ | Reboots the sandbox in place with the same GPUs, address, and disk, with no wait for free capacity, except on a DGX Spark, which cannot restart. |
 
 **main.go:**
 
@@ -319,7 +335,8 @@ func main() {
 		log.Fatal(err)
 	}
 
-	if err = sandbox.Restart(ctx, &daytona.LifecycleWaitOptions{Timeout: 120 * time.Second}); err != nil { // [!code highlight] [!code word:Restart:1]
+	queueTimeout := 10 * time.Minute
+	if err = sandbox.Restart(ctx, &daytona.LifecycleWaitOptions{Timeout: 120 * time.Second, QueueTimeout: &queueTimeout}); err != nil { // [!code highlight] [!code word:Restart:1]
 		log.Fatal(err)
 	}
 
@@ -332,12 +349,14 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
+| `QueueTimeout` | Sets how long the start after the stop waits for free capacity before the sandbox stays `stopped`.<br />**Default:** `24*time.Hour`<br />**Minimum:** `time.Second`<br />**Maximum:** `24*time.Hour`<br />**Format:** a pointer to a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum |
 | `Timeout` | Sets how long the call waits for the sandbox to run again.<br />**Default:** `60*time.Second`<br />**Format:** a time.Duration<br />**Value:** `daytona.NoWait` for no wait, `daytona.WaitForever` for no limit |
 
 > **Notes:**
 >
 > - **Prerequisites:** The sandbox must be running, and a Linux or Windows sandbox must be persistent, which is set when it is created.
 > - **Effects:** A restart ends the running processes and clears the memory of the sandbox, and keeps its disk. For a GPU sandbox, the call returns once the toolbox of the sandbox answers again.
+> - **Recovery:** On a queue timeout, the sandbox is `stopped` with its disk, so start it again later or with a longer queue timeout.
 
 ## Pause / resume
 
@@ -346,8 +365,8 @@ Pause a sandbox to freeze its processes and save its memory, and resume it to co
 | **Sandbox** | **Supported** | **Description** |
 | --- | --- | --- |
 | **Linux** | ✓ | A resume continues the processes with the same boot, and a sandbox with volumes attached cannot pause. |
-| **Windows** | ✓ | A resume continues the processes with the same boot. |
-| **macOS** | ✓ | A resume continues from the saved memory, or boots from the disk when the memory cannot be restored, and then reports mac_boot_mode `cold_after_restore_failure`. |
+| **Windows** | ✓ | A resume continues the processes with the same boot, with no wait for free capacity. |
+| **macOS** | ✓ | A resume continues from the saved memory, or boots from the disk when the memory cannot be restored, and then reports mac_boot_mode `cold_after_restore_failure`, with no wait for free capacity. |
 | **GPU** | ✗ | A GPU sandbox is always ephemeral, so its memory is never saved. |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
@@ -363,6 +382,7 @@ package main
 import (
 	"context"
 	"log"
+	"time"
 
 	"go.daytona.com/sdk/v2"
 )
@@ -384,7 +404,8 @@ func main() {
 	if err = sandbox.Pause(ctx, nil); err != nil { // [!code highlight] [!code word:Pause:1]
 		log.Fatal(err)
 	}
-	if err = sandbox.Resume(ctx, nil); err != nil { // [!code highlight] [!code word:Resume:1]
+	queueTimeout := 10 * time.Minute
+	if err = sandbox.Resume(ctx, &daytona.LifecycleWaitOptions{QueueTimeout: &queueTimeout}); err != nil { // [!code highlight] [!code word:Resume:1]
 		log.Fatal(err)
 	}
 
@@ -402,11 +423,14 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
+| `QueueTimeout` | Sets how long the resume waits for free capacity before the sandbox returns to `paused`.<br />**Default:** `24*time.Hour`<br />**Minimum:** `time.Second`<br />**Maximum:** `24*time.Hour`<br />**Format:** a pointer to a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum |
 | `Timeout` | Sets how long the call waits for the sandbox to reach the new state.<br />**Default:** `60*time.Second`<br />**Format:** a time.Duration<br />**Value:** `daytona.NoWait` for no wait, `daytona.WaitForever` for no limit |
 
 > **Notes:**
 >
 > - **Prerequisites:** The sandbox must be persistent, which is set when it is created. A pause must finish before a resume, so wait for the paused state first.
+> - **Effects:** A resume that finds no free capacity waits in the [capacity queue](#capacity-queue), and a stop cancels the waiting resume and leaves the sandbox paused.
+> - **Recovery:** On a queue timeout, the sandbox is `paused` with its memory, so resume it again later or with a longer queue timeout.
 
 ## Fork
 
@@ -479,14 +503,14 @@ Set a lifetime timeout for work of a known length, and an idle timeout for a san
 
 ### Create timeout
 
-A create timeout is a deadline for a new sandbox to finish starting, counted from its create request. It ends a start that never finishes, so a failed start does not hold resources.
+A create timeout is a deadline for a new sandbox to be placed on a host and finish starting, counted from its create request. A create that finds no free capacity waits for it until the deadline, and a create that misses the deadline fails instead of holding resources.
 
 | **Sandbox** | **Supported** | **Description** |
 | --- | --- | --- |
-| **Linux** | ✓ | Deletes a sandbox that is not running when the timeout passes. |
-| **Windows** | ✓ | Deletes a sandbox that is not running when the timeout passes. |
-| **macOS** | ✓ | Deletes a sandbox that is not running when the timeout passes, and keeps a reservation that the create bought. |
-| **GPU** | ✓ | Deletes a sandbox that is not running when the timeout passes. |
+| **Linux** | ✓ | Fails a sandbox that is not running when the timeout passes. |
+| **Windows** | ✓ | Fails a sandbox that is not running when the timeout passes. |
+| **macOS** | ✓ | Fails a sandbox that is not running when the timeout passes, and keeps a reservation that the create bought. |
+| **GPU** | ✓ | Fails a sandbox that is not running when the timeout passes. |
 
 **main.go:**
 
@@ -519,7 +543,12 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `CreateTimeout` | Sets how long the sandbox has to reach running before it is deleted.<br />**Default:** `time.Hour`<br />**Minimum:** `time.Second`<br />**Maximum:** `24*time.Hour`<br />**Format:** a pointer to a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum |
+| `CreateTimeout` | Sets how long the sandbox has to be placed and reach running before the create fails.<br />**Default:** `24*time.Hour` on a deployment that keeps timed-out creates or for a macOS sandbox from an image that the Mac converts first, otherwise `time.Hour`<br />**Minimum:** `time.Second`<br />**Maximum:** `24*time.Hour`<br />**Format:** a pointer to a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum |
+
+> **Notes:**
+>
+> - **Effects:** A create that times out leaves the sandbox in the `error` state for a day, or until it is deleted, with the cause in its [error](#capacity-queue). A delete cancels a create that still waits.
+> - **Recovery:** On a create timeout, create the sandbox again with a new idempotency key, or delete the failed sandbox first, because a retry with the same key within one hour returns the failed sandbox.
 
 ### Lifetime timeout
 
@@ -1018,3 +1047,4 @@ func main() {
 > **Notes:**
 >
 > - **Prerequisites:** The API key must have the `delete:sandboxes` permission.
+> - **Effects:** A delete cancels a create that waits for free capacity or boots. It deletes the sandbox and its data even while a start or a resume waits, so stop the sandbox instead to cancel only the start.

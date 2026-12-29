@@ -15,7 +15,6 @@
 
 
 
-
 ## Accessibility
 
 Accessibility operations for computer use functionality.
@@ -175,7 +174,6 @@ if (field?.id) {
 ```
 
 ***
-
 
 ## ComputerUse
 

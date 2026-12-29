@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<f05eda1bb8e6e4a4e42d5b7560f62973>>
+ * @generated SignedSource<<d96175a02e0eac894c42c8ede1198302>>
  * @lightSyntaxTransform
  */
 
@@ -558,6 +558,7 @@ return {
             "TOGETHER",
             "ZAI",
             "META",
+            "OPENROUTER",
             "TYPESAFE"
           ],
           "nullable": false,

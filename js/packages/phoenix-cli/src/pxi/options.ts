@@ -30,6 +30,7 @@ export const BUILT_IN_PROVIDERS = [
   "XAI",
   "ZAI",
   "META",
+  "OPENROUTER",
 ] as const satisfies readonly BuiltInProvider[];
 
 /**

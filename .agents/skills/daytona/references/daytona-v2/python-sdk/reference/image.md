@@ -54,7 +54,8 @@ def build(builder: ImageBuilder,
           name: Optional[str] = None,
           idle_expiry_seconds: Optional[int] = None,
           region: Optional[str] = None,
-          cpu_arch: Optional[CpuArch] = None) -> Image
+          cpu_arch: Optional[CpuArch] = None,
+          create_timeout_seconds: Optional[int] = None) -> Image
 ```
 
 Build (or import) an image from an `ImageBuilder` declaration.
@@ -93,6 +94,14 @@ A submission that would start a new Dockerfile build raises
 A bare registry builder (`ImageBuilder.from_registry(...)` with no
 further steps) is an import, which starts no build and is not refused.
 
+A build waits for a builder (status `queued`, then `pending`) before
+it starts (`building`). `create_timeout_seconds` bounds that wait on
+the server (`-1` the maximum; omitted, the server's default of one
+day); it is sent only when passed. A build no builder started in time
+ends `failed` with `error` `"queue_timed_out"`. Once started, the
+build's own limits apply. The image reports `build_started_at` and
+`queue_wait_seconds` once a builder starts it.
+
 #### ImagesService.build\_from\_context
 
 ```python
@@ -104,7 +113,8 @@ def build_from_context(context: BuildContext,
                        idle_expiry_seconds: Optional[int] = None,
                        region: Optional[str] = None,
                        cpu_arch: Optional[CpuArch] = None,
-                       timeout: Optional[float] = None) -> Image
+                       timeout: Optional[float] = None,
+                       create_timeout_seconds: Optional[int] = None) -> Image
 ```
 
 Build an image from a directory or a build-context tar archive.
@@ -125,6 +135,8 @@ value above about 24.8 days, is no limit. The upload keeps its own
 bounds. Returns as soon as the build is submitted; wait with
 `get` (`wait="ready"`). A suspended organization or a project
 at its monthly budget refuses a new Dockerfile build, as in `build`.
+`create_timeout_seconds` bounds the build's wait for a builder, as in
+`build`.
 
 #### ImagesService.delete
 
@@ -283,16 +295,20 @@ def pull(image: str,
          region: Optional[str] = None,
          cpu_arch: Optional[CpuArch] = None,
          wait: bool = True,
-         timeout: Optional[float] = None) -> Image
+         timeout: Optional[float] = None,
+         create_timeout_seconds: Optional[int] = None) -> Image
 ```
 
 Import a registry image, waiting until ready unless `wait=False`.
 
-Takes the same image options as `build`. `timeout` is the
+Takes the same image options as `build`, `create_timeout_seconds`
+included (the import's wait for a builder, sent only when passed). `timeout` is the
 total pull budget in seconds (submission and readiness); omitted,
 zero or a value above about 24.8 days waits without a deadline. The submission is also bounded by the
 client's request timeout. A failed import raises
-`ImageBuildFailedError` with the server's recorded error.
+`ImageBuildFailedError` with the server's recorded error, except
+one that no builder started in time (`error` `queue_timed_out`),
+which raises `ImageBuildTimeoutError` with `reason="queue_timed_out"`.
 
 ## AsyncImagesService
 
@@ -337,7 +353,8 @@ async def build(builder: ImageBuilder,
                 name: Optional[str] = None,
                 idle_expiry_seconds: Optional[int] = None,
                 region: Optional[str] = None,
-                cpu_arch: Optional[CpuArch] = None) -> Image
+                cpu_arch: Optional[CpuArch] = None,
+                create_timeout_seconds: Optional[int] = None) -> Image
 ```
 
 Build (or import) an image from an `ImageBuilder` declaration.
@@ -376,6 +393,14 @@ A submission that would start a new Dockerfile build raises
 A bare registry builder (`ImageBuilder.from_registry(...)` with no
 further steps) is an import, which starts no build and is not refused.
 
+A build waits for a builder (status `queued`, then `pending`) before
+it starts (`building`). `create_timeout_seconds` bounds that wait on
+the server (`-1` the maximum; omitted, the server's default of one
+day); it is sent only when passed. A build no builder started in time
+ends `failed` with `error` `"queue_timed_out"`. Once started, the
+build's own limits apply. The image reports `build_started_at` and
+`queue_wait_seconds` once a builder starts it.
+
 #### AsyncImagesService.build\_from\_context
 
 ```python
@@ -387,7 +412,8 @@ async def build_from_context(context: BuildContext,
                              idle_expiry_seconds: Optional[int] = None,
                              region: Optional[str] = None,
                              cpu_arch: Optional[CpuArch] = None,
-                             timeout: Optional[float] = None) -> Image
+                             timeout: Optional[float] = None,
+                             create_timeout_seconds: Optional[int] = None) -> Image
 ```
 
 Build an image from a directory or a build-context tar archive.
@@ -408,6 +434,8 @@ value above about 24.8 days, is no limit. The upload keeps its own
 bounds. Returns as soon as the build is submitted; wait with
 `get` (`wait="ready"`). A suspended organization or a project
 at its monthly budget refuses a new Dockerfile build, as in `build`.
+`create_timeout_seconds` bounds the build's wait for a builder, as in
+`build`.
 
 #### AsyncImagesService.pull
 
@@ -420,16 +448,20 @@ async def pull(image: str,
                region: Optional[str] = None,
                cpu_arch: Optional[CpuArch] = None,
                wait: bool = True,
-               timeout: Optional[float] = None) -> Image
+               timeout: Optional[float] = None,
+               create_timeout_seconds: Optional[int] = None) -> Image
 ```
 
 Import a registry image, waiting until ready unless `wait=False`.
 
-Takes the same image options as `build`. `timeout` is the
+Takes the same image options as `build`, `create_timeout_seconds`
+included (the import's wait for a builder, sent only when passed). `timeout` is the
 total pull budget in seconds (submission and readiness); omitted,
 zero or a value above about 24.8 days waits without a deadline. The submission is also bounded by the
 client's request timeout. A failed import raises
-`ImageBuildFailedError` with the server's recorded error.
+`ImageBuildFailedError` with the server's recorded error, except
+one that no builder started in time (`error` `queue_timed_out`),
+which raises `ImageBuildTimeoutError` with `reason="queue_timed_out"`.
 
 #### AsyncImagesService.get
 
@@ -872,6 +904,8 @@ class Image()
 - `deprecated` _bool = False_
 - `disk_mib` _Optional\[int\] = None_
 - `last_build` _Optional\[ImageBuild\] = None_
+- `build_started_at` _Optional\[datetime\] = None_
+- `queue_wait_seconds` _Optional\[int\] = None_
 
 ## DockerfileImageSource
 
@@ -941,7 +975,7 @@ Receives each typed `BuildLogEvent`; may return an awaitable, awaited before the
 ## ImageStatus
 
 ```python
-ImageStatus = Union[Literal['pending', 'building', 'ready', 'failed'], str]
+ImageStatus = Union[Literal['queued', 'pending', 'building', 'ready', 'failed'], str]
 ```
 
 ## ImageBuildStatus

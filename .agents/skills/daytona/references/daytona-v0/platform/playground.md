@@ -8,7 +8,6 @@
 
 
 
-
 Daytona provides an interactive environment ("Playground") for creating sandboxes, running SDK operations, and exploring Daytona features directly from your browser.
 
 - **Interactive sandbox creation**: configure and create sandboxes with custom resources
@@ -33,6 +32,7 @@ The management section contains the parameters used to configure a sandbox. You 
 - [sandbox language](../python-sdk/sandboxes.md#multiple-runtime-support): select a programming language runtime for the sandbox
 - [sandbox resources](../python-sdk/sandboxes.md#resources): configure resources allocated to the sandbox
 - [sandbox lifecycle](../python-sdk/sandboxes.md#sandbox-lifecycle): set the sandbox lifecycle policies
+
 > **Note:**
 > In the management section, sandboxes are only created when you explicitly click **Run**, replacing any existing playground sandbox. In the [Terminal](#terminal) or [VNC](#vnc) tabs, if there are no active sandboxes, the playground automatically creates one using the configured parameters.
 
@@ -69,6 +69,7 @@ For more information, see [process and code execution](../python-sdk/process-cod
 The terminal tab provides a web-based terminal connected to the sandbox. This gives you direct command-line access to the sandbox environment for running commands, viewing files, and debugging.
 
 The terminal runs on port `22222` and remains active as long as the sandbox is running. If the sandbox stops due to inactivity, start it again to restore terminal access.
+
 > **Note:**
 > Terminal access is restricted to authenticated members of your [organization](./organizations.md).
 

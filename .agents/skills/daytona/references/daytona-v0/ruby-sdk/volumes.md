@@ -17,7 +17,6 @@
 
 
 
-
 Volumes are FUSE-based mounts that provide shared file access across Daytona sandboxes. They enable sandboxes to read from large files instantly - no need to upload files manually to each sandbox. Volume data is stored in an S3-compatible object store.
 
 A sandbox reads and writes a mounted volume like any local directory, and the contents persist independently of the sandbox lifecycle. Use volumes to share datasets, model weights, build caches, or application state between sandboxes, scope per-user or per-tenant data with a `subpath`, and combine multiple volumes in the same sandbox at different mount paths.
@@ -38,9 +37,9 @@ This is the default pattern we recommend because it:
 - continues to provide strong isolation at the mount boundary
 
 1. Go to [Daytona Volumes ↗](https://app.daytona.io/dashboard/volumes)
-2. Click <Button>Create Volume</Button>
+2. Click **Create Volume**
 3. Enter the volume name
-4. Click <Button>Create</Button>
+4. Click **Create**
 
 ```ruby
 require 'daytona'
@@ -147,7 +146,7 @@ Delete a volume. Deletion is asynchronous: the volume moves through `pending_del
 A volume can be deleted only when it is in the `ready` or `error` state and is not mounted by any active sandbox. Attempting to delete a volume that is still in use returns a `409` error.
 
 1. Go to [Daytona Volumes ↗](https://app.daytona.io/dashboard/volumes)
-2. Click <Button>Delete</Button> next to the volume you want to delete
+2. Click **Delete** next to the volume you want to delete
 3. Confirm the deletion
 
 ```ruby

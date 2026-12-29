@@ -12,6 +12,7 @@ Auto-instrumentation patches supported libraries at runtime to create spans auto
 
 - LLM SDKs: OpenAI, Anthropic, Bedrock, Mistral, Vertex AI, Groq, Ollama
 - Frameworks: LangChain, LlamaIndex, DSPy, CrewAI, Instructor, Haystack
+- Decision models: TypeSafe AI (`typesafe`, DECISION spans; see `span-decision.md`)
 - Install: `pip install openinference-instrumentation-{name}`
 
 ## Setup

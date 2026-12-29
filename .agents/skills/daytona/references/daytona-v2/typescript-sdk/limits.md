@@ -57,7 +57,7 @@ console.log(limits.sandboxes.concurrent.usage, limits.sandboxes.concurrent.limit
 > **Notes:**
 >
 > - **Compatibility:** A read with an API key cannot return the member counts.
-> - **Effects:** The concurrent sandbox usage counts every sandbox that is not in a resting or final [state](./lifecycle.md#states), so a stopped or paused sandbox does not count. A macOS sandbox never counts, because a [Mac reservation](./macos-sandboxes/reservations.md) covers it, and neither does a sandbox in a [BYOC region](./bring-your-own-compute.md).
+> - **Effects:** The concurrent sandbox usage counts every sandbox that is not in a resting or final [state](./lifecycle.md#states), except macOS sandboxes, which a [Mac reservation](./macos-sandboxes/reservations.md) covers, and sandboxes in a [BYOC region](./bring-your-own-compute.md). A create, start, resume, or restart that waits in the [capacity queue](./lifecycle.md#capacity-queue) counts in the queued sandbox usage instead.
 
 ## Project limits
 
@@ -93,8 +93,8 @@ Rate limit errors are responses that refuse a request because a client sent too 
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `RATE_LIMITED`   | The request rate limit for the project, organization, user, or sandbox was exceeded                                                                | Wait for the seconds in `Retry-After`, then retry                                             |
 | `RATE_LIMITED`   | Too many requests with invalid credentials from the same IP address; the message is `too many failed authentication attempts`                  | Fix the credentials; the block lifts after the seconds in `Retry-After`                       |
-| `OVERLOADED`     | The sandbox creation queue or the organization's admission queue is at capacity (returned by sandbox create, fork, start, resume, and image build) | Wait for the seconds in `Retry-After`, then retry                                             |
-| `LIMIT_EXCEEDED` | An [organization limit](#organization-limits) is reached                                                                                           | Free capacity under the named limit, for example stop or delete sandboxes, wait for builds to finish, or delete volumes, images, or snapshots; the response carries no `Retry-After` |
+| `OVERLOADED`     | The sandbox creation queue or the organization's admission queue is at capacity (returned by sandbox create, fork, start, resume, restart, and image build) | Wait for the seconds in `Retry-After`, then retry                                             |
+| `LIMIT_EXCEEDED` | An [organization limit](#organization-limits) is reached. A create above the concurrent sandbox limit waits in the [capacity queue](./lifecycle.md#capacity-queue) instead, and is refused only when the queued sandbox limit, `max_queued_vms`, is reached too | Free capacity under the named limit, for example stop or delete sandboxes, wait for builds to finish, or delete volumes, images, or snapshots; the response carries no `Retry-After` |
 | `TOO_MANY_REQUESTS` | A generic `429` with no more specific code                                                                                                  | Wait for the seconds in `Retry-After` when present, then retry                                |
 
 The error response is a JSON object with the following properties:
@@ -105,7 +105,7 @@ The error response is a JSON object with the following properties:
 | **`message`**          | The error message.                                                                                                            |
 | **`source`**           | The component that produced the error, `DAYTONA_API`.                                                                         |
 | **`retry_after_seconds`** | Seconds to wait before retrying, also sent as the `Retry-After` header. Present on `RATE_LIMITED` and `OVERLOADED` responses. |
-| **`limit`**            | On `LIMIT_EXCEEDED` responses, the limit hit, such as `max_concurrent_vms`.                                                   |
+| **`limit`**            | On `LIMIT_EXCEEDED` responses, the configured organization limit that was reached, such as `max_concurrent_vms`, or `max_queued_vms` for the configured cap on sandboxes waiting for capacity. A service queue that cannot take more work right now returns `OVERLOADED` instead. |
 | **`current`**          | The organization's current count for `limit`. Present on `LIMIT_EXCEEDED` responses, except for a limit that Daytona does not return. |
 | **`max`**              | The organization's value for `limit`. Present on `LIMIT_EXCEEDED` responses, except for a limit that Daytona does not return.  |
 | **`trace_id`**         | The request trace ID.                                                                                                         |

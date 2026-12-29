@@ -9,7 +9,6 @@
 
 
 
-
 Daytona provides SSH access to your sandboxes using token-based authentication. This allows you to connect from local terminals, IDEs, and development tools without installing additional software.
 
 ## Access from Dashboard
@@ -19,9 +18,9 @@ Create an SSH access token directly from the [Daytona Dashboard ↗](https://app
 1. Go to [Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
 2. Locate the sandbox you want to create an SSH access token for
 3. Click the sandbox options menu (**⋮**)
-4. Select <Button>Create SSH Access</Button>
+4. Select **Create SSH Access**
 5. Set the expiration time (defaults to 60 minutes)
-6. Click <Button>Create</Button>
+6. Click **Create**
 
 Daytona generates a token and displays it in the modal. Copy the token and use it to connect to your sandbox.
 

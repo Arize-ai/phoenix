@@ -20,6 +20,7 @@ import {
   View,
 } from "@phoenix/components";
 import {
+  getDefaultCredentialChainSource,
   ProviderBrowserCredentialsPanel,
   ProviderServerCredentialsPanel,
 } from "@phoenix/components/generative";
@@ -53,6 +54,13 @@ export function ProviderCredentialsDialog({
   const { viewer } = useViewer();
   const isAdmin = !viewer || viewer.role?.name === "ADMIN";
   const providerKey = provider.key;
+  const defaultCredentialSource = getDefaultCredentialChainSource({
+    providerKey,
+  });
+  const serverCredentialRequirement = defaultCredentialSource
+    ? `server credentials, or ${defaultCredentialSource}`
+    : "server credentials";
+  const scopeDescription = `Browser credentials stay in this browser and apply only to your own runs, such as the Playground. Project evaluators run on the server and need ${serverCredentialRequirement}.`;
   const hasBrowserCredentials = useCredentialsContext((state) => {
     if (!isModelProvider(providerKey)) {
       return false;
@@ -80,8 +88,7 @@ export function ProviderCredentialsDialog({
           <>
             <View paddingX="size-200" paddingY="size-100">
               <Text size="XS" color="text-700">
-                Credentials can be stored in two places: in this browser for
-                your personal use, and on the server to share with all users.
+                {scopeDescription}
               </Text>
             </View>
             <Tabs defaultSelectedKey="browser">
@@ -121,8 +128,7 @@ export function ProviderCredentialsDialog({
           <View padding="size-200" paddingTop="size-100">
             <Flex direction="column" gap="size-100">
               <Text size="XS" color="text-700">
-                To configure shared credentials for all users on the server,
-                contact an administrator.
+                {scopeDescription} To add them, contact an administrator.
               </Text>
               <ProviderBrowserCredentialsPanel
                 provider={provider}

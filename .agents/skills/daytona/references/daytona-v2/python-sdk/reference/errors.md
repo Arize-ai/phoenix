@@ -15,6 +15,7 @@
 - [ConflictError](#conflicterror)
 - [DockerNotReadyError](#dockernotreadyerror)
 - [SandboxTerminalStateError](#sandboxterminalstateerror)
+- [QueueTimeoutError](#queuetimeouterror)
 - [PreconditionFailedError](#preconditionfailederror)
 - [SecretAlreadyExistsError](#secretalreadyexistserror)
 - [GoneError](#goneerror)
@@ -362,6 +363,43 @@ def __init__(sandbox_id: str,
              operation: Optional[str] = None) -> None
 ```
 
+## QueueTimeoutError
+
+```python
+class QueueTimeoutError(SandboxTerminalStateError, _shared.DaytonaTimeoutError)
+```
+
+The sandbox waited for capacity until its queue deadline and was not placed.
+
+A `SandboxTerminalStateError` (409, `CONFLICT`, source `SDK`), so
+`except SandboxTerminalStateError` keeps catching it; it is also a
+`DaytonaTimeoutError`. Catch it to retry later or in another region.
+
+- A create (`operation="create"`) that was never placed before its
+  `create_timeout_seconds`: the sandbox stays readable as `error`
+  (wire `failed`, `reason="queue_timed_out"`) for a day, or until it
+  is deleted. Retrying with the same idempotency key within an hour
+  returns the same timed-out sandbox and raises again: retry with a new
+  key, or delete it first.
+- A start, resume or restart (`operation` names it) that no runner took
+  before its `queue_timeout_seconds`: the sandbox is back at rest
+  (`stopped`, or `paused` after a resume) with its data intact, and a
+  new call starts it again.
+
+`timeout_at` is the deadline that passed, when the SDK knows it.
+
+#### QueueTimeoutError.\_\_init\_\_
+
+```python
+def __init__(sandbox_id: str,
+             state: SandboxState,
+             *,
+             raw_state: Optional[str] = None,
+             reason: Optional[str] = None,
+             operation: Optional[str] = None,
+             timeout_at: Optional[datetime] = None) -> None
+```
+
 ## PreconditionFailedError
 
 ```python
@@ -450,6 +488,8 @@ Subclasses `RateLimitError`, so `except RateLimitError` keeps matching;
 `limit` is the limit's stable machine name (e.g. `max_concurrent_sandboxes`) and
 `current`/`max` are the counts the refusal was computed from. Attributes are
 `None` when a body omits or malforms them. `code` defaults to `"LIMIT_EXCEEDED"`.
+The SDK never retries it. `limit == "max_queued_vms"` means the organization's
+queued backlog is full as well as its running quota.
 
 #### LimitExceededError.\_\_init\_\_
 
@@ -1119,7 +1159,10 @@ budget (`create_from_build()`'s `build_timeout`): 408,
 `REQUEST_TIMEOUT`, source `SDK`. The build keeps running on the server;
 `image_id` names the image, so it can be followed
 (`images.follow_build_logs`), waited on (`images.get(..., wait="ready")`)
-or deleted.
+or deleted. `reason` is `"queue_timed_out"` when the server itself gave
+up: the build waited for a builder past its `create_timeout_seconds` and
+the image is `failed` (it does not keep running then); `None` when the
+caller's budget ran out.
 
 #### ImageBuildTimeoutError.\_\_init\_\_
 
@@ -1130,6 +1173,7 @@ def __init__(message: str,
              code: Optional[str] = None,
              source: Optional[str] = None,
              image_id: Optional[str] = None,
+             reason: Optional[str] = None,
              **fields: Unpack[_ErrorFields]) -> None
 ```
 
