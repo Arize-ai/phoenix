@@ -57,6 +57,8 @@ def _evaluator_service_context(context: Context) -> definitions.EvaluatorService
     return definitions.EvaluatorServiceContext(
         db=context.db,
         sandbox_runtime=context.sandbox_runtime,
+        event_bus=context.event_bus,
+        principal=context.principal,
         user_id=int(request.user.identity) if "user" in request.scope else None,
         event_queue=context.event_queue,
     )

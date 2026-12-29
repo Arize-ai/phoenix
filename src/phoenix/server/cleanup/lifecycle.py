@@ -25,6 +25,7 @@ from phoenix.db.helpers import (
     is_lock_not_available,
 )
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
+from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.cleanup.primitives import (
     CLEANUP_BATCH_ROWS,
     PrimitiveResult,
@@ -47,6 +48,7 @@ from phoenix.server.online_eval.clock import current_database_time
 from phoenix.server.types import CanPutItem, DbSessionFactory
 
 if TYPE_CHECKING:
+    from phoenix.server.api.events.event_bus import EventBus
     from phoenix.server.daemons.experiment_runner import ExperimentRunner
 
 logger = logging.getLogger(__name__)
@@ -176,9 +178,12 @@ async def _tombstone_bindings(
     tombstone_values: dict[str, Any],
     collect_unused_evaluator: bool,
     delete_associated_prompt_or_decision: bool,
+    event_bus: Optional[EventBus],
+    principal: Optional[PhoenixUser],
 ) -> TombstonedEvaluatorBindings:
     """Tombstone live bindings under canonical lock order, optionally run synchronous
-    shared-definition GC; the tombstones are what the cleanup worker drains."""
+    shared-definition GC, which needs the event bus to report the prompt version tags it
+    deletes; the tombstones are what the cleanup worker drains."""
     dialect = SupportedSQLDialect(session.get_bind().dialect.name)
     requested_ids = sorted(set(binding_ids))
     if not requested_ids:
@@ -257,10 +262,13 @@ async def _tombstone_bindings(
     )
 
     if collect_unused_evaluator and candidate_evaluator_ids:
+        assert event_bus is not None
         await garbage_collect_evaluators(
             session,
             evaluator_ids=candidate_evaluator_ids,
             delete_associated_prompt_or_decision=delete_associated_prompt_or_decision,
+            event_bus=event_bus,
+            principal=principal,
         )
 
     return TombstonedEvaluatorBindings(
@@ -275,6 +283,8 @@ async def tombstone_project_evaluators(
     binding_ids: Iterable[int],
     collect_unused_evaluator: bool,
     delete_associated_prompt_or_decision: bool,
+    event_bus: Optional[EventBus] = None,
+    principal: Optional[PhoenixUser] = None,
 ) -> TombstonedEvaluatorBindings:
     """Tombstone live project evaluator bindings under canonical lock order."""
     return await _tombstone_bindings(
@@ -287,6 +297,8 @@ async def tombstone_project_evaluators(
         tombstone_values={"enabled": False},
         collect_unused_evaluator=collect_unused_evaluator,
         delete_associated_prompt_or_decision=delete_associated_prompt_or_decision,
+        event_bus=event_bus,
+        principal=principal,
     )
 
 
@@ -296,6 +308,8 @@ async def tombstone_dataset_evaluators(
     binding_ids: Iterable[int],
     collect_unused_evaluator: bool,
     delete_associated_prompt_or_decision: bool,
+    event_bus: Optional[EventBus] = None,
+    principal: Optional[PhoenixUser] = None,
 ) -> TombstonedEvaluatorBindings:
     """Tombstone live dataset evaluator bindings under canonical lock order."""
     return await _tombstone_bindings(
@@ -308,6 +322,8 @@ async def tombstone_dataset_evaluators(
         tombstone_values={},
         collect_unused_evaluator=collect_unused_evaluator,
         delete_associated_prompt_or_decision=delete_associated_prompt_or_decision,
+        event_bus=event_bus,
+        principal=principal,
     )
 
 

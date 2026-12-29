@@ -1,7 +1,7 @@
 """Shared evaluator validation, naming, and cleanup helpers."""
 
 from secrets import token_hex
-from typing import Callable, Iterable, Optional
+from typing import TYPE_CHECKING, Callable, Iterable, Optional
 
 from pydantic import ValidationError
 from sqlalchemy import and_, delete, func, select
@@ -17,8 +17,11 @@ from phoenix.db.models import (
     EvaluatorKind,
 )
 from phoenix.db.types.identifier import Identifier
+from phoenix.server.api.events.event_types import EventType
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
+from phoenix.server.api.helpers.prompt_version_tags import record_deleted_prompt_version_tags
 from phoenix.server.api.types.node import from_global_id, from_global_id_with_expected_type
+from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.evaluators.schemas import (
     infer_python_evaluate_input_schema,
     infer_typescript_evaluate_input_schema,
@@ -29,6 +32,9 @@ from phoenix.server.session_filters import validate_session_filter_condition
 from phoenix.server.trace_filters import validate_trace_filter_condition
 from phoenix.server.types import DbSessionFactory
 from phoenix.trace.dsl.filter import validate_span_filter_condition
+
+if TYPE_CHECKING:
+    from phoenix.server.api.events.event_bus import EventBus
 
 EVALUATOR_KIND_BY_TYPENAME: dict[str, EvaluatorKind] = {
     "LLMEvaluator": "LLM",
@@ -328,6 +334,8 @@ async def release_llm_evaluator_prompt(
     *,
     prompt_version_tag_id: Optional[int],
     prompt_id: int,
+    event_bus: "EventBus",
+    principal: Optional[PhoenixUser],
 ) -> None:
     """Delete the tag a removed LLM evaluator owned and drop its prompt's "evaluator" label.
 
@@ -337,14 +345,23 @@ async def release_llm_evaluator_prompt(
     there is no prompt left to un-label), so the caller doesn't need to track that separately.
     """
     if prompt_version_tag_id is not None:
-        await session.execute(
-            delete(models.PromptVersionTag).where(
+        deleted_tag = await session.scalar(
+            delete(models.PromptVersionTag)
+            .where(
                 models.PromptVersionTag.id == prompt_version_tag_id,
                 ~select(models.LLMEvaluator.id)
                 .where(models.LLMEvaluator.prompt_version_tag_id == models.PromptVersionTag.id)
                 .exists(),
             )
+            .returning(models.PromptVersionTag)
         )
+        if deleted_tag is not None:
+            await event_bus.record(
+                session,
+                event_type=EventType.PROMPT_VERSION_TAG_DELETED,
+                row=deleted_tag,
+                principal=principal,
+            )
     if await session.get(models.Prompt, prompt_id) is not None:
         await release_evaluator_prompt_label(session, prompt_id)
 
@@ -454,6 +471,8 @@ async def garbage_collect_evaluators(
     *,
     evaluator_ids: set[int],
     delete_associated_prompt_or_decision: bool,
+    event_bus: "EventBus",
+    principal: Optional[PhoenixUser],
 ) -> None:
     """Delete the evaluators nothing live binds, with the version tags they run through.
 
@@ -535,14 +554,19 @@ async def garbage_collect_evaluators(
                 .order_by(models.Prompt.id.asc())
                 .with_for_update()
             )
-        await session.execute(
-            delete(models.Prompt).where(
-                models.Prompt.id.in_(sorted_prompts),
-                ~select(models.LLMEvaluator.id)
-                .where(models.LLMEvaluator.prompt_id == models.Prompt.id)
-                .exists(),
-            )
+        is_unused_prompt = and_(
+            models.Prompt.id.in_(sorted_prompts),
+            ~select(models.LLMEvaluator.id)
+            .where(models.LLMEvaluator.prompt_id == models.Prompt.id)
+            .exists(),
         )
+        unused_prompt_ids = (
+            await session.scalars(select(models.Prompt.id).where(is_unused_prompt))
+        ).all()
+        await record_deleted_prompt_version_tags(
+            session, prompt_ids=unused_prompt_ids, event_bus=event_bus, principal=principal
+        )
+        await session.execute(delete(models.Prompt).where(is_unused_prompt))
 
     if delete_associated_prompt_or_decision and decision_ids:
         sorted_decisions = sorted(decision_ids)
@@ -570,7 +594,11 @@ async def garbage_collect_evaluators(
         if (prompt_info := llm_evaluators.get(evaluator_id)) is not None:
             tag_id, prompt_id = prompt_info
             await release_llm_evaluator_prompt(
-                session, prompt_version_tag_id=tag_id, prompt_id=prompt_id
+                session,
+                prompt_version_tag_id=tag_id,
+                prompt_id=prompt_id,
+                event_bus=event_bus,
+                principal=principal,
             )
 
 

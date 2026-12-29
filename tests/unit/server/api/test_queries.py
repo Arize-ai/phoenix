@@ -38,6 +38,7 @@ from phoenix.server.api.dataloaders.evaluator_by_id import EvaluatorByIdDataLoad
 from phoenix.server.api.dataloaders.project_evaluator_by_id import (
     ProjectEvaluatorByIdDataLoader,
 )
+from phoenix.server.api.events.event_bus import EventBus
 from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.cleanup.lifecycle import (
     tombstone_dataset_evaluators,
@@ -1113,6 +1114,7 @@ async def test_evaluator_lists_survive_a_delete_during_the_request(
                     binding_ids=[binding_id],
                     collect_unused_evaluator=True,
                     delete_associated_prompt_or_decision=True,
+                    event_bus=EventBus(),
                 )
 
     for loader_class in (

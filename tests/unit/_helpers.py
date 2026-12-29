@@ -1,3 +1,4 @@
+from asyncio import Queue, wait_for
 from datetime import datetime, timedelta, timezone
 from functools import singledispatch
 from secrets import token_hex
@@ -5,14 +6,18 @@ from typing import Any, Dict, Optional, Sequence, Type, TypeVar, Union, cast
 from uuid import UUID, uuid5
 
 import httpx2
+from fastapi import FastAPI
 from sqlalchemy import Result, Row, Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from strawberry.relay import GlobalID
 from typing_extensions import TypeAlias
 
+from phoenix import config
+from phoenix.auth import DEFAULT_SYSTEM_USERNAME
 from phoenix.db import models
 from phoenix.db.types.identifier import Identifier
 from phoenix.db.types.model_provider import ModelProvider
+from phoenix.server.api.events.event_payloads import Event
 from phoenix.server.api.types.node import from_global_id
 from phoenix.server.api.types.ProjectSession import ProjectSession
 from phoenix.server.api.types.Span import Span
@@ -45,6 +50,32 @@ def _message_uuid(label: str) -> str:
     same id every time, so a test can still refer to a message by its label.
     """
     return str(uuid5(_MESSAGE_ID_NAMESPACE, label))
+
+
+def _subscribe_to_events(app: FastAPI) -> Queue[Event]:
+    """The events the running app's event bus delivers from now on, in publish order."""
+    events: Queue[Event] = Queue()
+    app.state.lifespan_state["event_bus"].subscribe(events.put)
+    return events
+
+
+async def _next_events(events: Queue[Event], *, num_events: int) -> list[dict[str, Any]]:
+    """The payloads of the next events, without the `id` and `timestamp` each event gets."""
+    payloads = [
+        (await wait_for(events.get(), timeout=5)).model_dump(mode="json") for _ in range(num_events)
+    ]
+    for payload in payloads:
+        del payload["id"], payload["timestamp"]
+    return payloads
+
+
+def _admin_secret_actor() -> dict[str, Any]:
+    """The actor of a change made with the admin secret: the system user."""
+    return {
+        "type": "user",
+        "id": str(GlobalID("User", str(config.SYSTEM_USER_ID))),
+        "username": DEFAULT_SYSTEM_USERNAME,
+    }
 
 
 def _agent_session_model_kwargs() -> dict[str, Any]:
