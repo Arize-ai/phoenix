@@ -17,7 +17,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      issues: read
+      # Write, so the triage check can label a PR awaiting-triage and create that label.
+      issues: write
       pull-requests: write
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -30,3 +31,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: python3 factory/feature_branch_prs.py "$PR_NUMBER"
+      # Runs after the feature-branch policy, which leaves the PR closed if it applied. Edits
+      # don't rerun it, so a PR a maintainer reopened stays open.
+      - name: Close community PRs without a triaged issue
+        if: github.event.action == 'opened' || github.event.action == 'reopened'
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          SENDER: ${{ github.event.sender.login }}
+          FACTORY_GITHUB_LOGIN: ${{ vars.FACTORY_GITHUB_LOGIN }}
+        run: python3 factory/triaged_issue_prs.py event "$PR_NUMBER" --action "$ACTION" --sender "$SENDER"
