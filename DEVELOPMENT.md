@@ -35,7 +35,7 @@ The fastest path from a fresh clone to a running Phoenix dev server. See the sec
 
 **Prerequisites**
 
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) (Python environment management). Any recent 0.13.x works; you don't need the exact version the repo pins (see `required-version` in [`pyproject.toml`](./pyproject.toml)).
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) (Python environment management). Use any version that satisfies `required-version` in [`pyproject.toml`](./pyproject.toml); you don't need the exact version the repo pins.
 - [nvm](https://github.com/nvm-sh/nvm) (Node version management)
 
 ```bash
