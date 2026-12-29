@@ -61,6 +61,7 @@ from typing_extensions import TypeAlias, override
 from phoenix.config import (
     DEFAULT_PROJECT_NAME,
     ENV_PHOENIX_CSRF_TRUSTED_ORIGINS,
+    ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS,
     SERVER_DIR,
     OAuth2ClientConfig,
     get_env_agents_mcp_code_mode,
@@ -86,6 +87,7 @@ from phoenix.config import (
     get_env_phoenix_agents_disable_bash,
     get_env_port,
     get_env_support_email,
+    get_env_webhooks_allowed_hosts,
     get_env_webhooks_enabled,
     verify_server_environment_variables,
 )
@@ -136,6 +138,8 @@ from phoenix.server.daemons.experiment_sweeper import ExperimentSweeper
 from phoenix.server.daemons.generative_model_store import GenerativeModelStore
 from phoenix.server.daemons.model_cost_manifest_fetcher import ModelCostManifestFetcher
 from phoenix.server.daemons.system_settings import SystemSettings
+from phoenix.server.deliveries.senders.webhook import WebhookSender
+from phoenix.server.deliveries.worker import DeliveryWorker
 from phoenix.server.deployment_secret import (
     OAUTH2_LOGIN_CONTEXT_KEY_PURPOSE,
     REDACTION_KEY_PURPOSE,
@@ -724,6 +728,7 @@ def _lifespan(
     online_eval_session_producer: Optional[SessionEvaluationProducer] = None,
     online_eval_trace_producer: Optional[TraceEvaluationProducer] = None,
     cleanup_worker: Optional[CleanupWorker] = None,
+    delivery_worker: Optional[DeliveryWorker] = None,
     token_store: Optional[TokenStore] = None,
     tracer_provider: Optional["TracerProvider"] = None,
     lifespan_telemetry: Optional[LifespanServerTelemetry] = None,
@@ -849,6 +854,8 @@ def _lifespan(
                     await stack.enter_async_context(online_eval_trace_producer)
                 if cleanup_worker is not None:
                     await stack.enter_async_context(cleanup_worker)
+                if delivery_worker is not None:
+                    await stack.enter_async_context(delivery_worker)
                 if docs_mcp_server is not None:
                     # The docs MCP server connects to an external host during
                     # startup. Never let its initialization (which can hang until a
@@ -1318,6 +1325,22 @@ def create_app(
         online_eval_session_producer = SessionEvaluationProducer(db)
         online_eval_trace_producer = TraceEvaluationProducer(db)
     cleanup_worker: Optional[CleanupWorker] = None if read_only else CleanupWorker(db)
+    delivery_worker: Optional[DeliveryWorker] = None
+    if get_env_webhooks_enabled() and not read_only:
+        webhooks_allowed_hosts = get_env_webhooks_allowed_hosts()
+        if any(
+            not isinstance(allowed_host, str) and allowed_host.prefixlen == 0
+            for allowed_host in webhooks_allowed_hosts
+        ):
+            logger.warning(
+                f"`{ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS}` allows every address, so webhooks can "
+                "send to any private address this server can reach."
+            )
+        delivery_worker = DeliveryWorker(
+            db,
+            decrypt=encryption_service.decrypt,
+            sender=WebhookSender(allowed_hosts=webhooks_allowed_hosts),
+        )
     experiment_sweeper = ExperimentSweeper(db, event_queue=dml_event_handler)
     graphql_schema = build_graphql_schema(graphql_schema_extensions)
     graphql_router = create_graphql_router(
@@ -1382,6 +1405,7 @@ def create_app(
             online_eval_session_producer=online_eval_session_producer,
             online_eval_trace_producer=online_eval_trace_producer,
             cleanup_worker=cleanup_worker,
+            delivery_worker=delivery_worker,
             grpc_interceptors=grpc_interceptors,
             token_store=token_store,
             tracer_provider=tracer_provider,

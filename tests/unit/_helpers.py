@@ -68,6 +68,8 @@ async def _add_destination(
     *,
     event_types: Sequence[EventType] = PROMPT_VERSION_TAG_EVENT_TYPES,
     enabled: bool = True,
+    url: str = "https://receiver.example.com/webhooks",
+    secret: str = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
 ) -> int:
     """Add a webhook that receives these event types, and return its ID."""
     async with db() as session:
@@ -75,10 +77,8 @@ async def _add_destination(
             name=f"receiver-{token_hex(4)}",
             type="webhook",
             enabled=enabled,
-            config=WebhookDestinationConfig(
-                type="webhook", url="https://receiver.example.com/webhooks"
-            ),
-            secret=EncryptionService().encrypt(f"whsec_{token_hex(16)}".encode()),
+            config=WebhookDestinationConfig(type="webhook", url=url),
+            secret=EncryptionService().encrypt(secret.encode()),
         )
         session.add(destination)
         await session.flush()

@@ -106,6 +106,10 @@ The following environment variables will control how your phoenix server runs.
 
 * **PHOENIX\_ALLOWED\_SANDBOX\_PROVIDERS:** A comma-separated, case-insensitive list of code-execution sandbox providers that Phoenix is permitted to use. When unset, all providers are allowed. Set to `NONE` to disable every sandbox provider. Unrecognized provider names will cause a startup error. Supported values: `WASM`, `DENO`, `MONTY`, `E2B`, `DAYTONA`, `VERCEL`, `MODAL`, `DOCKER`. Example: `PHOENIX_ALLOWED_SANDBOX_PROVIDERS=WASM,DENO`. See [Sandbox Backends](/docs/phoenix/self-hosting/features/sandbox-runtimes#restricting-which-providers-are-allowed) for details.
 
+* **PHOENIX\_WEBHOOKS\_ENABLED:** Whether Phoenix records events and sends them to webhooks. Defaults to `false`.
+
+* **PHOENIX\_WEBHOOKS\_ALLOWED\_HOSTS:** A comma-separated list of host names, IP addresses, and CIDR ranges that webhooks can send to even though they are not public. When unset, webhooks send only to `https` URLs on public addresses. A listed host or address can also use `http`. Link-local and cloud metadata addresses stay blocked even when they are listed. Example: `PHOENIX_WEBHOOKS_ALLOWED_HOSTS=receiver.internal,10.0.0.0/8`.
+
 ### Project Evaluators
 
 | Environment variable | Default | Effect |
