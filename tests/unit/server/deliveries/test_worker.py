@@ -60,10 +60,6 @@ _RETRY_SCHEDULE = [
     timedelta(hours=2),
     timedelta(hours=5),
     timedelta(hours=10),
-    timedelta(hours=14),
-    timedelta(hours=14),
-    timedelta(hours=14),
-    timedelta(hours=14),
 ]
 
 
@@ -520,7 +516,7 @@ async def test_delivery_fails_after_its_last_retry(db: DbSessionFactory) -> None
     receiver = _Receiver(_respond(503))
     worker = _worker(db, clock=clock, receiver=receiver)
     waits: list[timedelta] = []
-    for _ in range(11):
+    for _ in range(7):
         await _send_due_deliveries(worker)
         status, _, next_attempt_at = await _get_delivery(db, delivery_id)
         if next_attempt_at is not None:
@@ -533,8 +529,8 @@ async def test_delivery_fails_after_its_last_retry(db: DbSessionFactory) -> None
     assert len(waits) == len(_RETRY_SCHEDULE)
     for wait, scheduled_wait in zip(waits, _RETRY_SCHEDULE):
         assert scheduled_wait * 0.9 <= wait <= scheduled_wait * 1.1
-    assert len(receiver.requests) == 11
-    assert await _list_attempts(db, delivery_id) == [(503, "http_error")] * 11
+    assert len(receiver.requests) == 7
+    assert await _list_attempts(db, delivery_id) == [(503, "http_error")] * 7
 
 
 async def test_delivery_whose_sends_never_record_a_result_fails_after_its_last_attempt(
@@ -556,12 +552,12 @@ async def test_delivery_whose_sends_never_record_a_result_fails_after_its_last_a
             await asyncio.gather(*await worker.claim_due_deliveries(), return_exceptions=True)
             clock.now += LEASE
 
-    assert len(receiver.requests) == 11
-    assert await _get_delivery(db, delivery_id) == ("failed", 11, None)
+    assert len(receiver.requests) == 7
+    assert await _get_delivery(db, delivery_id) == ("failed", 7, None)
     assert await _list_attempts(db, delivery_id) == []
     records = [record for record in caplog.records if record.name == DeliveryWorker.__module__]
-    assert [record.levelno for record in records] == [logging.ERROR] * 11 + [logging.WARNING]
-    assert all(record.exc_info for record in records[:11])
+    assert [record.levelno for record in records] == [logging.ERROR] * 7 + [logging.WARNING]
+    assert all(record.exc_info for record in records[:7])
     message = records[-1].getMessage()
     assert message.startswith(
         f"Failed to deliver event {receiver.requests[0].headers['webhook-id']} "
@@ -593,8 +589,8 @@ async def test_host_name_that_cannot_be_encoded_is_retried_as_a_connection_error
     await _send_due_deliveries(worker)
 
     assert receiver.requests == []
-    assert await _get_delivery(db, delivery_id) == ("failed", 11, None)
-    assert await _list_attempts(db, delivery_id) == [(None, "connection_error")] * 11
+    assert await _get_delivery(db, delivery_id) == ("failed", 7, None)
+    assert await _list_attempts(db, delivery_id) == [(None, "connection_error")] * 7
 
 
 async def test_delivery_fails_at_once_on_410(db: DbSessionFactory) -> None:
