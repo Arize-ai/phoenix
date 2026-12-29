@@ -47,6 +47,26 @@ async def test_async_executor_executes_many_tasks():
     assert outputs == inputs
 
 
+async def test_async_executor_does_not_stall_while_the_producer_waits_for_queue_room():
+    num_completed = 0
+
+    async def dummy_fn(payload: int) -> int:
+        nonlocal num_completed
+        num_completed += 1
+        return payload
+
+    executor = AsyncExecutor(
+        dummy_fn, concurrency=3, max_retries=0, enable_dynamic_concurrency=False
+    )
+    inputs = [x for x in range(60)]
+    execution = asyncio.create_task(executor.execute(inputs))
+    await asyncio.sleep(0.5)
+    num_completed_early = num_completed
+    outputs, _ = await execution
+    assert outputs == inputs
+    assert num_completed_early == len(inputs)
+
+
 def test_async_executor_runs_synchronously():
     async def dummy_fn(payload: int) -> int:
         return payload - 2
