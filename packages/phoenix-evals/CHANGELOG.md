@@ -1,5 +1,24 @@
 # Changelog
 
+## [5.2.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.1.2...arize-phoenix-evals-v5.2.0) (2026-12-29)
+
+
+### Features
+
+* **evals:** add score_names to evaluators ([#19120](https://github.com/Arize-ai/phoenix/issues/19120)) ([8d8c09a](https://github.com/Arize-ai/phoenix/commit/8d8c09a6754b4a30fa9fa0c8edc3ed5253ad9436))
+
+
+### Bug Fixes
+
+* **evals:** detect f-string templates with format specs and indexing ([#18946](https://github.com/Arize-ai/phoenix/issues/18946)) ([a0c0d11](https://github.com/Arize-ai/phoenix/commit/a0c0d11e8b823e2c7262d28a1693e20fb7090936))
+* **evals:** render template variables the way evaluators expect ([#18945](https://github.com/Arize-ai/phoenix/issues/18945)) ([a5354bb](https://github.com/Arize-ai/phoenix/commit/a5354bba407380c60e6307cb6b6d158e50c28431))
+* **evals:** report decision model evaluations as the DECISION annotator kind ([#19059](https://github.com/Arize-ai/phoenix/issues/19059)) ([9d85306](https://github.com/Arize-ai/phoenix/commit/9d85306d1e737e97e23da3e1428b22e61bbdfae7))
+
+
+### Documentation
+
+* state the Python 3.11 minimum on installation surfaces ([#19137](https://github.com/Arize-ai/phoenix/issues/19137)) ([55b7789](https://github.com/Arize-ai/phoenix/commit/55b778989e98ecdfc7a8e7d09c416a24e506469a))
+
 ## [5.1.2](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.1.1...arize-phoenix-evals-v5.1.2) (2026-12-18)
 
 
