@@ -238,6 +238,7 @@ _OPENAI_FAMILY_PROVIDERS: frozenset[ModelProvider] = frozenset(
         ModelProvider.TOGETHER,
         ModelProvider.ZAI,
         ModelProvider.META,
+        ModelProvider.OPENROUTER,
     }
 )
 
