@@ -138,6 +138,8 @@ def _builtin_provider_credential_env_vars(provider: ModelProvider) -> tuple[str,
         return ("ZAI_API_KEY",)
     if provider is ModelProvider.META:
         return ("META_API_KEY",)
+    if provider is ModelProvider.OPENROUTER:
+        return ("OPENROUTER_API_KEY",)
     if provider is ModelProvider.TYPESAFE:
         return ("TYPESAFE_API_KEY",)
     assert_never(provider)
@@ -483,6 +485,7 @@ def _get_pydantic_ai_model_from_builtin_provider(
         ModelProvider.TOGETHER,
         ModelProvider.ZAI,
         ModelProvider.META,
+        ModelProvider.OPENROUTER,
     }:
         provider_settings: dict[
             ModelProvider,
@@ -570,6 +573,13 @@ def _get_pydantic_ai_model_from_builtin_provider(
                 "https://api.meta.ai/v1",
                 "An API key is required for Meta models. "
                 "Set META_API_KEY in the environment or Phoenix secrets.",
+            ),
+            ModelProvider.OPENROUTER: (
+                "OPENROUTER_API_KEY",
+                getenv("OPENROUTER_BASE_URL") or "https://openrouter.ai/api/v1",
+                "https://openrouter.ai/api/v1",
+                "An API key is required for OpenRouter models. "
+                "Set OPENROUTER_API_KEY in the environment or Phoenix secrets.",
             ),
         }
         credential_key, base_url, default_base_url, missing_credential_message = provider_settings[

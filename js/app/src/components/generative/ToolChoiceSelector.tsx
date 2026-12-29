@@ -45,6 +45,7 @@ export const TOOL_CHOICE_CONFIG_BY_PROVIDER = {
   TOGETHER: { oneOrMoreToken: "required" },
   ZAI: { oneOrMoreToken: "required" },
   META: { oneOrMoreToken: "required" },
+  OPENROUTER: { oneOrMoreToken: "required" },
   ANTHROPIC: { oneOrMoreToken: "any" },
   AWS: { oneOrMoreToken: "any" },
   GOOGLE: { oneOrMoreToken: "any" },

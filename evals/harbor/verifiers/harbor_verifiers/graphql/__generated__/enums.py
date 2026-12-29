@@ -39,6 +39,7 @@ class GenerativeProviderKey(str, Enum):
     TOGETHER = "TOGETHER"
     ZAI = "ZAI"
     META = "META"
+    OPENROUTER = "OPENROUTER"
     TYPESAFE = "TYPESAFE"
 
 

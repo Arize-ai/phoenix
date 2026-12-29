@@ -84,6 +84,23 @@ class TestBuildModel:
 
         assert str(cast(Any, model)._provider.client.base_url) == "https://api.minimaxi.com/v1/"
 
+    async def test_builtin_openrouter_uses_its_default_endpoint(
+        self,
+        db: DbSessionFactory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+        monkeypatch.delenv("OPENROUTER_BASE_URL", raising=False)
+        params = BuiltInProviderModelSelection(
+            provider_type="builtin",
+            provider=ModelProvider.OPENROUTER,
+            model_name="openai/gpt-5.2",
+        )
+
+        model = await build_model(params, db=db, decrypt=lambda value: value)
+
+        assert str(cast(Any, model)._provider.client.base_url) == "https://openrouter.ai/api/v1/"
+
     async def test_builtin_google_pins_v1beta(
         self,
         db: DbSessionFactory,

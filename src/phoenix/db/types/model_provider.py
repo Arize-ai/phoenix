@@ -202,6 +202,7 @@ class ModelProvider(Enum):
     TOGETHER = "TOGETHER"
     ZAI = "ZAI"
     META = "META"
+    OPENROUTER = "OPENROUTER"
     TYPESAFE = "TYPESAFE"
 
 
@@ -237,6 +238,7 @@ _OPENAI_FAMILY_PROVIDERS: frozenset[ModelProvider] = frozenset(
         ModelProvider.TOGETHER,
         ModelProvider.ZAI,
         ModelProvider.META,
+        ModelProvider.OPENROUTER,
     }
 )
 
