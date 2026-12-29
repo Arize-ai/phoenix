@@ -1,0 +1,56 @@
+name: Factory Triage Reply
+
+# A comment on a triaged issue goes to the session that investigated it.
+on:
+  # zizmor: ignore[dangerous-triggers] The job runs default-branch code and never reads the
+  # event's comment: triage_reply.py fetches the thread and decides whose replies count.
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  reply:
+    if: >-
+      github.repository == 'Arize-ai/phoenix' &&
+      !github.event.issue.pull_request &&
+      github.event.issue.state == 'open' &&
+      contains(github.event.issue.labels.*.name, 'factory-triage-issue') &&
+      github.event.comment.user.login != vars.FACTORY_GITHUB_LOGIN
+    # A run answers every reply that is waiting, so a queued run can stand in for the ones
+    # GitHub drops behind it.
+    concurrency:
+      group: factory-triage-reply-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    # The app token below lasts an hour and the last step comments with it.
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: pyproject.toml
+          resolution-strategy: lowest
+          python-version: "3.12"
+      - name: Load Factory's Managed Agents state
+        run: |
+          git fetch --quiet --depth=1 origin factory-state
+          git show FETCH_HEAD:claude-lock.json > factory/claude-lock.json
+      - name: Mint factory app token
+        id: factory-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-issues: write
+      - name: Send replies to the session
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ steps.factory-token.outputs.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.FACTORY_ANTHROPIC_API_KEY }}
+          FACTORY_GITHUB_LOGIN: ${{ vars.FACTORY_GITHUB_LOGIN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: uv run --script factory/triage_reply.py
