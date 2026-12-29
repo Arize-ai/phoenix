@@ -17,7 +17,7 @@ from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.types import UserId
 
 if TYPE_CHECKING:
-    from phoenix.server.api.events.recorder import EventRecorder
+    from phoenix.server.api.events.event_bus import EventBus
     from phoenix.server.cost_tracking.span_cost_calculator import SpanCostCalculator
     from phoenix.server.daemons.experiment_runner import ExperimentRunner
     from phoenix.server.daemons.system_settings import SystemSettings
@@ -48,7 +48,7 @@ class Context(BaseContext):
     experiment_runner: ExperimentRunner
     sandbox_session_manager: SandboxSessionManager
     sandbox_runtime: SandboxRuntimeContext
-    event_recorder: EventRecorder
+    event_bus: EventBus
     encrypt: Callable[[bytes], bytes]
     decrypt: Callable[[bytes], bytes]
     last_updated_at: CanGetLastUpdatedAt = _NoOp()
@@ -131,7 +131,7 @@ def build_context(
     experiment_runner: ExperimentRunner,
     sandbox_session_manager: SandboxSessionManager,
     sandbox_runtime: SandboxRuntimeContext,
-    event_recorder: EventRecorder,
+    event_bus: EventBus,
     encrypt: Callable[[bytes], bytes],
     decrypt: Callable[[bytes], bytes],
     cache_for_dataloaders: Optional[CacheForDataLoaders] = None,
@@ -156,7 +156,7 @@ def build_context(
         experiment_runner=experiment_runner,
         sandbox_session_manager=sandbox_session_manager,
         sandbox_runtime=sandbox_runtime,
-        event_recorder=event_recorder,
+        event_bus=event_bus,
         encrypt=encrypt,
         decrypt=decrypt,
         last_updated_at=last_updated_at,

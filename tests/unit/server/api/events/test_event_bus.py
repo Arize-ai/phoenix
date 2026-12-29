@@ -23,9 +23,9 @@ from phoenix.db.types.prompts import (
     PromptTemplateFormat,
     PromptTemplateType,
 )
-from phoenix.server.api.events import recorder as recorder_module
+from phoenix.server.api.events import event_bus as event_bus_module
+from phoenix.server.api.events.event_bus import EventBus
 from phoenix.server.api.events.event_types import EventType
-from phoenix.server.api.events.recorder import EventRecorder
 from phoenix.server.api.helpers import prompt_version_tags as prompt_version_tags_module
 from phoenix.server.api.routers.v1 import prompts as prompts_router_module
 from phoenix.server.app import _db
@@ -114,14 +114,14 @@ def _set_tag_variables(tag: models.PromptVersionTag, *, version_index: int) -> d
 
 async def _set_description(
     session: AsyncSession,
-    recorder: EventRecorder,
+    event_bus: EventBus,
     *,
     tag: models.PromptVersionTag,
     description: str,
 ) -> None:
     row = await session.get_one(models.PromptVersionTag, tag.id)
     row.description = description
-    await recorder.record_event(
+    await event_bus.publish_event(
         session,
         event_type=EventType.PROMPT_VERSION_TAG_UPDATED,
         row=row,
@@ -237,7 +237,7 @@ async def test_event_holds_the_whole_payload_and_its_delivery_is_due_at_once(
 ) -> None:
     destination_id = await _add_destination(db)
     async with db() as session:
-        await _set_description(session, EventRecorder(enabled=True), tag=tag, description="live")
+        await _set_description(session, EventBus(enabled=True), tag=tag, description="live")
     async with db() as session:
         (event,) = await session.scalars(select(models.Event))
         (delivery,) = await session.scalars(select(models.Delivery))
@@ -264,22 +264,22 @@ async def test_change_that_rolls_back_leaves_no_rows(
     db: DbSessionFactory,
     tag: models.PromptVersionTag,
 ) -> None:
-    recorder = EventRecorder(enabled=True)
+    event_bus = EventBus(enabled=True)
     destination_id = await _add_destination(db)
     if in_savepoint:
         async with db() as session:
             with pytest.raises(RuntimeError, match="rolled back"):
                 async with session.begin_nested():
-                    await _set_description(session, recorder, tag=tag, description="rolled back")
+                    await _set_description(session, event_bus, tag=tag, description="rolled back")
                     raise RuntimeError("rolled back")
     else:
         with pytest.raises(RuntimeError, match="rolled back"):
             async with db() as session:
-                await _set_description(session, recorder, tag=tag, description="rolled back")
+                await _set_description(session, event_bus, tag=tag, description="rolled back")
                 raise RuntimeError("rolled back")
     assert await _count_rows(db) == (0, 0)
     async with db() as session:
-        await _set_description(session, recorder, tag=tag, description="committed")
+        await _set_description(session, event_bus, tag=tag, description="committed")
     descriptions = [
         payload["data"]["prompt_version_tag"]["description"]
         for payload in await _get_delivered_payloads(db, destination_id=destination_id)
@@ -297,7 +297,7 @@ async def test_only_enabled_destinations_that_receive_the_event_type_get_a_deliv
     )
     other_type = await _add_destination(db, event_types=[EventType.PROMPT_VERSION_TAG_CREATED])
     async with db() as session:
-        await _set_description(session, EventRecorder(enabled=True), tag=tag, description="live")
+        await _set_description(session, EventBus(enabled=True), tag=tag, description="live")
     assert len(await _get_delivered_payloads(db, destination_id=receiving)) == 1
     assert await _get_delivered_payloads(db, destination_id=disabled) == []
     assert await _get_delivered_payloads(db, destination_id=other_type) == []
@@ -310,7 +310,7 @@ async def test_event_no_enabled_destination_receives_is_not_stored(
     await _add_destination(db, event_types=[EventType.PROMPT_VERSION_TAG_UPDATED], enabled=False)
     await _add_destination(db, event_types=[EventType.PROMPT_VERSION_TAG_CREATED])
     async with db() as session:
-        await _set_description(session, EventRecorder(enabled=True), tag=tag, description="live")
+        await _set_description(session, EventBus(enabled=True), tag=tag, description="live")
     assert await _count_rows(db) == (0, 0)
 
 
@@ -371,10 +371,10 @@ async def test_destination_deleted_while_a_tag_change_is_open_does_not_fail_the_
         return await current_database_time(session, dialect)
 
     monkeypatch.setattr(
-        recorder_module, "current_database_time", delete_destination_then_read_the_time
+        event_bus_module, "current_database_time", delete_destination_then_read_the_time
     )
     async with db() as session:
-        await _set_description(session, EventRecorder(enabled=True), tag=tag, description="live")
+        await _set_description(session, EventBus(enabled=True), tag=tag, description="live")
     assert deletion is not None
     await deletion
     async with db() as session:
@@ -470,7 +470,7 @@ async def test_a_tag_write_that_waits_on_another_records_the_change_it_makes(
             return await current_database_time(session, dialect)
 
         monkeypatch.setattr(
-            recorder_module, "current_database_time", start_the_second_write_then_read_the_time
+            event_bus_module, "current_database_time", start_the_second_write_then_read_the_time
         )
     first_status_code = await set_tag(first_version_index)
     assert second_write is not None
@@ -545,7 +545,7 @@ def _delete_after_the_next_event_is_begun(
         return await current_database_time(session, dialect)
 
     monkeypatch.setattr(
-        recorder_module, "current_database_time", start_the_delete_then_read_the_time
+        event_bus_module, "current_database_time", start_the_delete_then_read_the_time
     )
     return deletes
 
@@ -622,7 +622,7 @@ async def test_deleting_a_prompt_that_no_longer_exists_records_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     await _add_destination(db)
-    record_deleted_tags = prompt_version_tags_module.record_deleted_prompt_version_tags
+    record_deleted_tags = prompt_version_tags_module.publish_deleted_prompt_version_tags
 
     async def record_deleted_tags_then_remove_the_prompt(
         session: AsyncSession, **kwargs: Any
@@ -632,7 +632,7 @@ async def test_deleting_a_prompt_that_no_longer_exists_records_nothing(
 
     monkeypatch.setattr(
         prompts_router_module,
-        "record_deleted_prompt_version_tags",
+        "publish_deleted_prompt_version_tags",
         record_deleted_tags_then_remove_the_prompt,
     )
     assert not await _delete(httpx_client, tag=tag, deletion="rest_prompt")

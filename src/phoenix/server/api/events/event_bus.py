@@ -23,15 +23,15 @@ from phoenix.server.api.routers.v1.prompt_models import PromptVersionTag
 from phoenix.server.bearer_auth import PhoenixUser
 
 
-class EventRecorder:
-    """Writes a change to the event log when an enabled destination receives its event type,
-    with one pending delivery per such destination. Nothing is written while `enabled` is
-    False."""
+class EventBus:
+    """Publishes a change to the enabled destinations that receive its event type. The event is
+    stored in the event log with one pending delivery per destination, in the transaction of
+    the change, and the delivery worker sends it. Nothing is written while `enabled` is False."""
 
     def __init__(self, *, enabled: bool) -> None:
         self.enabled = enabled
 
-    async def record_event(
+    async def publish_event(
         self,
         session: AsyncSession,
         *,
@@ -43,7 +43,7 @@ class EventRecorder:
         row: models.PromptVersionTag,
         principal: Optional[PhoenixUser],
     ) -> None:
-        """Record the event for a change made in this session's transaction, so it commits or
+        """Publish the event for a change made in this session's transaction, so it commits or
         rolls back with the change.
 
         Args:

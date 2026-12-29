@@ -18,7 +18,7 @@ from phoenix.server.api.auth import IsLocked, IsNotReadOnly, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
 from phoenix.server.api.helpers.prompt_version_tags import (
-    record_deleted_prompt_version_tags,
+    publish_deleted_prompt_version_tags,
     upsert_prompt_version_tag,
 )
 from phoenix.server.api.helpers.prompts.delete_helpers import (
@@ -113,7 +113,7 @@ class PromptMutationMixin:
                         prompt_version.id,
                         tag.name,
                         tag.description,
-                        event_recorder=info.context.event_recorder,
+                        event_bus=info.context.event_bus,
                         principal=info.context.principal,
                     )
         return Prompt(id=prompt.id, db_record=prompt)
@@ -152,7 +152,7 @@ class PromptMutationMixin:
                         prompt_version.id,
                         tag.name,
                         tag.description,
-                        event_recorder=info.context.event_recorder,
+                        event_bus=info.context.event_bus,
                         principal=info.context.principal,
                     )
         return Prompt(id=prompt_id)
@@ -170,10 +170,10 @@ class PromptMutationMixin:
             )
             if evaluator_names:
                 raise Conflict(format_prompt_in_use_by_llm_evaluators_message(evaluator_names))
-            await record_deleted_prompt_version_tags(
+            await publish_deleted_prompt_version_tags(
                 session,
                 prompt_ids=[prompt_id],
-                event_recorder=info.context.event_recorder,
+                event_bus=info.context.event_bus,
                 principal=info.context.principal,
             )
             stmt = delete(models.Prompt).where(models.Prompt.id == prompt_id)

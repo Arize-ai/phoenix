@@ -42,7 +42,7 @@ from phoenix.db.types.prompts import (
     ToolCallFunction,
     ToolResultContentPart,
 )
-from phoenix.server.api.events.recorder import EventRecorder
+from phoenix.server.api.events.event_bus import EventBus
 from phoenix.server.api.helpers.prompt_version_tags import upsert_prompt_version_tag
 from phoenix.server.api.routers.v1.prompt_models import PromptVersionData
 from phoenix.server.api.types.node import from_global_id_with_expected_type
@@ -181,7 +181,7 @@ class TestPrompts:
             description: Optional[str] = None,
             user_id: Optional[int] = None,
             *,
-            event_recorder: EventRecorder,
+            event_bus: EventBus,
             principal: Optional[PhoenixUser],
         ) -> models.PromptVersionTag:
             if name.root == "staging":
@@ -193,7 +193,7 @@ class TestPrompts:
                 name,
                 description,
                 user_id=user_id,
-                event_recorder=event_recorder,
+                event_bus=event_bus,
                 principal=principal,
             )
             await session.flush()

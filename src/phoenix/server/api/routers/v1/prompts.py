@@ -27,7 +27,7 @@ from phoenix.server.api.events.event_types import EventType
 from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.helpers.prompt_version_tags import (
     insert_or_lock_prompt_version_tag,
-    record_deleted_prompt_version_tags,
+    publish_deleted_prompt_version_tags,
     upsert_prompt_version_tag,
 )
 from phoenix.server.api.helpers.prompts.delete_helpers import (
@@ -483,7 +483,7 @@ async def create_prompt(
                 tag.name,
                 tag.description,
                 user_id=user_id,
-                event_recorder=request.state.event_recorder,
+                event_bus=request.state.event_bus,
                 principal=request.scope.get("user"),
             )
         await session.refresh(version_orm)
@@ -582,7 +582,7 @@ async def create_prompt_version(
                 tag.name,
                 tag.description,
                 user_id=user_id,
-                event_recorder=request.state.event_recorder,
+                event_bus=request.state.event_bus,
                 principal=request.scope.get("user"),
             )
         await session.flush()
@@ -768,7 +768,7 @@ async def create_prompt_version_tag(
         tag.description = request_body.description
         tag.user_id = user_id
         if created or changed:
-            await request.state.event_recorder.record_event(
+            await request.state.event_bus.publish_event(
                 session,
                 event_type=(
                     EventType.PROMPT_VERSION_TAG_CREATED
@@ -846,7 +846,7 @@ async def delete_prompt_version_tag(
         )
         if tag is None:
             raise HTTPException(404)
-        await request.state.event_recorder.record_event(
+        await request.state.event_bus.publish_event(
             session,
             event_type=EventType.PROMPT_VERSION_TAG_DELETED,
             row=tag,
@@ -1018,10 +1018,10 @@ async def delete_prompt(
                 status_code=409,
                 detail=format_prompt_in_use_by_llm_evaluators_message(evaluator_names),
             )
-        await record_deleted_prompt_version_tags(
+        await publish_deleted_prompt_version_tags(
             session,
             prompt_ids=[prompt_id],
-            event_recorder=request.state.event_recorder,
+            event_bus=request.state.event_bus,
             principal=request.scope.get("user"),
         )
         try:

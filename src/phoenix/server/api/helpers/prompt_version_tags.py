@@ -15,7 +15,7 @@ from phoenix.server.api.events.event_types import EventType
 from phoenix.server.bearer_auth import PhoenixUser
 
 if TYPE_CHECKING:
-    from phoenix.server.api.events.recorder import EventRecorder
+    from phoenix.server.api.events.event_bus import EventBus
 
 
 async def upsert_prompt_version_tag(
@@ -26,10 +26,10 @@ async def upsert_prompt_version_tag(
     description: Optional[str] = None,
     user_id: Optional[int] = None,
     *,
-    event_recorder: EventRecorder,
+    event_bus: EventBus,
     principal: Optional[PhoenixUser],
 ) -> models.PromptVersionTag:
-    """Create or retarget a tag within the caller's transaction, and record its event."""
+    """Create or retarget a tag within the caller's transaction, and publish its event."""
     tag, created = await insert_or_lock_prompt_version_tag(
         session,
         prompt_id=prompt_id,
@@ -39,7 +39,7 @@ async def upsert_prompt_version_tag(
         user_id=user_id,
     )
     if created:
-        await event_recorder.record_event(
+        await event_bus.publish_event(
             session,
             event_type=EventType.PROMPT_VERSION_TAG_CREATED,
             row=tag,
@@ -50,7 +50,7 @@ async def upsert_prompt_version_tag(
     if description is not None:
         tag.description = description
     if session.is_modified(tag):
-        await event_recorder.record_event(
+        await event_bus.publish_event(
             session,
             event_type=EventType.PROMPT_VERSION_TAG_UPDATED,
             row=tag,
@@ -98,14 +98,14 @@ async def insert_or_lock_prompt_version_tag(
     return tag, inserted_id is not None
 
 
-async def record_deleted_prompt_version_tags(
+async def publish_deleted_prompt_version_tags(
     session: AsyncSession,
     *,
     prompt_ids: Collection[int],
-    event_recorder: EventRecorder,
+    event_bus: EventBus,
     principal: Optional[PhoenixUser],
 ) -> None:
-    """Lock every tag of these prompts and record its deletion. Call before deleting the prompts:
+    """Lock every tag of these prompts and publish its deletion. Call before deleting the prompts:
     the database deletes their tags with them."""
     tags = await session.scalars(
         select(models.PromptVersionTag)
@@ -115,7 +115,7 @@ async def record_deleted_prompt_version_tags(
         .with_for_update(of=models.PromptVersionTag)
     )
     for tag in tags:
-        await event_recorder.record_event(
+        await event_bus.publish_event(
             session,
             event_type=EventType.PROMPT_VERSION_TAG_DELETED,
             row=tag,

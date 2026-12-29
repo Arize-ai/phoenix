@@ -67,7 +67,7 @@ class PromptVersionTagMutationMixin:
                 raise NotFound(f"PromptVersionTag with ID {input.prompt_version_tag_id} not found")
             prompt_version_tag, prompt = row
 
-            await info.context.event_recorder.record_event(
+            await info.context.event_bus.publish_event(
                 session,
                 event_type=EventType.PROMPT_VERSION_TAG_DELETED,
                 row=prompt_version_tag,
@@ -109,7 +109,7 @@ class PromptVersionTagMutationMixin:
                     prompt_version_id,
                     input.name,
                     input.description,
-                    event_recorder=info.context.event_recorder,
+                    event_bus=info.context.event_bus,
                     principal=info.context.principal,
                 )
                 await session.commit()
