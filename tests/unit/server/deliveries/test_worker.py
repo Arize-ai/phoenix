@@ -388,6 +388,17 @@ async def test_failed_attempt_is_retried_with_the_same_body_and_webhook_id(
             id="secret-encrypted-with-another-key",
         ),
         pytest.param(
+            {"secret": _ENCRYPTION_SERVICE.encrypt(b"whsec_abc")}, id="secret-not-valid-base64"
+        ),
+        pytest.param(
+            {"secret": _ENCRYPTION_SERVICE.encrypt(b"whsec_" + b64encode(bytes(23)))},
+            id="secret-too-short",
+        ),
+        pytest.param(
+            {"secret": _ENCRYPTION_SERVICE.encrypt(_VECTOR_SECRET.removeprefix("whsec_").encode())},
+            id="secret-without-its-prefix",
+        ),
+        pytest.param(
             {"config": sa.type_coerce({"type": "webhook"}, models.JSON_)}, id="invalid-config"
         ),
     ],
@@ -524,6 +535,66 @@ async def test_delivery_fails_after_its_last_retry(db: DbSessionFactory) -> None
         assert scheduled_wait * 0.9 <= wait <= scheduled_wait * 1.1
     assert len(receiver.requests) == 11
     assert await _list_attempts(db, delivery_id) == [(503, "http_error")] * 11
+
+
+async def test_delivery_whose_sends_never_record_a_result_fails_after_its_last_attempt(
+    db: DbSessionFactory, caplog: pytest.LogCaptureFixture
+) -> None:
+    clock = _DatabaseClock()
+    destination_id = await _add_destination(db)
+    (delivery_id,) = await _add_deliveries(
+        db, destination_id=destination_id, next_attempt_at=clock.now
+    )
+
+    def raise_unmapped_error(request: httpx2.Request) -> httpx2.Response:
+        raise RuntimeError("unmapped")
+
+    receiver = _Receiver(raise_unmapped_error)
+    worker = _worker(db, clock=clock, receiver=receiver)
+    with caplog.at_level(logging.WARNING):
+        for _ in range(15):
+            await asyncio.gather(*await worker.claim_due_deliveries(), return_exceptions=True)
+            clock.now += LEASE
+
+    assert len(receiver.requests) == 11
+    assert await _get_delivery(db, delivery_id) == ("failed", 11, None)
+    assert await _list_attempts(db, delivery_id) == []
+    records = [record for record in caplog.records if record.name == DeliveryWorker.__module__]
+    assert [record.levelno for record in records] == [logging.ERROR] * 11 + [logging.WARNING]
+    assert all(record.exc_info for record in records[:11])
+    message = records[-1].getMessage()
+    assert message.startswith(
+        f"Failed to deliver event {receiver.requests[0].headers['webhook-id']} "
+    )
+    assert message.endswith("it will not be retried. Last attempt: no result recorded")
+
+
+async def test_host_name_that_cannot_be_encoded_is_retried_as_a_connection_error(
+    db: DbSessionFactory,
+) -> None:
+    async def resolve_host(*, host: str, port: int) -> Sequence[str]:
+        host.encode("idna")
+        return [_PUBLIC_ADDRESS]
+
+    clock = _DatabaseClock()
+    destination_id = await _add_destination(db, url=f"https://{'a' * 64}.example.com/webhooks")
+    (delivery_id,) = await _add_deliveries(
+        db, destination_id=destination_id, next_attempt_at=clock.now
+    )
+    receiver = _Receiver(_respond(200))
+    worker = _worker(db, clock=clock, receiver=receiver, resolve_host=resolve_host)
+    for scheduled_wait in _RETRY_SCHEDULE:
+        await _send_due_deliveries(worker)
+        status, _, next_attempt_at = await _get_delivery(db, delivery_id)
+        assert status == "pending"
+        assert next_attempt_at is not None
+        assert scheduled_wait * 0.9 <= next_attempt_at - clock.now <= scheduled_wait * 1.1
+        clock.now = next_attempt_at
+    await _send_due_deliveries(worker)
+
+    assert receiver.requests == []
+    assert await _get_delivery(db, delivery_id) == ("failed", 11, None)
+    assert await _list_attempts(db, delivery_id) == [(None, "connection_error")] * 11
 
 
 async def test_delivery_fails_at_once_on_410(db: DbSessionFactory) -> None:

@@ -15,6 +15,8 @@ RETRY_DELAYS: tuple[timedelta, ...] = (
 )
 """The wait before each retry of a delivery. A delivery whose last retry fails is failed."""
 
+MAX_ATTEMPTS = 1 + len(RETRY_DELAYS)
+
 _JITTER = 0.1
 """Spreads out the retries of deliveries that failed together, such as while a receiver is
 down."""
@@ -23,6 +25,6 @@ down."""
 def compute_retry_delay(*, num_attempts: int) -> Optional[timedelta]:
     """Returns the wait before the next attempt of a delivery after its attempt numbered
     `num_attempts` failed, or None when no retry is left."""
-    if num_attempts > len(RETRY_DELAYS):
+    if num_attempts >= MAX_ATTEMPTS:
         return None
     return RETRY_DELAYS[num_attempts - 1] * uniform(1 - _JITTER, 1 + _JITTER)

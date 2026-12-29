@@ -9,7 +9,7 @@ from contextlib import suppress
 from datetime import datetime, timedelta
 from functools import partial
 from time import monotonic
-from typing import Any
+from typing import Any, Optional
 
 from sqlalchemy import insert, select, tuple_, type_coerce, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -20,13 +20,14 @@ from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError
 from phoenix.db import models
 from phoenix.db.helpers import SupportedSQLDialect, current_database_time
 from phoenix.db.types.destinations import DestinationConfig
-from phoenix.server.deliveries.backoff import compute_retry_delay
+from phoenix.server.deliveries.backoff import MAX_ATTEMPTS, compute_retry_delay
 from phoenix.server.deliveries.senders.base import (
     ClaimedDelivery,
     DeliveryAttemptResult,
     DestinationSender,
 )
 from phoenix.server.deliveries.senders.webhook import REQUEST_TIMEOUT_SECONDS
+from phoenix.server.deliveries.signing import decode_signing_secret
 from phoenix.server.types import DaemonTask, DbSessionFactory
 
 logger = logging.getLogger(__name__)
@@ -84,10 +85,58 @@ class DeliveryWorker(DaemonTask):
     async def claim_due_deliveries(self) -> list[Task[None]]:
         """Claims due deliveries while there is capacity for them, and starts sending each one
         without waiting for it."""
+        await self._fail_exhausted_deliveries()
         tasks: list[Task[None]] = []
         while deliveries := await self._claim():
             tasks.extend(self._start(delivery) for delivery in deliveries)
         return tasks
+
+    async def _fail_exhausted_deliveries(self) -> None:
+        """Fails each due delivery that has used all its attempts. It is still pending because
+        its last claim never recorded a result."""
+        async with self._db() as session:
+            now = await self._database_time(session, self._db.dialect)
+            exhausted = select(models.Delivery.id).where(
+                models.Delivery.status == "pending",
+                models.Delivery.next_attempt_at <= now,
+                models.Delivery.num_attempts >= MAX_ATTEMPTS,
+            )
+            if self._db.dialect is SupportedSQLDialect.POSTGRESQL:
+                exhausted = exhausted.with_for_update(skip_locked=True)
+            failed_ids = list(
+                await session.scalars(
+                    update(models.Delivery)
+                    .where(models.Delivery.id.in_(exhausted))
+                    .values(status="failed", next_attempt_at=None)
+                    .returning(models.Delivery.id)
+                )
+            )
+            if not failed_ids:
+                return
+            failed_deliveries = (
+                await session.execute(
+                    select(
+                        models.Event.payload,
+                        models.Event.event_type,
+                        models.EventDestination.id,
+                        models.EventDestination.name,
+                    )
+                    .join(models.Delivery, models.Delivery.event_id == models.Event.id)
+                    .join(
+                        models.EventDestination,
+                        models.EventDestination.id == models.Delivery.destination_id,
+                    )
+                    .where(models.Delivery.id.in_(failed_ids))
+                )
+            ).all()
+        for payload, event_type, destination_id, destination_name in failed_deliveries:
+            _log_failed_delivery(
+                event_id=payload["id"],
+                event_type=event_type,
+                destination_id=destination_id,
+                destination_name=destination_name,
+                last_attempt="no result recorded",
+            )
 
     async def _claim(self) -> list[ClaimedDelivery]:
         num_free = MAX_REQUESTS_IN_FLIGHT - self._num_in_flight_by_destination.total()
@@ -101,8 +150,10 @@ class DeliveryWorker(DaemonTask):
         ]
         async with self._db() as session:
             now = await self._database_time(session, self._db.dialect)
-            is_due = (models.Delivery.status == "pending") & (
-                models.Delivery.next_attempt_at <= now
+            is_due = (
+                (models.Delivery.status == "pending")
+                & (models.Delivery.next_attempt_at <= now)
+                & (models.Delivery.num_attempts < MAX_ATTEMPTS)
             )
             due = (
                 select(
@@ -176,6 +227,7 @@ class DeliveryWorker(DaemonTask):
                 try:
                     destination_config = DestinationConfig.model_validate(config).root
                     destination_secret = self._decrypt(encrypted_secret).decode()
+                    decode_signing_secret(destination_secret)
                 except ValueError:
                     # The error can quote the secret, so it stays out of the log.
                     unreadable_delivery_ids.append(delivery_id)
@@ -268,14 +320,31 @@ class DeliveryWorker(DaemonTask):
                 .returning(models.Delivery.id)
             )
         if updated_delivery_id is not None and next_state.get("status") == "failed":
-            logger.warning(
-                "Failed to deliver event %s (%s) to destination %s (%r), and it will not be "
-                "retried. Last attempt: %s",
-                delivery.payload["id"],
-                delivery.event_type,
-                delivery.destination_id,
-                delivery.destination_name,
-                f"status code {result.status_code}"
+            _log_failed_delivery(
+                event_id=delivery.payload["id"],
+                event_type=delivery.event_type,
+                destination_id=delivery.destination_id,
+                destination_name=delivery.destination_name,
+                last_attempt=f"status code {result.status_code}"
                 if result.status_code is not None
                 else result.error_type,
             )
+
+
+def _log_failed_delivery(
+    *,
+    event_id: str,
+    event_type: str,
+    destination_id: int,
+    destination_name: str,
+    last_attempt: Optional[str],
+) -> None:
+    logger.warning(
+        "Failed to deliver event %s (%s) to destination %s (%r), and it will not be "
+        "retried. Last attempt: %s",
+        event_id,
+        event_type,
+        destination_id,
+        destination_name,
+        last_attempt,
+    )

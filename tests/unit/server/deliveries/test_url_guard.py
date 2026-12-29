@@ -1,3 +1,4 @@
+import socket
 from collections.abc import Sequence
 from ipaddress import ip_network
 
@@ -258,3 +259,19 @@ async def test_link_local_and_metadata_addresses_stay_blocked_when_listed(
 ) -> None:
     with pytest.raises(BlockedUrlError, match="never allowed"):
         await check_url(url=url, allowed_hosts=allowed_hosts, resolve_host=_resolve_to(addresses))
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        pytest.param(f"{'a' * 64}.example.com", id="label-of-64-characters"),
+        pytest.param("receiver..example.com", id="empty-label"),
+    ],
+)
+async def test_host_name_that_cannot_be_encoded_does_not_resolve(host: str) -> None:
+    async def resolve_host(*, host: str, port: int) -> Sequence[str]:
+        host.encode("idna")
+        return [_PUBLIC_ADDRESS]
+
+    with pytest.raises(socket.gaierror):
+        await check_url(url=f"https://{host}/", allowed_hosts=[], resolve_host=resolve_host)
