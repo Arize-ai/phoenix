@@ -2,6 +2,19 @@ name: Factory Preview Deploy
 
 on:
   workflow_call:
+    inputs:
+      pr-number:
+        type: string
+        required: true
+      head-sha:
+        type: string
+        required: true
+      base-sha:
+        type: string
+        required: true
+      fork-preview:
+        type: boolean
+        default: false
     secrets:
       DOCKERHUB_USERNAME:
         required: true
@@ -22,10 +35,10 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - name: Check out the base branch for the scripts
+      - name: Check out the workflow commit for the scripts
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
+          ref: ${{ github.workflow_sha }}
           path: base
           persist-credentials: false
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
@@ -39,15 +52,20 @@ jobs:
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ inputs.pr-number }}
+          HEAD_SHA: ${{ inputs.head-sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: >-
           uv run --script deploy.py announce
           --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" --run-url "$RUN_URL"
+          ${{ inputs.fork-preview && '--fork-preview' || '' }}
 
   build:
     name: Build preview images
+    needs: announce
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
@@ -58,19 +76,19 @@ jobs:
       revisions: ${{ steps.plan.outputs.revisions }}
     env:
       GH_REPO: ${{ github.repository }}
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_NUMBER: ${{ inputs.pr-number }}
+      HEAD_SHA: ${{ inputs.head-sha }}
     steps:
-      - name: Check out the base branch for the scripts
+      - name: Check out the workflow commit for the scripts
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
+          ref: ${{ github.workflow_sha }}
           path: base
           persist-credentials: false
       - name: Check out the PR as the build context
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ inputs.fork-preview && format('refs/pull/{0}/head', inputs.pr-number) || inputs.head-sha }}
           path: head
           persist-credentials: false
 
@@ -88,25 +106,28 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/preview-startup"
+          if [[ "${{ inputs.fork-preview }}" == true ]]; then
+            test "$(git -C head rev-parse HEAD)" = "$HEAD_SHA"
+          fi
           cp base/factory/preview/{Dockerfile,launch.py,seed_log.py} "$RUNNER_TEMP/preview-startup/"
-          uv run --script base/factory/preview/plan.py --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" --seed-dir "$RUNNER_TEMP/preview-startup" > "$RUNNER_TEMP/plan.out"
+          uv run --script base/factory/preview/plan.py --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" --seed-dir "$RUNNER_TEMP/preview-startup" ${{ inputs.fork-preview && '--fork-preview' || '' }} > "$RUNNER_TEMP/plan.out"
           cat "$RUNNER_TEMP/plan.out" >> "$GITHUB_OUTPUT"
 
       - name: Check out the target commit as the baseline build context
-        if: steps.plan.outputs.baseline == 'on'
+        if: ${{ !inputs.fork-preview && steps.plan.outputs.baseline == 'on' }}
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ inputs.base-sha }}
           path: baseline
           persist-credentials: false
 
       - name: Build baseline image
-        if: steps.plan.outputs.baseline == 'on'
+        if: ${{ !inputs.fork-preview && steps.plan.outputs.baseline == 'on' }}
         uses: ./base/.github/actions/docker-build-image
         with:
           artifact-prefix: preview-base-
           variants: root
-          revision: ${{ github.event.pull_request.base.sha }}
+          revision: ${{ inputs.base-sha }}
           platform: linux/amd64
           source-dir: ${{ github.workspace }}/baseline
           startup-and-data-dir: ${{ runner.temp }}/preview-startup
@@ -118,16 +139,41 @@ jobs:
         with:
           artifact-prefix: preview-head-
           variants: root
-          revision: ${{ github.event.pull_request.head.sha }}
+          revision: ${{ inputs.head-sha }}
           platform: linux/amd64
           source-dir: ${{ github.workspace }}/head
           startup-and-data-dir: ${{ runner.temp }}/preview-startup
-          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
-          dockerhub-password: ${{ secrets.DOCKERHUB_PASSWORD }}
+          isolated: ${{ inputs.fork-preview }}
+          dockerhub-username: ${{ !inputs.fork-preview && secrets.DOCKERHUB_USERNAME || '' }}
+          dockerhub-password: ${{ !inputs.fork-preview && secrets.DOCKERHUB_PASSWORD || '' }}
+
+  verify-fork-approval:
+    name: Recheck the approved fork commit
+    needs: build
+    if: inputs.fork-preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Check the PR is still open, labeled, and at the approved SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr-number }}
+          HEAD_SHA: ${{ inputs.head-sha }}
+        run: |
+          set -euo pipefail
+          gh pr view "$PR_NUMBER" --json state,headRefOid,labels \
+            | jq --exit-status --arg head "$HEAD_SHA" \
+                '.state == "OPEN" and .headRefOid == $head and any(.labels[]; .name == "factory-preview")'
 
   publish-dockerhub:
     name: Publish to Docker Hub
-    needs: build
+    needs: [build, verify-fork-approval]
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (!inputs.fork-preview || needs.verify-fork-approval.result == 'success')
     strategy:
       fail-fast: false
       matrix:
@@ -135,10 +181,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out the base branch for the scripts
+      - name: Check out the workflow commit for the scripts
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
+          ref: ${{ github.workflow_sha }}
           path: base
           persist-credentials: false
       - name: Upload image and publish Docker Hub tags
@@ -147,15 +193,16 @@ jobs:
           artifact-prefix: preview-${{ matrix.revision }}-
           variant: root
           tags: |
-            arizephoenix/phoenix:pr-${{ github.event.pull_request.number }}-${{ matrix.revision }}-${{ github.run_id }}
-            ${{ matrix.revision == 'head' && format('arizephoenix/phoenix:pr-{0}', github.event.pull_request.number) || '' }}
-            ${{ matrix.revision == 'head' && format('arizephoenix/phoenix:pr-{0}-{1}', github.event.pull_request.number, needs.build.outputs.short-sha) || '' }}
+            arizephoenix/phoenix:pr-${{ inputs.pr-number }}-${{ matrix.revision }}-${{ github.run_id }}
+            ${{ !inputs.fork-preview && matrix.revision == 'head' && format('arizephoenix/phoenix:pr-{0}', inputs.pr-number) || '' }}
+            ${{ !inputs.fork-preview && matrix.revision == 'head' && format('arizephoenix/phoenix:pr-{0}-{1}', inputs.pr-number, needs.build.outputs.short-sha) || '' }}
           expected-digests: 1
           dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
           dockerhub-password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
   publish-ghcr:
     name: Publish to GHCR
+    if: "!inputs.fork-preview"
     needs: build
     strategy:
       fail-fast: false
@@ -167,10 +214,10 @@ jobs:
       contents: read
       packages: write
     steps:
-      - name: Check out the base branch for the scripts
+      - name: Check out the workflow commit for the scripts
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
+          ref: ${{ github.workflow_sha }}
           path: base
           persist-credentials: false
       - name: Upload image and publish GHCR tags
@@ -179,9 +226,9 @@ jobs:
           artifact-prefix: preview-${{ matrix.revision }}-
           variant: root
           tags: |
-            ghcr.io/arize-ai/phoenix:pr-${{ github.event.pull_request.number }}-${{ matrix.revision }}-${{ github.run_id }}
-            ${{ matrix.revision == 'head' && format('ghcr.io/arize-ai/phoenix:pr-{0}', github.event.pull_request.number) || '' }}
-            ${{ matrix.revision == 'head' && format('ghcr.io/arize-ai/phoenix:pr-{0}-{1}', github.event.pull_request.number, needs.build.outputs.short-sha) || '' }}
+            ghcr.io/arize-ai/phoenix:pr-${{ inputs.pr-number }}-${{ matrix.revision }}-${{ github.run_id }}
+            ${{ matrix.revision == 'head' && format('ghcr.io/arize-ai/phoenix:pr-{0}', inputs.pr-number) || '' }}
+            ${{ matrix.revision == 'head' && format('ghcr.io/arize-ai/phoenix:pr-{0}-{1}', inputs.pr-number, needs.build.outputs.short-sha) || '' }}
           expected-digests: 1
 
   deploy:
@@ -193,10 +240,10 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - name: Check out the base branch for the scripts
+      - name: Check out the workflow commit for the scripts
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
+          ref: ${{ github.workflow_sha }}
           path: base
           persist-credentials: false
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
@@ -212,14 +259,14 @@ jobs:
         working-directory: base/factory/preview
         env:
           GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ inputs.pr-number }}
+          HEAD_SHA: ${{ inputs.head-sha }}
           GH_TOKEN: ${{ github.token }}
           RAILWAY_API_TOKEN: ${{ secrets.FACTORY_PREVIEW_RAILWAY_TOKEN }}
           RAILWAY_WORKSPACE_ID: ${{ vars.FACTORY_PREVIEW_RAILWAY_WORKSPACE_ID }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PREVIEW_BASE_IMAGE: arizephoenix/phoenix:pr-${{ github.event.pull_request.number }}-base-${{ github.run_id }}
-          PREVIEW_HEAD_IMAGE: arizephoenix/phoenix:pr-${{ github.event.pull_request.number }}-head-${{ github.run_id }}
+          BASE_SHA: ${{ inputs.base-sha }}
+          PREVIEW_BASE_IMAGE: arizephoenix/phoenix:pr-${{ inputs.pr-number }}-base-${{ github.run_id }}
+          PREVIEW_HEAD_IMAGE: arizephoenix/phoenix:pr-${{ inputs.pr-number }}-head-${{ github.run_id }}
           SEED_SUMMARY: ${{ needs.build.outputs.seed-summary }}
           PREVIEW_BASELINE: ${{ needs.build.outputs.baseline }}
           PREVIEW_DATABASE: ${{ needs.build.outputs.database }}
@@ -229,6 +276,7 @@ jobs:
           --pr "$PR_NUMBER" --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"
           --seed "$SEED_SUMMARY" --run-url "$RUN_URL"
           --baseline "$PREVIEW_BASELINE" --database "$PREVIEW_DATABASE"
+          ${{ inputs.fork-preview && '--fork-preview' || '' }}
 
   finish:
     name: Close out the PR comment
@@ -241,10 +289,10 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - name: Check out the base branch for the scripts
+      - name: Check out the workflow commit for the scripts
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
+          ref: ${{ github.workflow_sha }}
           path: base
           persist-credentials: false
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
@@ -258,8 +306,8 @@ jobs:
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ inputs.pr-number }}
+          HEAD_SHA: ${{ inputs.head-sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: >-
           uv run --script deploy.py finish

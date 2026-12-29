@@ -75,6 +75,10 @@ jobs:
       packages: write
       pull-requests: write
     uses: ./.github/workflows/factory-preview-deploy.yml
+    with:
+      pr-number: ${{ format('{0}', github.event.pull_request.number) }}
+      head-sha: ${{ github.event.pull_request.head.sha }}
+      base-sha: ${{ github.event.pull_request.base.sha }}
     secrets:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}

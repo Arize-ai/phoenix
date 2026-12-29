@@ -1,3 +1,4 @@
+import plan
 import pytest
 from plan import extract_seed
 from settings import DatabaseOption, PreviewSettings, parse_settings
@@ -42,3 +43,16 @@ print("Preview database: sqlite")
 def test_invalid_or_duplicate_settings_fail(body: str) -> None:
     with pytest.raises(ValueError, match="Preview"):
         parse_settings(body)
+
+
+def test_fork_preview_uses_factory_data_without_reading_the_pr_body(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fetch_pr_body(*args: str) -> str:
+        raise AssertionError("Fork preview tried to fetch the PR body")
+
+    monkeypatch.setattr(plan, "run_gh", fetch_pr_body)
+    settings, seed, summary = plan.plan_preview(pr_number=17, fork_preview=True)
+    assert settings == PreviewSettings(include_baseline=False, database="sqlite")
+    assert "Example LLM call" in seed
+    assert summary == "factory sample trace"

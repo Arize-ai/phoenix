@@ -23,8 +23,7 @@ import seed_log
 from preview_project import (
     PreviewProject,
     RailwayError,
-    create_project,
-    find_project,
+    get_or_create_project,
     preview_wanted,
     railway,
     resolve_building_comment,
@@ -259,13 +258,14 @@ def apply_config(
     project: PreviewProject,
     args: argparse.Namespace,
     settings: PreviewSettings,
-    grafana_password: str,
-    mcp_caller_token: str,
+    grafana_password: str = "",
+    mcp_caller_token: str = "",
 ) -> bool:
     railway_cli = str(Path.cwd() / "node_modules" / ".bin" / "railway")
     env = {
         **os.environ,
         "_": railway_cli,
+        "PREVIEW_FORK": "true" if args.fork_preview else "false",
         "PREVIEW_BASELINE": args.baseline,
         "PREVIEW_DATABASE": settings.database,
         "PREVIEW_DATABASE_SCHEMA": f"preview_{workflow_run_id()}",
@@ -287,7 +287,9 @@ def apply_config(
         )
         changes = json.loads(plan.stdout)["changeSet"]["changes"]
         can_remove = allow_preview_removals(changes=changes, settings=settings)
-        if not preview_wanted(args.pr, head_sha=args.head_sha, settings=settings):
+        if not preview_wanted(
+            args.pr, head_sha=args.head_sha, settings=None if args.fork_preview else settings
+        ):
             return False
         command = [railway_cli, "config", "apply", "--plan", plan_path, "--yes"]
         if can_remove:
@@ -489,6 +491,7 @@ def run_announce(args: argparse.Namespace) -> int:
             "The preview is being built and deployed. "
             "This comment will show its links when it is ready. "
             f"See the [workflow run]({args.run_url})."
+            + (" The preview runs code from the contributor’s fork." if args.fork_preview else "")
         ),
     )
     return 0
@@ -507,11 +510,46 @@ def run_finish(args: argparse.Namespace) -> int:
     return 0
 
 
+def deploy_fork_preview(args: argparse.Namespace, *, settings: PreviewSettings) -> int:
+    project = get_or_create_project(args.pr, fork_head_sha=args.head_sha)
+    if not apply_config(project=project, args=args, settings=settings):
+        return 0
+    service_id = list_services(project)["phoenix-head-sqlite"]
+    domain = ensure_domain(
+        project_id=project.id,
+        environment_id=project.environment_id,
+        service_id=service_id,
+        port=PHOENIX_PORT,
+    )
+    _, status = wait_for_deployment(
+        environment_id=project.environment_id,
+        service_id=service_id,
+        image=os.environ["PREVIEW_HEAD_IMAGE"],
+    )
+    if preview_wanted(args.pr, head_sha=args.head_sha):
+        result = (
+            f"[Open the fork preview](https://{domain}). It runs code from the contributor’s fork."
+            if status == "SUCCESS"
+            else "The fork preview deployment failed."
+        )
+        upsert_run_comment(
+            pr_number=args.pr,
+            run_id=workflow_run_id(),
+            body=f"### Fork preview of {args.head_sha[:7]}\n\n{result} "
+            f"See the [workflow run]({args.run_url}).",
+        )
+    return 0 if status == "SUCCESS" else 1
+
+
 def run_deploy(args: argparse.Namespace) -> int:
     settings = PreviewSettings(include_baseline=args.baseline == "on", database=args.database)
-    if not preview_wanted(args.pr, head_sha=args.head_sha, settings=settings):
+    if not preview_wanted(
+        args.pr, head_sha=args.head_sha, settings=None if args.fork_preview else settings
+    ):
         return 0
-    project = find_project(args.pr) or create_project(args.pr)
+    if args.fork_preview:
+        return deploy_fork_preview(args, settings=settings)
+    project = get_or_create_project(args.pr)
     services = list_services(project)
     grafana_vars = (
         service_variables(project=project, service_id=services["lgtm"])
@@ -566,7 +604,9 @@ def run_deploy(args: argparse.Namespace) -> int:
         ):
             set_mcp_token(project=project, service_id=services["grafana-mcp"], token=token)
         results = [future.result() for future in futures]
-    if preview_wanted(args.pr, head_sha=args.head_sha, settings=settings):
+    if preview_wanted(
+        args.pr, head_sha=args.head_sha, settings=None if args.fork_preview else settings
+    ):
         upsert_run_comment(
             pr_number=args.pr,
             run_id=workflow_run_id(),
@@ -595,6 +635,8 @@ def main() -> int:
         command_parser.add_argument("--head-sha", required=True)
         command_parser.add_argument("--run-url", required=True)
         command_parser.set_defaults(run=run)
+        if command in ("announce", "deploy"):
+            command_parser.add_argument("--fork-preview", action="store_true")
         if command == "deploy":
             command_parser.add_argument("--base-sha", required=True)
             command_parser.add_argument("--seed", required=True)

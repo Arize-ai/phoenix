@@ -23,6 +23,9 @@ inputs:
   revision:
     description: Source commit recorded in image labels.
     default: ""
+  isolated:
+    description: Skip registry login and shared Actions caches for untrusted build contexts.
+    default: "false"
   dockerhub-username:
     description: Docker Hub user for authenticated base-image pulls.
     required: true
@@ -54,6 +57,7 @@ runs:
       uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
 
     - name: Log in to Docker Hub
+      if: inputs.isolated != 'true'
       continue-on-error: true
       uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
       with:
@@ -78,6 +82,7 @@ runs:
     # layer is in the local builder, which is what the variant builds below
     # consume — they need no cache-from of their own.
     - name: Warm the WASM layer cache
+      if: inputs.isolated != 'true'
       uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294 # v7.0.0
       with:
         platforms: ${{ inputs.platform }}
