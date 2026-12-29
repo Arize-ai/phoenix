@@ -104,16 +104,16 @@
     "./agents/pr-finisher.md": {
       "kind": "agent",
       "id": "agent_016wWcHQdD25th5D8v7gGH83",
-      "version": "29",
-      "hash": "43889a0c85c1076657e7ee5f2f01934b",
-      "remote_hash": "835cf8fe0998ff8f8ae5923db82ca39d"
+      "version": "30",
+      "hash": "e70199c939b943624117ade1c7b77883",
+      "remote_hash": "6b83e19631cc888ab718d2e9a4558eb9"
     },
     "./agents/pr-reviewer.md": {
       "kind": "agent",
       "id": "agent_01PjZ8vnrD9MoDyngXbvp2Si",
-      "version": "37",
-      "hash": "df9db970d70c9fcac6131f828dc3c3be",
-      "remote_hash": "bf46de1b00b42886d69592210330b832"
+      "version": "38",
+      "hash": "ec16a38ca6de69b970f403dc90e944a9",
+      "remote_hash": "dc8ccff1544b8dbd7f09360106de5d61"
     },
     "./agents/railway-triage.md": {
       "kind": "agent",
