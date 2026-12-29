@@ -8,7 +8,6 @@ RETRY_DELAYS: tuple[timedelta, ...] = (
     timedelta(minutes=30),
     timedelta(hours=2),
     timedelta(hours=5),
-    timedelta(hours=10),
 )
 
 MAX_ATTEMPTS = 1 + len(RETRY_DELAYS)
