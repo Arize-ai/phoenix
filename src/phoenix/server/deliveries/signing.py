@@ -1,5 +1,3 @@
-"""Signs webhook requests as the Standard Webhooks specification describes."""
-
 import hashlib
 import hmac
 from base64 import b64decode, b64encode

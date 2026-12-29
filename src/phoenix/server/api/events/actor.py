@@ -1,5 +1,3 @@
-"""Who made the change an event reports."""
-
 from typing import Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession

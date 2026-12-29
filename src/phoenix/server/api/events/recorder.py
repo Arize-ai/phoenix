@@ -1,5 +1,3 @@
-"""Records the events destinations receive, in the transaction of the change they report."""
-
 from collections.abc import Awaitable, Mapping
 from datetime import datetime
 from typing import Literal, Optional, Protocol
@@ -56,8 +54,6 @@ class EventRecorder:
         """
         if not self.enabled:
             return
-        # A destination deleted after this read would fail the delivery insert, and with it
-        # the change; the key share lock makes the delete wait for this transaction instead.
         destination_ids = (
             await session.scalars(
                 select(models.EventDestination.id)
@@ -79,8 +75,6 @@ class EventRecorder:
         timestamp = await current_database_time(session, dialect)
         event = await _PAYLOAD_BUILDERS[event_type.resource](
             session,
-            # Row IDs repeat after a database is reset or restored, and across servers that
-            # send to one receiver, which would discard the repeated ID as a duplicate.
             event_id=str(uuid4()),
             event_type=event_type,
             timestamp=timestamp,

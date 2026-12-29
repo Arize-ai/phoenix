@@ -1,5 +1,3 @@
-"""The steps the delivery worker takes to send a delivery to a destination."""
-
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Optional, Protocol, TypeVar

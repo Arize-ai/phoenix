@@ -1,5 +1,3 @@
-"""Sends deliveries to webhooks as signed HTTP POST requests."""
-
 import json
 import socket
 import ssl

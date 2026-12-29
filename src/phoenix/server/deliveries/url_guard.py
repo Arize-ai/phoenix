@@ -1,5 +1,3 @@
-"""Decides where webhooks may send."""
-
 import socket
 from asyncio import get_running_loop
 from collections.abc import Sequence
@@ -71,8 +69,7 @@ async def check_url(
     try:
         resolved_addresses = await resolve_host(host=host, port=port)
     except UnicodeError as error:
-        # The resolver encodes the name before it looks it up, and refuses a label that is
-        # empty or longer than 63 characters.
+        # getaddrinfo raises UnicodeError for a label that is empty or longer than 63 characters.
         raise socket.gaierror(socket.EAI_NONAME, "The host name cannot be encoded") from error
     addresses = [ip_address(address) for address in resolved_addresses]
     if any(_is_never_allowed(address) for address in addresses):

@@ -1,6 +1,3 @@
-"""Sends due deliveries. Every replica runs a worker, and the database decides which worker
-sends each delivery."""
-
 import logging
 from asyncio import Event, Task, create_task, wait, wait_for
 from collections import Counter
@@ -34,11 +31,8 @@ logger = logging.getLogger(__name__)
 
 MAX_REQUESTS_IN_FLIGHT = 32
 MAX_REQUESTS_IN_FLIGHT_PER_DESTINATION = 4
-"""Smaller than MAX_REQUESTS_IN_FLIGHT, so a slow receiver leaves room for the others."""
 
 LEASE = timedelta(seconds=4 * REQUEST_TIMEOUT_SECONDS)
-"""How long a claim lasts. It outlasts the request, so a delivery becomes due again only when
-the worker that claimed it has stopped."""
 
 _POLL_SECONDS = 1.0
 
@@ -46,6 +40,9 @@ DatabaseTime = Callable[[AsyncSession, SupportedSQLDialect], Awaitable[datetime]
 
 
 class DeliveryWorker(DaemonTask):
+    """Sends due deliveries. Every replica runs one, and the database decides which worker
+    sends each delivery."""
+
     def __init__(
         self,
         db: DbSessionFactory,
@@ -200,8 +197,6 @@ class DeliveryWorker(DaemonTask):
                     models.Delivery.num_attempts,
                     models.Event.event_type,
                     models.Event.payload,
-                    # Read as plain JSON, because one invalid config read as its model would
-                    # fail the claim for every destination.
                     type_coerce(models.EventDestination.config, models.JSON_),
                     models.EventDestination.secret,
                 )
@@ -253,7 +248,6 @@ class DeliveryWorker(DaemonTask):
                     )
                 )
             if unreadable_delivery_ids:
-                # The claim keeps its lease, so these deliveries are read again once it lapses.
                 await session.execute(
                     update(models.Delivery)
                     .where(models.Delivery.id.in_(unreadable_delivery_ids))
