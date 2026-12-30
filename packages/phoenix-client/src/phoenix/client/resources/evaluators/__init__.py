@@ -426,7 +426,9 @@ class Evaluators:
             prompt_version_id (str): The ID of the prompt version to run.
             output_configs (Sequence[v1.CategoricalAnnotationConfigData]): The
                 categorical outputs the evaluator produces: at least one, each
-                with its own name. They are not checked against the prompt.
+                with its own name. The prompt version must define a function
+                tool named after each output, with a tool choice that lets the
+                model call all of them, such as ``one_or_more``.
             description (Optional[str]): A description of the evaluator.
 
         Returns:
@@ -435,7 +437,10 @@ class Evaluators:
         Raises:
             PhoenixAPIError: If the request fails. A taken name is refused with
                 ``code == "already_exists"`` and ``existing_id`` naming the evaluator
-                that holds it.
+                that holds it. On Phoenix server 23.5.0 or later, a prompt version
+                that cannot answer every output is refused with a 422
+                ``invalid_argument`` whose detail names the outputs it leaves
+                unanswered.
 
         Example::
 
@@ -493,13 +498,17 @@ class Evaluators:
                 version of another prompt moves the evaluator to that prompt.
             output_configs (Sequence[v1.CategoricalAnnotationConfigData]): The
                 categorical outputs the evaluator produces: at least one, each
-                with its own name. They are not checked against the prompt.
+                with its own name. The prompt version the evaluator runs after
+                the update must define a function tool named after each output.
 
         Returns:
             The updated LLM evaluator definition.
 
         Raises:
-            PhoenixAPIError: If the request fails.
+            PhoenixAPIError: If the request fails. On Phoenix server 23.5.0 or
+                later, an update to the prompt version or the outputs that leaves
+                an output without a tool the model can call is refused with a 422
+                ``invalid_argument``, and nothing changes.
             ValueError: If no field to update is provided.
 
         Example::
@@ -998,7 +1007,9 @@ class AsyncEvaluators:
             prompt_version_id (str): The ID of the prompt version to run.
             output_configs (Sequence[v1.CategoricalAnnotationConfigData]): The
                 categorical outputs the evaluator produces: at least one, each
-                with its own name. They are not checked against the prompt.
+                with its own name. The prompt version must define a function
+                tool named after each output, with a tool choice that lets the
+                model call all of them, such as ``one_or_more``.
             description (Optional[str]): A description of the evaluator.
 
         Returns:
@@ -1007,7 +1018,10 @@ class AsyncEvaluators:
         Raises:
             PhoenixAPIError: If the request fails. A taken name is refused with
                 ``code == "already_exists"`` and ``existing_id`` naming the evaluator
-                that holds it.
+                that holds it. On Phoenix server 23.5.0 or later, a prompt version
+                that cannot answer every output is refused with a 422
+                ``invalid_argument`` whose detail names the outputs it leaves
+                unanswered.
 
         Example::
 
@@ -1065,13 +1079,17 @@ class AsyncEvaluators:
                 version of another prompt moves the evaluator to that prompt.
             output_configs (Sequence[v1.CategoricalAnnotationConfigData]): The
                 categorical outputs the evaluator produces: at least one, each
-                with its own name. They are not checked against the prompt.
+                with its own name. The prompt version the evaluator runs after
+                the update must define a function tool named after each output.
 
         Returns:
             The updated LLM evaluator definition.
 
         Raises:
-            PhoenixAPIError: If the request fails.
+            PhoenixAPIError: If the request fails. On Phoenix server 23.5.0 or
+                later, an update to the prompt version or the outputs that leaves
+                an output without a tool the model can call is refused with a 422
+                ``invalid_argument``, and nothing changes.
             ValueError: If no field to update is provided.
 
         Example::

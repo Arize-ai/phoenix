@@ -102,7 +102,9 @@ def register(
         auto_instrument (bool): If True, automatically instruments all installed OpenInference
             libraries.
         api_key (str, optional): API key for authentication. If not provided, the `PHOENIX_API_KEY`
-            environment variable will be used.
+            environment variable will be used. The key is sent as an `authorization` header. If
+            `api_key` is passed without `headers`, the headers from `PHOENIX_CLIENT_HEADERS` are
+            also sent, and the key replaces any `authorization` header among them.
         **kwargs: Additional keyword arguments passed to the TracerProvider constructor.
 
     Examples:

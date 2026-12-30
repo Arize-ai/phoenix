@@ -325,7 +325,7 @@ px trace list --limit 50 --format raw --no-progress | \
 
 ### `px trace get <trace-id>`
 
-Fetch a single trace by ID.
+Fetch a single trace by ID. Pass the full trace ID: a partial trace ID matches no trace.
 
 ```bash
 px trace get abc123def456

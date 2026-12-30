@@ -392,6 +392,8 @@ px trace list --format raw --no-progress | jq     # Pipe to jq
 
 Fetch a specific trace by ID.
 
+Pass the full trace ID. The CLI filters spans on the server by the exact trace ID, so a partial trace ID matches no trace and the command reports `Trace not found`.
+
 ```bash
 px trace get <trace-id>
 px trace get <trace-id> --file trace.json                # Save to file

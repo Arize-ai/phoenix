@@ -102,10 +102,13 @@ class PromptVersion:
             description (Optional[str]): A description of the prompt. Defaults
                 to None.
             metadata (Optional[Mapping[str, Any]]): Metadata for the prompt version.
-            model_provider (Literal["OPENAI", "AZURE_OPENAI",
-            "ANTHROPIC", "GOOGLE",
-                "DEEPSEEK", "XAI", "AWS", "OLLAMA"]): The provider of the model
-                to use for the prompt. Defaults to "OPENAI".
+            model_provider (Literal["OPENAI", "AZURE_OPENAI", "ANTHROPIC",
+                "GOOGLE", "DEEPSEEK", "XAI", "AWS", "OLLAMA", "CEREBRAS",
+                "FIREWORKS", "GROQ", "MOONSHOT", "MINIMAX", "PERPLEXITY",
+                "TOGETHER", "ZAI", "META", "OPENROUTER", "TYPESAFE"]): The
+                provider of the model to use for the prompt. Defaults to
+                "OPENAI". "TYPESAFE" offers decision models only and raises
+                ``ValueError``.
             template_format (Literal["F_STRING", "MUSTACHE", "NONE"]): The
             format of the template
                 to use for the prompt. Defaults to "MUSTACHE".

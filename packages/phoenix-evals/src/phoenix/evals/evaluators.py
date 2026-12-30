@@ -1681,6 +1681,10 @@ def evaluate_dataframe(
             time, and status.
         - "{score.name}_score": Score objects as dictionaries for each score returned
 
+        If the input dataframe already has a score column for a name in an evaluator's
+        `score_names`, for example from an earlier run, that column is cleared before the run.
+        A row that fails in the new run has no score instead of its old one.
+
     Examples:
         Basic dataframe evaluation::
 
@@ -1833,6 +1837,10 @@ async def async_evaluate_dataframe(
         - "{evaluator.name}_execution_details": Details about any exceptions encountered, execution
             time, and status.
         - "{score.name}_score": Score objects as dictionaries for each score returned
+
+        If the input dataframe already has a score column for a name in an evaluator's
+        `score_names`, for example from an earlier run, that column is cleared before the run.
+        A row that fails in the new run has no score instead of its old one.
 
     Examples:
         Basic async evaluation::
