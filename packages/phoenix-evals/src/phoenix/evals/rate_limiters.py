@@ -187,17 +187,24 @@ class AdaptiveTokenBucket:
 
     async def async_wait_until_ready(
         self,
-        max_wait_time: float = 10,  # defeat the token bucket rate limiter at low rates (<.1 req/s)
+        max_wait_time: Optional[float] = None,
     ) -> None:
         start = time.time()
-        while (time.time() - start) < max_wait_time:
+        # Scale the default budget with slow rates so a backoff below 0.1 RPS
+        # can actually refill a token, capped at the sync 300s default.
+        effective_max_wait = (
+            min(300.0, max(10.0, 2.0 / self.rate)) if max_wait_time is None else max_wait_time
+        )
+        while True:
             try:
                 self.increase_rate()
                 self.make_request_if_ready()
-                break
+                return
             except UnavailableTokensError:
-                await asyncio.sleep(0.1 / self.rate)
-                continue
+                remaining = effective_max_wait - (time.time() - start)
+                if remaining <= 0:
+                    raise
+                await asyncio.sleep(min(0.1 / self.rate, remaining))
 
 
 class RateLimitError(PhoenixException):

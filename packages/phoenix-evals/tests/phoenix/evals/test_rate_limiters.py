@@ -557,3 +557,42 @@ async def test_rate_limiter_reduces_slow_initial_rate_async():
     assert exc_info.value.current_rate_tokens_per_sec is not None
     assert isclose(exc_info.value.current_rate_tokens_per_sec, 0.025)
     assert isclose(limiter._throttler.rate, 0.025)
+
+
+async def test_async_wait_until_ready_acquires_token_after_slow_rate_backoff():
+    start = time.time()
+
+    with async_warp_time(start):
+        bucket = AdaptiveTokenBucket(
+            initial_per_second_request_rate=0.05,
+            rate_reduction_factor=0.5,
+            cooldown_seconds=0,
+        )
+        await bucket.async_on_rate_limit_error(request_start_time=time.time())
+        assert isclose(bucket.rate, 0.025)
+        assert bucket.tokens == 0
+
+        await bucket.async_wait_until_ready()
+
+        # At 0.025 RPS, refilling 1 token takes ~34s (with increase_rate);
+        # exiting early at ~11.5s leaves tokens unconsumed (> 0.2).
+        elapsed = time.time() - start
+        assert elapsed > 25
+        assert bucket.tokens < 0.2
+
+
+async def test_async_wait_until_ready_caps_sleep_and_raises_on_timeout():
+    start = time.time()
+
+    with async_warp_time(start):
+        bucket = AdaptiveTokenBucket(
+            initial_per_second_request_rate=0.05,
+            rate_reduction_factor=0.5,
+            cooldown_seconds=0,
+        )
+        await bucket.async_on_rate_limit_error(request_start_time=time.time())
+
+        with pytest.raises(UnavailableTokensError):
+            await bucket.async_wait_until_ready(max_wait_time=10)
+
+        assert isclose(time.time() - start, 10)
