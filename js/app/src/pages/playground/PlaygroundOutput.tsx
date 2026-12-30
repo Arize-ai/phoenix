@@ -197,7 +197,7 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
     addRepetitionPartialToolCall,
     clearRepetitions,
     markPlaygroundInstanceComplete,
-    recordSessionRunUsage,
+    recordSessionRunUsages,
   } = usePlaygroundContext((state) => ({
     appendRepetitionOutput: state.appendRepetitionOutput,
     setSelectedRepetitionNumber: state.setSelectedRepetitionNumber,
@@ -208,7 +208,7 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
     addRepetitionPartialToolCall: state.addRepetitionPartialToolCall,
     clearRepetitions: state.clearRepetitions,
     markPlaygroundInstanceComplete: state.markPlaygroundInstanceComplete,
-    recordSessionRunUsage: state.recordSessionRunUsage,
+    recordSessionRunUsages: state.recordSessionRunUsages,
   }));
 
   const environment = useRelayEnvironment();
@@ -301,10 +301,9 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
               chatCompletion.span.trace.traceId
             );
           }
-          recordSessionRunUsage({
-            instanceId,
-            ...getRunUsageFromSpan(chatCompletion.span),
-          });
+          recordSessionRunUsages([
+            { instanceId, ...getRunUsageFromSpan(chatCompletion.span) },
+          ]);
         }
         return;
       }
@@ -322,10 +321,9 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
           message: chatCompletion.message,
         });
         if (chatCompletion.span != null) {
-          recordSessionRunUsage({
-            instanceId,
-            ...getRunUsageFromSpan(chatCompletion.span),
-          });
+          recordSessionRunUsages([
+            { instanceId, ...getRunUsageFromSpan(chatCompletion.span) },
+          ]);
         }
       }
     },
@@ -333,7 +331,7 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
       addRepetitionPartialToolCall,
       instanceId,
       appendRepetitionOutput,
-      recordSessionRunUsage,
+      recordSessionRunUsages,
       setRepetitionSpanId,
       setRepetitionTraceId,
       setRepetitionStatus,

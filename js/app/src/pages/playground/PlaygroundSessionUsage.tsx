@@ -1,4 +1,4 @@
-import { useShallow } from "zustand/react/shallow";
+import { useMemo } from "react";
 
 import {
   Flex,
@@ -13,12 +13,16 @@ import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 import { selectSessionUsageTotals } from "@phoenix/store/playground/selectors";
 
 /**
- * The running token and cost total of every run in this playground session,
- * for the page header. Hidden until a run has reported usage.
+ * The running token and cost total of this playground session's chat
+ * completions and dataset task runs, for the page header. Hidden until a run has reported usage.
  */
 export function PlaygroundSessionUsage() {
-  const usageTotals = usePlaygroundContext(
-    useShallow(selectSessionUsageTotals)
+  const sessionRunUsageBySpanId = usePlaygroundContext(
+    (state) => state.sessionRunUsageBySpanId
+  );
+  const usageTotals = useMemo(
+    () => selectSessionUsageTotals({ sessionRunUsageBySpanId }),
+    [sessionRunUsageBySpanId]
   );
   const hasTokenCount = usageTotals.tokenCountCount > 0;
   const hasCost = usageTotals.costCount > 0;
@@ -39,9 +43,10 @@ export function PlaygroundSessionUsage() {
         </Flex>
       </TriggerWrap>
       <Tooltip>
-        Tokens and cost of every run in this playground session, including runs
-        that were retried or rerun. Runs on unpriced models count their tokens
-        only.
+        Tokens and cost of the chat completions and dataset task runs in this
+        playground session, including reruns. Dataset evaluator scoring and
+        decision runs outside a dataset are not included. Runs on unpriced
+        models count their tokens only.
       </Tooltip>
     </TooltipTrigger>
   );

@@ -1132,15 +1132,17 @@ export interface PlaygroundState extends Omit<PlaygroundProps, "instances"> {
     traceId: string
   ) => void;
   /**
-   * Record a finished run's cost and token figures in the session ledger.
+   * Record finished runs' cost and token figures in the session ledger.
    * Writing the same span id again replaces its entry, so duplicate
    * deliveries do not inflate the totals.
    */
-  recordSessionRunUsage: (params: {
-    spanId: string;
-    instanceId: number;
-    usage: PlaygroundRunUsage;
-  }) => void;
+  recordSessionRunUsages: (
+    runs: Array<{
+      spanId: string;
+      instanceId: number;
+      usage: PlaygroundRunUsage;
+    }>
+  ) => void;
   /**
    * Set the status for a repetition
    */

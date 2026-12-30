@@ -592,7 +592,7 @@ describe("setRepetitionTraceId", () => {
   });
 });
 
-describe("recordSessionRunUsage", () => {
+describe("recordSessionRunUsages", () => {
   it("records one run per span id and replaces it on duplicate delivery", () => {
     const store = createPlaygroundStore({
       modelConfigByProvider: {},
@@ -600,16 +600,20 @@ describe("recordSessionRunUsage", () => {
     });
     const instanceId = store.getState().instances[0].id;
 
-    store.getState().recordSessionRunUsage({
-      spanId: "span-1",
-      instanceId,
-      usage: { cost: 0.5, tokenCount: 10 },
-    });
-    store.getState().recordSessionRunUsage({
-      spanId: "span-1",
-      instanceId,
-      usage: { cost: 0.5, tokenCount: 10 },
-    });
+    store.getState().recordSessionRunUsages([
+      {
+        spanId: "span-1",
+        instanceId,
+        usage: { cost: 0.5, tokenCount: 10 },
+      },
+    ]);
+    store.getState().recordSessionRunUsages([
+      {
+        spanId: "span-1",
+        instanceId,
+        usage: { cost: 0.5, tokenCount: 10 },
+      },
+    ]);
 
     expect(Object.keys(store.getState().sessionRunUsageBySpanId)).toEqual([
       "span-1",
@@ -629,16 +633,20 @@ describe("recordSessionRunUsage", () => {
     });
     const instanceId = store.getState().instances[0].id;
 
-    store.getState().recordSessionRunUsage({
-      spanId: "span-1",
-      instanceId,
-      usage: { cost: 0.5, tokenCount: 10 },
-    });
-    store.getState().recordSessionRunUsage({
-      spanId: "span-2",
-      instanceId,
-      usage: { cost: null, tokenCount: 4 },
-    });
+    store.getState().recordSessionRunUsages([
+      {
+        spanId: "span-1",
+        instanceId,
+        usage: { cost: 0.5, tokenCount: 10 },
+      },
+    ]);
+    store.getState().recordSessionRunUsages([
+      {
+        spanId: "span-2",
+        instanceId,
+        usage: { cost: null, tokenCount: 4 },
+      },
+    ]);
 
     expect(selectSessionUsageTotals(store.getState())).toEqual({
       costSum: 0.5,

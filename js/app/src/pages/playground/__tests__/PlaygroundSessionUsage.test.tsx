@@ -65,16 +65,20 @@ describe("PlaygroundSessionUsage", () => {
     const instanceId = playgroundStore.getState().instances[0].id;
 
     await act(async () => {
-      playgroundStore.getState().recordSessionRunUsage({
-        spanId: "span-1",
-        instanceId,
-        usage: { cost: 0.5, tokenCount: 10 },
-      });
-      playgroundStore.getState().recordSessionRunUsage({
-        spanId: "span-2",
-        instanceId,
-        usage: { cost: null, tokenCount: 4 },
-      });
+      playgroundStore.getState().recordSessionRunUsages([
+        {
+          spanId: "span-1",
+          instanceId,
+          usage: { cost: 0.5, tokenCount: 10 },
+        },
+      ]);
+      playgroundStore.getState().recordSessionRunUsages([
+        {
+          spanId: "span-2",
+          instanceId,
+          usage: { cost: null, tokenCount: 4 },
+        },
+      ]);
     });
 
     expect(container.textContent).toContain("SESSION");

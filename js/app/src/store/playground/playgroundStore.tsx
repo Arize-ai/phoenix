@@ -2021,21 +2021,21 @@ export const createPlaygroundStore = (props: InitialPlaygroundState) => {
         { type: "setRepetitionTraceId" }
       );
     },
-    recordSessionRunUsage: ({ spanId, instanceId, usage }) => {
-      set(
-        {
-          sessionRunUsageBySpanId: {
-            ...get().sessionRunUsageBySpanId,
-            [spanId]: {
-              instanceId,
-              cost: usage.cost,
-              tokenCount: usage.tokenCount,
-            },
-          },
-        },
-        false,
-        { type: "recordSessionRunUsage" }
-      );
+    recordSessionRunUsages: (runs) => {
+      if (runs.length === 0) {
+        return;
+      }
+      const sessionRunUsageBySpanId = { ...get().sessionRunUsageBySpanId };
+      for (const { spanId, instanceId, usage } of runs) {
+        sessionRunUsageBySpanId[spanId] = {
+          instanceId,
+          cost: usage.cost,
+          tokenCount: usage.tokenCount,
+        };
+      }
+      set({ sessionRunUsageBySpanId }, false, {
+        type: "recordSessionRunUsages",
+      });
     },
     initExperimentRunProgress: (instanceId, progress) => {
       set(

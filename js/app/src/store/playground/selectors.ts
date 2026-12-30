@@ -79,11 +79,11 @@ export const getPlaygroundInstancesWithDecisionPrompts = (
  * A run that reported no cost or no token count is left out of that metric's
  * total, so an unpriced model does not read as free.
  *
- * The returned object is rebuilt on every call; subscribe with a shallow
- * comparison, e.g. `usePlaygroundContext(useShallow(selectSessionUsageTotals))`.
+ * Scans the whole ledger, so call it when the ledger changes rather than
+ * subscribing with it: the store also writes on every streamed token.
  */
 export const selectSessionUsageTotals = (
-  state: PlaygroundState
+  state: Pick<PlaygroundState, "sessionRunUsageBySpanId">
 ): PlaygroundUsageTotals => {
   const totals: PlaygroundUsageTotals = {
     costSum: 0,
