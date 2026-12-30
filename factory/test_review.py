@@ -601,6 +601,21 @@ def test_gitops_chore_matches_docker_build_release_yml() -> None:
         assert chore.paths.fullmatch(path), path
 
 
+def test_docs_gap_audit_only_publishes_with_the_factory_app() -> None:
+    job = read_workflow("claude-docs-gap-audit.yml")["jobs"]["docs-gap-audit"]
+    steps = job["steps"]
+    audit = find_step(steps, "anthropics/claude-code-action")
+    assert job["permissions"]["contents"] == "read"
+    assert audit["with"]["github_token"] == "${{ github.token }}"
+
+    (publish,) = [step for step in steps if "gh pr create" in step.get("run", "")]
+    mint = find_step(steps, "actions/create-github-app-token")
+    assert steps.index(audit) < steps.index(mint) < steps.index(publish)
+    assert mint["with"]["client-id"] == "${{ vars.FACTORY_APP_CLIENT_ID }}"
+    assert mint["with"]["private-key"] == "${{ secrets.FACTORY_APP_PRIVATE_KEY }}"
+    assert publish["env"]["GH_TOKEN"] == "${{ steps." + mint["id"] + ".outputs.token }}"
+
+
 def test_review_only_mounts_read_credentials(
     github_and_session: Mock, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
