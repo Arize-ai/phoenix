@@ -44,6 +44,8 @@ Schema: **CreateDockerRegistry**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `mtlsRoleArn` | string | No | IAM role ARN for registry mTLS; supply with mtlsSecretArn, or set both to null to clear |
+| `mtlsSecretArn` | string | No | Secrets Manager ARN for registry mTLS; supply with mtlsRoleArn, or set both to null to clear |
 | `name` | string | Yes | Registry name |
 | `url` | string | Yes | Registry URL |
 | `username` | string | Yes | Registry username |
@@ -113,6 +115,8 @@ Schema: **UpdateDockerRegistry**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `mtlsRoleArn` | string | No | IAM role ARN for registry mTLS; supply with mtlsSecretArn, or set both to null to clear |
+| `mtlsSecretArn` | string | No | Secrets Manager ARN for registry mTLS; supply with mtlsRoleArn, or set both to null to clear |
 | `name` | string | Yes | Registry name |
 | `url` | string | Yes | Registry URL |
 | `username` | string | Yes | Registry username |

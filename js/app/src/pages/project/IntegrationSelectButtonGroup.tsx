@@ -1,6 +1,6 @@
 import { css } from "@emotion/react";
 import type { Key } from "react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import {
   Button,
@@ -11,15 +11,32 @@ import {
 } from "@phoenix/components";
 import { DebouncedSearch } from "@phoenix/components/core/field";
 
-import type { OnboardingIntegration } from "./integrationDefinitions";
+import {
+  IntegrationCategoryFilter,
+  type IntegrationCategoryFilterValue,
+} from "./IntegrationCategoryFilter";
+import {
+  DEFAULT_COLLAPSED_INTEGRATION_COUNT,
+  filterOnboardingIntegrations,
+  getCategoryChange,
+  type OnboardingIntegration,
+} from "./integrationDefinitions";
 import { ONBOARDING_INTEGRATIONS } from "./integrationRegistry";
-
-const COLLAPSED_INTEGRATION_COUNT = 15;
 
 const integrationSelectorCSS = css`
   display: flex;
   flex-direction: column;
   gap: var(--global-dimension-size-100);
+
+  .integration-selector__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--global-dimension-size-100);
+    & > :first-child {
+      flex: 1 1 240px;
+    }
+  }
 
   .integration-selector__group {
     flex-wrap: wrap;
@@ -60,23 +77,25 @@ export function IntegrationSelectButtonGroup({
   onSelectionChange: (integration: OnboardingIntegration) => void;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
+  const [category, setCategory] =
+    useState<IntegrationCategoryFilterValue>("all");
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const filteredIntegrations = useMemo(() => {
-    if (!searchQuery) return ONBOARDING_INTEGRATIONS;
-    const query = searchQuery.toLowerCase();
-    return ONBOARDING_INTEGRATIONS.filter(
-      (i) =>
-        i.id === selectedIntegration.id || i.name.toLowerCase().includes(query)
-    );
-  }, [searchQuery, selectedIntegration.id]);
+  const filteredIntegrations = filterOnboardingIntegrations({
+    integrations: ONBOARDING_INTEGRATIONS,
+    category,
+    searchQuery,
+    selectedIntegrationId: selectedIntegration.id,
+  });
 
   const isSearching = searchQuery.length > 0;
-  const showAll = isExpanded || isSearching;
+  const isCollapsible = category === "all" && !isSearching;
+  const showAll = isExpanded || !isCollapsible;
   const visibleIntegrations = showAll
     ? filteredIntegrations
-    : filteredIntegrations.slice(0, COLLAPSED_INTEGRATION_COUNT);
-  const hasMore = filteredIntegrations.length > COLLAPSED_INTEGRATION_COUNT;
+    : filteredIntegrations.slice(0, DEFAULT_COLLAPSED_INTEGRATION_COUNT);
+  const hasMore =
+    filteredIntegrations.length > DEFAULT_COLLAPSED_INTEGRATION_COUNT;
 
   const handleSelectionChange = (selection: Set<Key> | "all") => {
     const nextKey = getSelectedKey(selection);
@@ -91,14 +110,37 @@ export function IntegrationSelectButtonGroup({
     }
   };
 
+  const handleCategoryChange = (
+    nextCategory: IntegrationCategoryFilterValue
+  ) => {
+    setCategory(nextCategory);
+    const { integrationToSelect, shouldExpand } = getCategoryChange({
+      integrations: ONBOARDING_INTEGRATIONS,
+      selectedIntegration,
+      nextCategory,
+    });
+    if (shouldExpand) {
+      setIsExpanded(true);
+    }
+    if (integrationToSelect) {
+      onSelectionChange(integrationToSelect);
+    }
+  };
+
   return (
     <div css={integrationSelectorCSS}>
-      <DebouncedSearch
-        aria-label="Search integrations"
-        placeholder="Search integrations"
-        size="M"
-        onChange={setSearchQuery}
-      />
+      <div className="integration-selector__filters">
+        <DebouncedSearch
+          aria-label="Search integrations"
+          placeholder="Search integrations"
+          size="M"
+          onChange={setSearchQuery}
+        />
+        <IntegrationCategoryFilter
+          category={category}
+          onCategoryChange={handleCategoryChange}
+        />
+      </div>
       <ToggleButtonGroup
         aria-label="Integration"
         selectedKeys={[selectedIntegration.id]}
@@ -120,7 +162,7 @@ export function IntegrationSelectButtonGroup({
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
-      {hasMore && !isSearching && (
+      {hasMore && isCollapsible && (
         <Button
           variant="quiet"
           size="S"

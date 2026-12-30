@@ -202,6 +202,7 @@ class ModelProvider(Enum):
     TOGETHER = "TOGETHER"
     ZAI = "ZAI"
     META = "META"
+    OPENROUTER = "OPENROUTER"
     TYPESAFE = "TYPESAFE"
 
 
@@ -237,6 +238,7 @@ _OPENAI_FAMILY_PROVIDERS: frozenset[ModelProvider] = frozenset(
         ModelProvider.TOGETHER,
         ModelProvider.ZAI,
         ModelProvider.META,
+        ModelProvider.OPENROUTER,
     }
 )
 
@@ -962,6 +964,7 @@ class GoogleGenAICustomProviderConfig(BaseModel):
             "allow_redirects": False,
         }
         http_options = HttpOptions(
+            api_version="v1beta",
             base_url=base_url,
             headers=headers or None,
             retry_options=_no_http_retries,

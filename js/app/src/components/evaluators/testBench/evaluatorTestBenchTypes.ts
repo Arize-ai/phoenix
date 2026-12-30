@@ -1,7 +1,9 @@
 import type { DecisionAnnotation } from "@phoenix/components/annotation/decisionAnnotation";
+import type { EvaluatorRecordKind } from "@phoenix/types";
 import { isStringKeyedObject } from "@phoenix/typeUtils";
 import { toContentPreview } from "@phoenix/utils/contentPreviewUtils";
 import { safelyParseJSON } from "@phoenix/utils/jsonUtils";
+import { keepLastCharacters } from "@phoenix/utils/textTransformUtils";
 
 /** One evaluator's result on one record, as returned by the preview. */
 export type RecordedRunResult = {
@@ -256,15 +258,31 @@ export function formatBulkTestLabel({
 /** How many leading characters of a hex id to show. */
 export const SHORT_ID_LENGTH = 8;
 
+/** How many trailing characters of a long non-hex id to show. */
+const TRAILING_ID_LENGTH = 6;
+
+/** The longest non-hex id that is shown whole. */
+const MAX_WHOLE_ID_LENGTH = 12;
+
 /**
- * Shortens long hex ids (span and trace ids) to {@link SHORT_ID_LENGTH}
- * characters. Other ids, such as session ids, are often readable names and
- * are returned whole.
+ * Shortens a record id for display. Long hex span and trace ids keep their
+ * first characters, long dataset example ids keep their last few after an
+ * ellipsis, and other ids, such as session ids, stay whole.
  */
-export function shortenRecordId(recordId: string): string {
-  return /^[0-9a-f]{16,}$/i.test(recordId)
-    ? recordId.slice(0, SHORT_ID_LENGTH)
-    : recordId;
+export function shortenRecordId({
+  recordId,
+  recordKind,
+}: {
+  recordId: string;
+  recordKind: EvaluatorRecordKind;
+}): string {
+  if (/^[0-9a-f]{16,}$/i.test(recordId)) {
+    return recordId.slice(0, SHORT_ID_LENGTH);
+  }
+  if (recordKind === "dataset" && recordId.length > MAX_WHOLE_ID_LENGTH) {
+    return `…${keepLastCharacters({ value: recordId, length: TRAILING_ID_LENGTH })}`;
+  }
+  return recordId;
 }
 
 /**

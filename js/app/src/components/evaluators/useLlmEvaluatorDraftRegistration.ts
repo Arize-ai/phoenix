@@ -106,7 +106,9 @@ export const useLlmEvaluatorDraftRegistration = ({
       const next = proposed.output;
       const state = store.getState();
       if (next.name !== current.name) {
-        if (mode === "create") {
+        // A dataset binding keeps its own name on edit; anywhere else the
+        // global name is what the form shows and saves.
+        if (mode === "create" || !state.datasetEvaluator?.id) {
           state.setEvaluatorGlobalName(next.name);
         }
         state.setEvaluatorName(next.name);

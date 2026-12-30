@@ -13,13 +13,13 @@ import nest_asyncio  # type: ignore[import-untyped]
 import pytest
 
 from phoenix.client.exceptions import PhoenixException
-from phoenix.client.utils.executors import (
+from phoenix.client.utils._executors import (
     AsyncExecutor,
     ExecutionStatus,
     SyncExecutor,
     get_executor_on_sync_context,
 )
-from phoenix.client.utils.rate_limiters import RateLimitError
+from phoenix.client.utils._rate_limiters import RateLimitError
 
 # AsyncExecutor tests
 

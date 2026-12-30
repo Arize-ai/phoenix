@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<daaf733988f498d09ef814fad235fe1d>>
+ * @generated SignedSource<<f17d5aa7cb1dcc3b958770b0bb1282ca>>
  * @lightSyntaxTransform
  */
 
@@ -200,6 +200,13 @@ return {
                       }
                     ],
                     "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "evaluatorTraceId",
+                    "storageKey": null
                   }
                 ],
                 "storageKey": null
@@ -214,12 +221,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "8ec77b8c32d7acf4399720e3196d4b76",
+    "cacheID": "7f58368f30cbffb7fbcbf61a0b419c39",
     "id": null,
     "metadata": {},
     "name": "SpanAnnotationsTableQuery",
     "operationKind": "query",
-    "text": "query SpanAnnotationsTableQuery(\n  $id: ID!\n) {\n  span: node(id: $id) {\n    __typename\n    ...SpanAnnotationsTable_annotations\n    id\n  }\n}\n\nfragment SpanAnnotationsTable_annotations on Span {\n  id\n  spanAnnotations {\n    id\n    name\n    label\n    score\n    explanation\n    metadata\n    annotatorKind\n    identifier\n    source\n    createdAt\n    updatedAt\n    user {\n      id\n      username\n      profilePictureUrl\n    }\n  }\n}\n"
+    "text": "query SpanAnnotationsTableQuery(\n  $id: ID!\n) {\n  span: node(id: $id) {\n    __typename\n    ...SpanAnnotationsTable_annotations\n    id\n  }\n}\n\nfragment SpanAnnotationsTable_annotations on Span {\n  id\n  spanAnnotations {\n    id\n    name\n    label\n    score\n    explanation\n    metadata\n    annotatorKind\n    identifier\n    source\n    createdAt\n    updatedAt\n    user {\n      id\n      username\n      profilePictureUrl\n    }\n    evaluatorTraceId\n  }\n}\n"
   }
 };
 })();

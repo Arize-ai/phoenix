@@ -4,7 +4,10 @@ import type {
   MaterializedEvaluatorContext,
   MaterializedEvaluatorContextEntry,
 } from "@phoenix/components/evaluators/evaluatorContext";
-import { EVALUATOR_METADATA_SLOT } from "@phoenix/components/evaluators/evaluatorContext";
+import {
+  EVALUATOR_METADATA_SLOT,
+  getEvaluatorRecordNoun,
+} from "@phoenix/components/evaluators/evaluatorContext";
 import type { EvaluatorPathMember } from "@phoenix/components/evaluators/evaluatorPathCompletions";
 import {
   CONTAINER_COMPLETION_TYPE,
@@ -28,6 +31,7 @@ export const RECORD_SECTION_BY_RECORD_KIND: Record<
   MaterializedEvaluatorContext["recordKind"],
   CompletionSection
 > = {
+  dataset: { name: "From the example", rank: 2 },
   span: { name: "From the span", rank: 2 },
   trace: { name: "From the trace", rank: 2 },
   session: { name: "From the session", rank: 2 },
@@ -86,7 +90,7 @@ export function buildEvaluatorContextCandidates(
     detail: getEvaluatorInputDetail({ entry, evaluationContext }),
     info:
       entry.name === EVALUATOR_METADATA_SLOT
-        ? `${capitalize(evaluationContext.recordKind)} properties.`
+        ? `${capitalize(getEvaluatorRecordNoun(evaluationContext.recordKind))} properties.`
         : "",
     section: EVALUATOR_INPUT_SECTION,
     boost: 100 - index,

@@ -1,0 +1,122 @@
+from collections.abc import Iterator, Mapping
+from typing import Any, Optional
+
+from graphql import (
+    DocumentNode,
+    FieldNode,
+    FragmentDefinitionNode,
+    FragmentSpreadNode,
+    GraphQLError,
+    GraphQLInterfaceType,
+    GraphQLNamedType,
+    GraphQLObjectType,
+    GraphQLSchema,
+    InlineFragmentNode,
+    SelectionSetNode,
+    get_named_type,
+    get_operation_ast,
+    value_from_ast_untyped,
+)
+from strawberry.extensions import SchemaExtension
+
+# Relay requests up to 1,001,000 nodes for retention policies and their projects.
+MAX_PAGINATED_NODES = 1_100_000
+
+
+class GraphQLNodeLimitExtension(SchemaExtension):
+    def on_validate(self) -> Iterator[None]:
+        yield
+        context = self.execution_context
+        if context.pre_execution_errors or context.graphql_document is None:
+            return
+        num_nodes = estimate_paginated_nodes(
+            schema=context.schema._schema,
+            document=context.graphql_document,
+            operation_name=context.operation_name,
+            variables=context.variables or {},
+        )
+        if num_nodes > MAX_PAGINATED_NODES:
+            raise GraphQLError(
+                f"Operation exceeds the limit of {MAX_PAGINATED_NODES:,} paginated nodes. "
+                "Reduce page sizes or split the operation."
+            )
+
+
+def estimate_paginated_nodes(
+    *,
+    schema: GraphQLSchema,
+    document: DocumentNode,
+    operation_name: Optional[str],
+    variables: Mapping[str, Any],
+) -> int:
+    """Estimate a validated operation, conservatively including conditional selections."""
+    operation = get_operation_ast(document, operation_name)
+    if operation is None:
+        return 0  # Execution reports an unknown or ambiguous operation.
+    values = {
+        definition.variable.name.value: value_from_ast_untyped(definition.default_value)
+        for definition in operation.variable_definitions or ()
+        if definition.default_value is not None
+    }
+    values.update(variables)
+    fragments = {
+        definition.name.value: definition
+        for definition in document.definitions
+        if isinstance(definition, FragmentDefinitionNode)
+    }
+    # Validation rules out cycles. Cache per-parent totals so repeated fragment
+    # spreads cannot make the estimator expand a shared subtree exponentially.
+    fragment_costs: dict[str, int] = {}
+
+    def count_nodes(*, selections: SelectionSetNode, parent: Optional[GraphQLNamedType]) -> int:
+        total = 0
+        for selection in selections.selections:
+            if isinstance(selection, FragmentSpreadNode):
+                name = selection.name.value
+                if name not in fragment_costs:
+                    fragment = fragments[name]
+                    fragment_costs[name] = count_nodes(
+                        selections=fragment.selection_set,
+                        parent=schema.get_type(fragment.type_condition.name.value),
+                    )
+                total += fragment_costs[name]
+            elif isinstance(selection, InlineFragmentNode):
+                condition = selection.type_condition
+                total += count_nodes(
+                    selections=selection.selection_set,
+                    parent=schema.get_type(condition.name.value) if condition else parent,
+                )
+            elif isinstance(selection, FieldNode) and isinstance(
+                parent, (GraphQLObjectType, GraphQLInterfaceType)
+            ):
+                field = parent.fields.get(selection.name.value)
+                if field is None:
+                    continue
+                children = 0
+                if selection.selection_set:
+                    children = count_nodes(
+                        selections=selection.selection_set, parent=get_named_type(field.type)
+                    )
+                if "first" in field.args:
+                    page_size = _get_page_size(selection=selection, values=values)
+                    total += page_size * (1 + children)
+                else:
+                    total += children
+        return total
+
+    return count_nodes(
+        selections=operation.selection_set, parent=schema.get_root_type(operation.operation)
+    )
+
+
+def _get_page_size(*, selection: FieldNode, values: dict[str, Any]) -> int:
+    for argument in selection.arguments or ():
+        if argument.name.value != "first":
+            continue
+        size = value_from_ast_untyped(argument.value, values)
+        if isinstance(size, float) and size.is_integer():
+            size = int(size)
+        # GraphQL coercion and the pagination extension report invalid sizes
+        # with their own messages and locations, so they count as empty here.
+        return size if type(size) is int and size > 0 else 0
+    return 0

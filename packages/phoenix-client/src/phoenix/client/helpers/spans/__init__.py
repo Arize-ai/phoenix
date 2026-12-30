@@ -2,7 +2,7 @@
 
 import random
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any, Sequence, cast
+from typing import TYPE_CHECKING, Any, Mapping, Sequence, cast
 
 from phoenix.client.__generated__ import v1
 
@@ -353,17 +353,16 @@ def dataframe_to_spans(df: "pd.DataFrame") -> list[Span]:
         if "events" in row:
             try:
                 events = row["events"]  # pyright: ignore
-                # Check if events is not null/nan using pandas-safe method
-                # pyright: ignore for pandas Series boolean operations
-                if events is not None and not pd.isna(events):  # pyright: ignore[reportGeneralTypeIssues,reportUnknownMemberType,reportUnknownArgumentType]
-                    if hasattr(events, "__len__"):  # pyright: ignore
-                        if len(events) > 0:  # pyright: ignore
-                            if isinstance(events, list):
-                                span["events"] = events
-                            else:
-                                span["events"] = list(events)  # pyright: ignore
-                    elif events:  # pyright: ignore[reportGeneralTypeIssues]
-                        span["events"] = [events]
+                if events is None or isinstance(events, (str, bytes, bytearray, memoryview)):
+                    pass
+                elif isinstance(events, Mapping):
+                    if events:
+                        span["events"] = [dict(events)]  # pyright: ignore[reportUnknownArgumentType]
+                elif hasattr(events, "__len__"):  # pyright: ignore[reportUnknownArgumentType]
+                    if len(events) > 0:  # pyright: ignore[reportUnknownArgumentType]
+                        span["events"] = list(events)  # pyright: ignore[reportUnknownArgumentType]
+                elif not pd.isna(events) and events:  # pyright: ignore[reportGeneralTypeIssues,reportUnknownMemberType,reportUnknownArgumentType]
+                    span["events"] = [events]
             except (ValueError, TypeError):
                 pass
 

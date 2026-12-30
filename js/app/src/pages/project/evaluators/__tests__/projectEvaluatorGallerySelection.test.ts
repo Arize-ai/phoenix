@@ -49,6 +49,7 @@ describe("getGalleryItemCreationPath", () => {
     copyCode: (id) => `copy-code/${id}`,
     copyDecision: (id) => `copy-decision/${id}`,
     attach: (id) => `attach/${id}`,
+    duplicate: ({ projectEvaluatorId }) => `duplicate/${projectEvaluatorId}`,
   };
   it.each([
     {

@@ -212,23 +212,29 @@ describe("toSavedDecisionVersion and fetchPlaygroundDecisionAsInstance", () => {
 
     mockFetchQuery.mockResolvedValueOnce({
       decision: {
-        id: "D1",
-        name: "triage",
         version: {
-          id: "DV1",
-          modelProvider: "TYPESAFE",
-          modelName: "jev-latest",
-          customProvider: null,
-          templateFormat: "F_STRING",
-          state: { __typename: "DecisionTextState", text: "Ticket: {ticket}" },
-          questions: [
-            {
-              __typename: "DecisionPredicateQuestion",
-              name: "urgent",
-              instructions: "Urgent?",
-              criteria: null,
+          __fragments: {
+            fetchPlaygroundDecision_decisionVersion: {
+              id: "DV1",
+              modelProvider: "TYPESAFE",
+              modelName: "jev-latest",
+              customProvider: null,
+              templateFormat: "F_STRING",
+              state: {
+                __typename: "DecisionTextState",
+                text: "Ticket: {ticket}",
+              },
+              questions: [
+                {
+                  __typename: "DecisionPredicateQuestion",
+                  name: "urgent",
+                  instructions: "Urgent?",
+                  criteria: null,
+                },
+              ],
+              decision: { id: "D1", name: "triage" },
             },
-          ],
+          },
         },
       },
     });

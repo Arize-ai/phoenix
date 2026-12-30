@@ -4,9 +4,9 @@ An agent skill for creating and running sandboxes on the Daytona platform.
 
 Agent skills are packages of instructions and reference files that a coding agent loads when a task needs them. They let an agent carry out a task correctly without a person explaining each step in the prompt.
 
-Daytona publishes one agent skill for creating and running sandboxes, with references and practical patterns for Daytona v2 and Daytona v0. Its entrypoint selects the version that a task uses, and each version has its own guide and reference files.
+Daytona publishes one agent skill for creating and running sandboxes, with references and practical patterns for each version of the platform. Its entrypoint leads an agent to the guide of the version that a task uses.
 
-Use the agent skill to give a coding agent the patterns for sandboxes without pasting the docs into its prompt. Install it once for each agent that works with sandboxes. An agent that cannot install skills can read the hosted entrypoint at [daytona.com/SKILL.md](https://www.daytona.com/SKILL.md) instead.
+Use the agent skill to give a coding agent the patterns for sandboxes without pasting the docs into its prompt. An agent that cannot install skills can read the hosted entrypoint at [daytona.com/SKILL.md](https://www.daytona.com/SKILL.md) instead. The agent then writes sandbox code that follows the documented patterns.
 
 ## Installation
 
@@ -63,7 +63,7 @@ The structure of a skill is the layout of its files: an entrypoint that an agent
 
 The structure of the agent skill is one entrypoint and one folder of references for each version. Each version folder holds a guide and the reference for each interface of that version.
 
-Read the guide of a version first, and open its references only for the details of one call. Keep the folders in place when you copy the skill, because the entrypoint links to the references by their relative paths.
+Read the guide of a version first, and open its references only for the details of one call. The agent then works from the right version without reading the others.
 
 ```text
 skills/daytona/

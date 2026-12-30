@@ -297,7 +297,7 @@ export type EvaluatorFn<ExampleType extends Record<string, unknown>> = (
 /**
  * The kind of the evaluation
  */
-export type EvaluationKind = "LLM" | "CODE";
+export type EvaluationKind = "LLM" | "CODE" | "DECISION";
 
 /**
  * The direction to optimize the numeric evaluation score

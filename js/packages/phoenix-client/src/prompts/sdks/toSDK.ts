@@ -85,6 +85,8 @@ export type ToSDKParams<
  *
  * @param params - The parameters to convert a prompt to an SDK's parameters
  * @returns The SDK's parameters
+ * @throws {PromptTemplateFormatError} If the prompt template can't be rendered
+ * with `variables`, such as when a variable the template reads is missing
  */
 export const toSDK = <
   SDK extends SupportedSDK,

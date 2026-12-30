@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<bc70a21f250c52b7c3ea9c4813b68db5>>
+ * @generated SignedSource<<dd9db6118ee5048e18bc6d27ab872ae8>>
  * @lightSyntaxTransform
  */
 
@@ -78,7 +78,13 @@ return {
     "selections": [
       {
         "alias": null,
-        "args": null,
+        "args": [
+          {
+            "kind": "Literal",
+            "name": "first",
+            "value": 1000
+          }
+        ],
         "concreteType": "AnnotationConfigConnection",
         "kind": "LinkedField",
         "name": "annotationConfigs",
@@ -204,17 +210,17 @@ return {
             "storageKey": null
           }
         ],
-        "storageKey": null
+        "storageKey": "annotationConfigs(first:1000)"
       }
     ]
   },
   "params": {
-    "cacheID": "09ee3d678254e0fc1fdc6ef9ffbc50d5",
+    "cacheID": "665f0fd19740474e8fce27ba128fdc0b",
     "id": null,
     "metadata": {},
     "name": "settingsAnnotationsPageLoaderQuery",
     "operationKind": "query",
-    "text": "query settingsAnnotationsPageLoaderQuery {\n  ...SettingsAnnotationsPageFragment\n}\n\nfragment AnnotationConfigTableFragment on Query {\n  annotationConfigs {\n    edges {\n      annotationConfig: node {\n        __typename\n        ... on CategoricalAnnotationConfig {\n          id\n          name\n          description\n          annotationType\n          optimizationDirection\n          values {\n            label\n            score\n          }\n        }\n        ... on ContinuousAnnotationConfig {\n          id\n          name\n          description\n          annotationType\n          optimizationDirection\n          upperBound\n          lowerBound\n        }\n        ... on FreeformAnnotationConfig {\n          id\n          name\n          description\n          annotationType\n          optimizationDirection\n          threshold\n        }\n        ... on Node {\n          __isNode: __typename\n          id\n        }\n      }\n    }\n  }\n}\n\nfragment SettingsAnnotationsPageFragment on Query {\n  ...AnnotationConfigTableFragment\n}\n"
+    "text": "query settingsAnnotationsPageLoaderQuery {\n  ...SettingsAnnotationsPageFragment\n}\n\nfragment AnnotationConfigTableFragment on Query {\n  annotationConfigs(first: 1000) {\n    edges {\n      annotationConfig: node {\n        __typename\n        ... on CategoricalAnnotationConfig {\n          id\n          name\n          description\n          annotationType\n          optimizationDirection\n          values {\n            label\n            score\n          }\n        }\n        ... on ContinuousAnnotationConfig {\n          id\n          name\n          description\n          annotationType\n          optimizationDirection\n          upperBound\n          lowerBound\n        }\n        ... on FreeformAnnotationConfig {\n          id\n          name\n          description\n          annotationType\n          optimizationDirection\n          threshold\n        }\n        ... on Node {\n          __isNode: __typename\n          id\n        }\n      }\n    }\n  }\n}\n\nfragment SettingsAnnotationsPageFragment on Query {\n  ...AnnotationConfigTableFragment\n}\n"
   }
 };
 })();

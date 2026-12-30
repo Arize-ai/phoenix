@@ -49,6 +49,7 @@ class DatasetExperimentsNodeNode(BaseModel):
         "OAuth2Grant",
         "Project",
         "ProjectEvaluator",
+        "ProjectEvaluatorEvaluation",
         "ProjectSession",
         "ProjectSessionAnnotation",
         "ProjectTraceRetentionPolicy",

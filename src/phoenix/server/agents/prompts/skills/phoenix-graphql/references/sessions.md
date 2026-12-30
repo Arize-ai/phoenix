@@ -15,7 +15,7 @@ A session groups the traces of one multi-turn conversation.
 - `tokenUsage { prompt completion total }` — each is a `Float`
 - `costSummary { total { cost tokens } prompt { cost tokens } completion { cost tokens } }`, `costDetailSummaryEntries`
 - `traceLatencyMsQuantile(probability: Float!)` — the percentile field (not `latency`)
-- `traces(first, after)` — forward-only; `first` is effectively required. Summarize each turn via the trace's `rootSpan { name input { truncatedValue } output { truncatedValue } }`.
+- `traces(first, after)`. Summarize each turn via the trace's `rootSpan { name input { truncatedValue } output { truncatedValue } }`.
 - `sessionAnnotations { name label score }`, `sessionAnnotationSummaries(filter)`
 
 ## Example

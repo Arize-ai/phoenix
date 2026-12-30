@@ -1,0 +1,100 @@
+---
+title: "12.18.2026: Python Gemini Decision Models"
+description: "Judge Python classification evaluators with Google's gemini-decision-1, pick from a larger playground model catalog, and request project costs from the REST API."
+---
+
+Python classification evaluators can now use Google's `gemini-decision-1` as the judge. This bundle also adds dozens of models to the playground, safer template rendering, and opt-in costs on the project REST routes.
+
+# Gemini Decision Models in Python
+
+December 16, 2026
+
+**Available in arize-phoenix-evals 5.1.0+**
+
+Pass `DecisionModel(provider="google", model="gemini-decision-1")` to any Python classification evaluator, including the built-in ones and multi-criteria evaluators. The model picks a label directly and returns a probability for each label.
+
+- **Same interface as other decision models**: use it wherever you use an OpenAI or TypeSafe decision model.
+- **Safety blocks become refusals**: when Gemini blocks a request, every criterion records a `refusal` failure instead of raising.
+- **Requires `google-genai` 3.2 or newer**. Set `GEMINI_API_KEY` or `GOOGLE_API_KEY`, or pass `api_key`.
+
+```python
+from phoenix.evals import ClassificationEvaluator, DecisionModel
+
+relevance = ClassificationEvaluator(
+    name="relevance",
+    llm=DecisionModel(provider="google", model="gemini-decision-1"),
+    prompt_template="Question: {question}\nReference: {reference}\nIs the reference relevant?",
+    choices={"relevant": 1.0, "irrelevant": 0.0},
+)
+
+scores = relevance.evaluate(
+    {
+        "question": "Where is the Eiffel Tower?",
+        "reference": "The Eiffel Tower is in Paris, France.",
+    }
+)
+```
+
+<CardGroup cols={2}>
+  <Card title="Configure the Decision Model" icon="gear" href="/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model#google-gemini-decision-adapter">
+    Provider setup for Python and TypeScript
+  </Card>
+  <Card title="Decision as a Judge" icon="scale-balanced" href="/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge">
+    When to use a decision model
+  </Card>
+</CardGroup>
+
+# More Playground and PXI Models
+
+December 15, 2026
+
+**Available in arize-phoenix 23.1.0+**
+
+The playground and PXI share a larger built-in model catalog.
+
+- **Amazon Bedrock**: GPT-6, Grok 4.7, GLM 5.4, Kimi K3.1, Qwen3, Mistral, Nemotron, Gemma 3, and Palmyra models.
+- **Fireworks AI and Together AI**: Kimi K3.1 Pro, GLM-5.3, Qwen4 Max, MiniMax M3, Muse Spark Open, DeepSeek V4.1 Flash, and more.
+- **Direct providers**: Grok 4.7 on xAI, DeepSeek V4 Pro, MiniMax M4 Highspeed, Gemma 4 on Google, and `chat-latest` on OpenAI.
+
+# Safer Template Rendering
+
+December 17, 2026
+
+**Available in arize-phoenix 23.1.0+, arize-phoenix-evals 5.1.1+, and arize-phoenix-client 5.1.0+ (Python)**
+
+Prompt templates in the playground, evaluators, and the Python SDKs now read only data from their variables.
+
+- **F-string fields read data only**: fields such as `{user.name}` and `{items[0]}` still render, but positional fields, names that start with an underscore, and lookups that reach functions, classes, or modules raise an error. In Python evals and the Python client, `{user.name}` now also reads the `name` key of a dict.
+- **Mustache partials render as empty text**: a `{{> name}}` tag no longer loads a file.
+- **Render limits**: the server stops a render at 10,000,000 characters, rejects f-string widths and precisions above 1,000, and rejects mustache sections nested more than 100 levels deep.
+
+# REST API: Project Costs
+
+December 16, 2026
+
+**Available in arize-phoenix 23.1.0+**
+
+`GET /v1/projects` and `GET /v1/projects/{project_identifier}` return each project's prompt, completion, and total cost and token counts when you pass `include_cost=true`. Pass `include_cost_details=true` to also get the breakdown by token type.
+
+<CardGroup cols={2}>
+  <Card title="Projects" icon="code" href="/docs/phoenix/sdk-api-reference/rest-api/api-reference/projects">
+    REST reference
+  </Card>
+</CardGroup>
+
+# Additional Improvements
+
+December 15 to December 18, 2026
+
+**Available in arize-phoenix 23.1.0–23.2.0, arize-phoenix-client 5.1.0–5.1.1, arize-phoenix-evals 5.1.0–5.1.2, arize-phoenix-otel 0.17.4, and @arizeai/phoenix-client 8.2.1**
+
+- **GraphQL connections require `first`**: every list field in the GraphQL API takes a required `first` of at most 1000 and pages forward with `after`.
+- **User management is off when authentication is off**: the user list, create, and delete REST routes return 403.
+- **Retries in Python evals**: pass `max_retries` to an OpenAI, Azure OpenAI, or Anthropic `LLM` to override the default of no SDK retries.
+- **Python mustache prompts insert variable values verbatim**, even when a value contains another placeholder or ends in a backslash.
+- **`getPrompt` in TypeScript finds a prompt by `promptId`** instead of returning `null`.
+- **Experiment JSON and CSV downloads work for any experiment name**, including names with non-Latin characters, quotes, or slashes.
+- **Re-running a multi-criteria evaluator in Python clears old per-criterion scores** when every row fails.
+- **Nested ATIF subagents stay in their parent trace** when the Python client imports trajectories from several files.
+- **Python OTel honors `BatchSpanProcessor` options**, keeps IPv6 brackets in gRPC endpoints, accepts collector endpoints without a scheme, and treats empty environment variables as unset.
+- **Project metrics refresh after you clear a project's data**, and evaluator lists keep loading when an evaluator is deleted mid-request.

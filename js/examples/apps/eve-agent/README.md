@@ -9,7 +9,7 @@ spans (Eve's workflow-engine internals are filtered out). Every turn then
 lands in Phoenix as one clean trace: the `ai.eve.turn` root, each model step,
 and the [`get_weather`](./agent/tools/get_weather.ts) tool call.
 
-See the [Vercel Eve integration docs](https://arize.com/docs/phoenix/integrations/typescript/vercel/eve-tracing)
+See the [Vercel Eve integration docs](https://arize.com/docs/phoenix/integrations/agent-frameworks/vercel)
 for a full walkthrough of reading Eve traces in Phoenix.
 
 ## Prerequisites

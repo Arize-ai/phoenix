@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<1e11e29619edc5cbc3a2151cfeba0ee1>>
+ * @generated SignedSource<<019bab71e9c26864a1f462dbb3d25c2d>>
  * @lightSyntaxTransform
  */
 
@@ -101,6 +101,11 @@ v2 = [
     "kind": "Variable",
     "name": "filterIds",
     "variableName": "experimentIds"
+  },
+  {
+    "kind": "Literal",
+    "name": "first",
+    "value": 1000
   },
   {
     "kind": "Literal",
@@ -706,16 +711,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "01d52c08609aae5122a94066195d001e",
+    "cacheID": "f9cb42c23bccb688c15b72a2b8964582",
     "id": null,
     "metadata": {},
     "name": "ExperimentCompareSlideoverQuery",
     "operationKind": "query",
-    "text": "query ExperimentCompareSlideoverQuery(\n  $datasetId: ID!\n  $experimentIds: [ID!]!\n) {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      experiments(filterIds: $experimentIds, includeEphemeral: true) {\n        edges {\n          experiment: node {\n            id\n            name\n            sequenceNumber\n            repetitions\n            metadata\n            ...decisionRunOutput_experiment\n            datasetVersion {\n              id\n            }\n            annotationSummaries {\n              annotationName\n              minScore\n              maxScore\n            }\n          }\n        }\n      }\n      datasetEvaluators(first: 100) {\n        edges {\n          node {\n            name\n            outputConfigs {\n              __typename\n              ... on CategoricalAnnotationConfig {\n                name\n                optimizationDirection\n                values {\n                  label\n                  score\n                }\n              }\n              ... on ContinuousAnnotationConfig {\n                name\n                optimizationDirection\n                lowerBound\n                upperBound\n              }\n              ... on FreeformAnnotationConfig {\n                name\n                optimizationDirection\n                threshold\n                lowerBound\n                upperBound\n              }\n              ... on Node {\n                __isNode: __typename\n                id\n              }\n            }\n            id\n          }\n        }\n      }\n    }\n    id\n  }\n}\n\nfragment decisionRunOutput_experiment on Experiment {\n  job {\n    taskConfig {\n      __typename\n      ... on DecisionTaskConfig {\n        questions {\n          __typename\n          ... on DecisionPredicateQuestion {\n            name\n            instructions\n            criteria {\n              true\n              false\n            }\n          }\n          ... on DecisionChoiceQuestion {\n            name\n            instructions\n            choices {\n              value\n              description\n            }\n          }\n          ... on DecisionScaleQuestion {\n            name\n            instructions\n            levels {\n              label\n              description\n            }\n          }\n        }\n      }\n      ... on Node {\n        __isNode: __typename\n        id\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query ExperimentCompareSlideoverQuery(\n  $datasetId: ID!\n  $experimentIds: [ID!]!\n) {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      experiments(first: 1000, filterIds: $experimentIds, includeEphemeral: true) {\n        edges {\n          experiment: node {\n            id\n            name\n            sequenceNumber\n            repetitions\n            metadata\n            ...decisionRunOutput_experiment\n            datasetVersion {\n              id\n            }\n            annotationSummaries {\n              annotationName\n              minScore\n              maxScore\n            }\n          }\n        }\n      }\n      datasetEvaluators(first: 100) {\n        edges {\n          node {\n            name\n            outputConfigs {\n              __typename\n              ... on CategoricalAnnotationConfig {\n                name\n                optimizationDirection\n                values {\n                  label\n                  score\n                }\n              }\n              ... on ContinuousAnnotationConfig {\n                name\n                optimizationDirection\n                lowerBound\n                upperBound\n              }\n              ... on FreeformAnnotationConfig {\n                name\n                optimizationDirection\n                threshold\n                lowerBound\n                upperBound\n              }\n              ... on Node {\n                __isNode: __typename\n                id\n              }\n            }\n            id\n          }\n        }\n      }\n    }\n    id\n  }\n}\n\nfragment decisionRunOutput_experiment on Experiment {\n  job {\n    taskConfig {\n      __typename\n      ... on DecisionTaskConfig {\n        questions {\n          __typename\n          ... on DecisionPredicateQuestion {\n            name\n            instructions\n            criteria {\n              true\n              false\n            }\n          }\n          ... on DecisionChoiceQuestion {\n            name\n            instructions\n            choices {\n              value\n              description\n            }\n          }\n          ... on DecisionScaleQuestion {\n            name\n            instructions\n            levels {\n              label\n              description\n            }\n          }\n        }\n      }\n      ... on Node {\n        __isNode: __typename\n        id\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "827fb49672a0c616be813365990a3054";
+(node as any).hash = "c64b88eeeee540cddb691d5909dfee37";
 
 export default node;

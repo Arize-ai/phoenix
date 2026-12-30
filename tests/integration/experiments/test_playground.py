@@ -117,7 +117,7 @@ query GetExperiment($id: ID!) {
                                 }
                             }
                         }
-                        annotations {
+                        annotations(first: 50) {
                             edges {
                                 node {
                                     id

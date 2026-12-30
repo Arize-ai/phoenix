@@ -77,6 +77,9 @@ func (s *Images) BuildAndWait(ctx context.Context, builder *ImageBuilder, opts *
 
 BuildAndWait builds an image and waits until ready, raising
 ImageBuildFailedError with the image ID and recorded error on failure.
+A build that waits for a builder is queued, then pending; when no builder
+takes it within its CreateTimeout the server fails it, and the wait returns
+ImageBuildTimeoutError with Reason "queue_timed_out".
 An exhausted Timeout returns ImageBuildTimeoutError with the image ID (the
 build keeps running); it matches ErrRequestTimeout. A suspended organization
 (ErrOrgSuspended) or a project at its monthly budget (ErrProjectBudgetExceeded)
@@ -413,6 +416,14 @@ type BuildImageOptions struct {
 	Region string
 	// CPUArch selects amd64 or arm64; empty uses the server default.
 	CPUArch CPUArch
+	// CreateTimeout is how long a Dockerfile build may wait for a builder
+	// before the server fails the image with the error queue_timed_out (a wait
+	// then returns *ImageBuildTimeoutError with Reason "queue_timed_out"). Nil
+	// omits it and keeps the server default; WaitForever selects the server
+	// maximum; otherwise whole seconds (0 returns ErrBadRequest before a request).
+	// A short one is the fail-fast choice for callers that fail over to
+	// another region.
+	CreateTimeout *time.Duration
 }
 ```
 
@@ -747,8 +758,15 @@ type Image struct {
 	CreatedAt time.Time
 	// UpdatedAt is the last update time.
 	UpdatedAt time.Time
-	// Error is the recorded build failure.
+	// Error is the recorded build failure; "queue_timed_out" when no
+	// builder took the build within its CreateTimeout.
 	Error string
+	// BuildStartedAt is when a builder took the build; zero while queued or
+	// when unreported.
+	BuildStartedAt time.Time
+	// QueueWait is how long the build waited for a builder, measured once a
+	// builder took it; nil while queued or when unreported.
+	QueueWait *time.Duration
 	// ExpiresAt is zero when expiry is unreported.
 	ExpiresAt time.Time
 	// LayerCount is nil when unreported.
@@ -943,7 +961,7 @@ if err != nil {
 fmt.Print(dockerfile)
 // Output:
 // FROM python:3.13-slim
-// RUN python -m pip install 'requests>=2'
+// RUN python -m pip install -- 'requests>=2'
 // ENV APP_MODE="production"
 // WORKDIR /app
 // CMD ["python", "app.py"]
@@ -953,7 +971,7 @@ Output:
 
 ```text
 FROM python:3.13-slim
-RUN python -m pip install 'requests>=2'
+RUN python -m pip install -- 'requests>=2'
 ENV APP_MODE="production"
 WORKDIR /app
 CMD ["python", "app.py"]
@@ -1080,9 +1098,11 @@ and values invalid under Env's rules fail compilation with ErrBadRequest.
 func (b *ImageBuilder) PipInstall(packages ...string) *ImageBuilder
 ```
 
-PipInstall adds python -m pip install with POSIX-shell-quoted packages.
-At least one nonblank package is required; pip options can be written with
-RunCommands. Invalid input fails compilation with ErrBadRequest.
+PipInstall adds python -m pip install -- with POSIX-shell-quoted packages.
+The -- ends pip's option list, so every package is parsed as a requirement,
+one beginning with - included. At least one nonblank package is required;
+pip options can be written with RunCommands. Invalid input fails
+compilation with ErrBadRequest.
 
 #### ImageBuilder.PipInstallFromRequirements
 
@@ -1254,7 +1274,10 @@ ImageStatus is an image's build status; future values map to ImageStatusUnknown.
 const (
 	// ImageStatusUnknown identifies a future server status.
 	ImageStatusUnknown ImageStatus = "unknown"
-	// ImageStatusPending means the build is queued.
+	// ImageStatusQueued means the build waits for a builder; CreateTimeout
+	// bounds that wait.
+	ImageStatusQueued ImageStatus = "queued"
+	// ImageStatusPending means the build is accepted and not yet running.
 	ImageStatusPending ImageStatus = "pending"
 	// ImageStatusBuilding means the build is running.
 	ImageStatusBuilding ImageStatus = "building"

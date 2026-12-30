@@ -1014,7 +1014,7 @@ def _get_gql_spans(
     *fields: str,
 ) -> dict[_ProjectName, list[dict[str, Any]]]:
     out = "name spans(first:1000){edges{node{" + " ".join(fields) + "}}}"
-    query = "query{projects{edges{node{" + out + "}}}}"
+    query = "query{projects(first:50){edges{node{" + out + "}}}}"
     resp_dict, headers = _gql(app, auth, query=query)
     assert not resp_dict.get("errors")
     assert not headers.get("set-cookie")
@@ -2539,8 +2539,9 @@ _SESSION_ONLY_CREDENTIAL_ISSUANCE_OPERATIONS = frozenset(
 
 # Endpoints that refuse to act when authentication is disabled, returning 403.
 #
-# These issue credentials. Without authentication Phoenix has no notion of identity, so
-# minting an API key would hand a durable bearer token to an anonymous caller. They still
+# These issue credentials or manage users. Without authentication Phoenix has no notion of
+# identity, so minting an API key would hand a durable bearer token to an anonymous caller,
+# and user accounts would have no one to authenticate as. They still
 # appear in the registries above, so that the role matrix covers them when authentication
 # IS enabled, but a no-auth app must reject them regardless of the status code recorded
 # there.
@@ -2553,6 +2554,9 @@ _AUTH_REQUIRED_ENDPOINTS = frozenset(
         ("GET", "v1/system/api_keys"),
         ("POST", "v1/system/api_keys"),
         ("DELETE", "v1/system/api_keys/fake-id-{}"),
+        ("GET", "v1/users"),
+        ("POST", "v1/users"),
+        ("DELETE", "v1/users/fake-id-{}"),
     }
 )
 

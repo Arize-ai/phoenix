@@ -3,7 +3,7 @@ import type { EditorView } from "@uiw/react-codemirror";
 import { describe, expect, it } from "vitest";
 
 import { materializeEvaluatorContext } from "@phoenix/components/evaluators/evaluatorContext";
-import type { ProjectEvaluatorRecordKind } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import type { ProjectEvaluatorRecordKind } from "@phoenix/types";
 
 import {
   findOpenTemplateVariable,

@@ -9,9 +9,12 @@
 - [MacReservation](#macreservation)
 - [MacReservationBatch](#macreservationbatch)
 - [MacReservationEndReason](#macreservationendreason)
+- [MacReservationFeature](#macreservationfeature)
 - [MacReservationOrigin](#macreservationorigin)
+- [MacReservationSoftware](#macreservationsoftware)
 - [MacReservationStatus](#macreservationstatus)
 - [RenewReservationOptions](#renewreservationoptions)
+- [UpdateReservationOptions](#updatereservationoptions)
 
 ## Reservations
 
@@ -163,7 +166,7 @@ for reservation, err := range client.Reservations().ListAll(context.Background()
 func (s *Reservations) Renew(ctx context.Context, id string, opts *RenewReservationOptions) (*MacReservation, error)
 ```
 
-Renew pays for the reservation's next period. Reuse an explicit idempotency
+Renew adds paid periods up to the region's limit in the Mac catalog. Reuse an explicit idempotency
 key with identical input after a lost response to avoid paying twice.
 ErrLimitExceeded reports the organization's reservation limit.
 
@@ -224,6 +227,17 @@ if err != nil {
 fmt.Println(reservation.AutoRenew, reservation.PeriodEnd)
 ```
 
+#### Reservations.UpdateWithOptions
+
+```go
+func (s *Reservations) UpdateWithOptions(
+	ctx context.Context, id string, opts UpdateReservationOptions,
+) (*MacReservation, error)
+```
+
+UpdateWithOptions changes one or both renewal settings. At least one
+setting must be supplied. A reservation that is no longer live returns ErrConflict.
+
 ## CreateReservationOptions
 
 ```go
@@ -233,6 +247,16 @@ type CreateReservationOptions struct {
 	Model string
 	// AutoRenew overrides the organization's setting; nil uses that setting.
 	AutoRenew *bool
+	// AutoRenewWhenEmpty renews an empty Mac when AutoRenew is on. Nil uses the server default (false).
+	AutoRenewWhenEmpty *bool
+	// Periods is the number of periods to buy, up to the region's MaxReservationPeriods. Zero buys one.
+	Periods int
+	// TermDays buys one term instead of periods: 1 (24 hours) or 30 (30 days),
+	// the terms the catalog prices (MacPrice.TermPrices). Automatic renewal then
+	// adds one term of the same length. Zero omits it; any other value is
+	// ErrBadRequest before the request. Leave Periods zero with TermDays; the
+	// API refuses both, and decides which terms a model sells.
+	TermDays int
 	// IdempotencyKey is reused on retries to avoid buying a second Mac.
 	// Empty generates a fresh key for this call.
 	IdempotencyKey string
@@ -249,6 +273,13 @@ type CreateReservationsBulkOptions struct {
 	Model string
 	// AutoRenew overrides the organization's setting; nil uses that setting.
 	AutoRenew *bool
+	// AutoRenewWhenEmpty renews each empty Mac when AutoRenew is on. Nil uses the server default (false).
+	AutoRenewWhenEmpty *bool
+	// Periods is the number of periods per Mac, up to the region's MaxReservationPeriods. Zero buys one.
+	Periods int
+	// TermDays buys one term per Mac instead of periods, as in
+	// CreateReservationOptions.TermDays. Zero omits it.
+	TermDays int
 	// IdempotencyKey avoids another purchase on retry; empty generates a key.
 	IdempotencyKey string
 	// MinCount is the fewest Macs to accept, from 1 to count; zero requires count.
@@ -285,6 +316,9 @@ type MacReservation struct {
 	Region string
 	// AutoRenew reports whether the reservation renews automatically.
 	AutoRenew bool
+	// AutoRenewWhenEmpty reports whether auto-renew also applies when no sandbox
+	// uses the Mac. Nil means the API did not report the setting.
+	AutoRenewWhenEmpty *bool
 	// SlotsUsed counts occupied sandbox slots.
 	SlotsUsed int64
 	// Model is the model slug, or empty when unreported.
@@ -293,7 +327,7 @@ type MacReservation struct {
 	Capacity *MacResources
 	// ResourcesUsed is the current resource usage.
 	ResourcesUsed MacResources
-	// PeriodN is the server's billing-period number.
+	// PeriodN counts confirmed charges, starting at one for the purchase.
 	PeriodN int64
 	// Period is the billing-period duration.
 	Period time.Duration
@@ -303,9 +337,9 @@ type MacReservation struct {
 	ActivatedAt time.Time
 	// PendingMacStartedAt is when Mac assignment began.
 	PendingMacStartedAt time.Time
-	// PeriodStartedAt is when the current period began.
+	// PeriodStartedAt is when the first paid period began.
 	PeriodStartedAt time.Time
-	// PeriodEnd is when the current period ends.
+	// PeriodEnd is when all purchased time ends unless renewed.
 	PeriodEnd time.Time
 	// ReissuedAt is the latest reissue timestamp.
 	ReissuedAt time.Time
@@ -327,6 +361,16 @@ type MacReservation struct {
 	Origin MacReservationOrigin
 	// RawOrigin preserves the server origin verbatim.
 	RawOrigin string
+	// TermDays is the term length in days (1 or 30) the reservation was
+	// bought with; automatic renewal adds one term of this length. Zero for a
+	// reservation bought with periods.
+	TermDays int64
+	// Software is the software on the reservation's Mac and the create options it
+	// supports, which can differ between the Macs of one organization. Nil when
+	// the reservation is not active, when its Mac is offline, and when the API
+	// does not report it. A Mac that has just stopped reporting can still show its
+	// last report.
+	Software *MacReservationSoftware
 }
 ```
 
@@ -375,6 +419,37 @@ const (
 )
 ```
 
+## MacReservationFeature
+
+```go
+type MacReservationFeature string
+```
+
+MacReservationFeature is a create option that needs support from the reservation's Mac.
+
+```go
+const (
+	// MacReservationFeatureUnknown indicates an unrecognized entry of RawFeatures.
+	MacReservationFeatureUnknown MacReservationFeature = "unknown"
+	// MacReservationFeatureNetworkPolicy limits a sandbox's outbound network access with a network policy.
+	MacReservationFeatureNetworkPolicy MacReservationFeature = "network_policy"
+	// MacReservationFeatureOutboundProxy sends a sandbox's outbound traffic through your proxy.
+	MacReservationFeatureOutboundProxy MacReservationFeature = "outbound_proxy"
+	// MacReservationFeatureOutboundProxyCredentials signs in to that proxy with the credentials in a secret.
+	MacReservationFeatureOutboundProxyCredentials MacReservationFeature = "outbound_proxy_credentials"
+	// MacReservationFeatureOutboundProxyIdentity sends the sandbox's identity token to that proxy.
+	MacReservationFeatureOutboundProxyIdentity MacReservationFeature = "outbound_proxy_identity"
+	// MacReservationFeaturePassthroughDomains relays TLS connections to passthrough domains without decrypting them.
+	MacReservationFeaturePassthroughDomains MacReservationFeature = "passthrough_domains"
+	// MacReservationFeatureIdentityTokens adds identity tokens to a sandbox's requests.
+	MacReservationFeatureIdentityTokens MacReservationFeature = "identity_tokens"
+	// MacReservationFeatureIdentityFetch lets a sandbox fetch its own identity tokens.
+	MacReservationFeatureIdentityFetch MacReservationFeature = "identity_fetch"
+	// MacReservationFeatureCACertificates trusts your own certificate authorities in a sandbox.
+	MacReservationFeatureCACertificates MacReservationFeature = "ca_certificates"
+)
+```
+
 ## MacReservationOrigin
 
 ```go
@@ -393,6 +468,30 @@ const (
 	MacReservationOriginAuto MacReservationOrigin = "auto"
 )
 ```
+
+## MacReservationSoftware
+
+```go
+type MacReservationSoftware struct {
+	// Version is the Daytona release the software belongs to, or empty when
+	// unreported. Builds between two releases report the same version; BuildSHA
+	// tells them apart.
+	Version string
+	// BuildSHA is the build identifier, or empty when unreported.
+	BuildSHA string
+	// BuiltAt is when the software was built, or zero when unknown.
+	BuiltAt time.Time
+	// Features lists the create options this Mac supports. A create that names
+	// the reservation and uses one that is not listed is refused. A listed option
+	// does not mean that the Mac can take another sandbox now.
+	Features []MacReservationFeature
+	// RawFeatures preserves the server's options verbatim, in the same order.
+	RawFeatures []string
+}
+```
+
+MacReservationSoftware is the software on a reservation's Mac, as the Mac last
+reported it.
 
 ## MacReservationStatus
 
@@ -425,10 +524,26 @@ const (
 
 ```go
 type RenewReservationOptions struct {
-	// IdempotencyKey avoids paying for another period on retry.
+	// IdempotencyKey and Periods must match on retries to avoid paying twice.
 	// Empty generates a fresh key for this call.
 	IdempotencyKey string
+	// Periods is the number of periods to add, up to the region's MaxReservationPeriods. Zero adds one.
+	Periods int
 }
 ```
 
-RenewReservationOptions controls safe retries of a billed renewal.
+RenewReservationOptions controls the number of periods and safe retries of a billed renewal.
+
+## UpdateReservationOptions
+
+```go
+type UpdateReservationOptions struct {
+	// AutoRenew controls automatic renewal. Nil leaves it unchanged.
+	AutoRenew *bool
+	// AutoRenewWhenEmpty controls whether auto-renew applies when no sandbox
+	// uses the Mac. Nil leaves it unchanged.
+	AutoRenewWhenEmpty *bool
+}
+```
+
+UpdateReservationOptions changes one or both renewal settings.

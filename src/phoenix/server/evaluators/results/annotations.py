@@ -107,6 +107,29 @@ EVALUATOR_RESULT_LEVELS: Mapping[str, EvaluatorResultLevel] = {
 }
 
 
+def project_annotation_rows(
+    *columns: Any,
+    project_rowid: int,
+    evaluation_target: str,
+    annotation_names: Sequence[str],
+) -> Select[Any]:
+    """Select the annotation rows under the names on the evaluated project's targets."""
+    level = EVALUATOR_RESULT_LEVELS.get(evaluation_target)
+    if level is None:
+        raise BadRequest(f"Unsupported evaluation target: {evaluation_target}")
+    stmt = select(*columns).join_from(
+        level.annotation, level.entity, onclause=level.annotation_onclause
+    )
+    if level.joins_trace:
+        stmt = stmt.join_from(
+            level.entity, models.Trace, onclause=models.Span.trace_rowid == models.Trace.id
+        )
+    return stmt.where(
+        level.project_col == project_rowid,
+        level.annotation.name.in_(annotation_names),
+    )
+
+
 def evaluator_annotation_rows(
     *columns: Any,
     project_rowid: int,
@@ -115,23 +138,16 @@ def evaluator_annotation_rows(
     time_range: TimeWindow,
 ) -> Select[Any]:
     """Select annotation rows within the evaluated project's target time range."""
-    level = EVALUATOR_RESULT_LEVELS.get(evaluation_target)
-    if level is None:
-        raise BadRequest(f"Unsupported evaluation target: {evaluation_target}")
     if time_range.start is None:
         raise BadRequest("Start time is required")
-    stmt = select(*columns).join_from(
-        level.annotation, level.entity, onclause=level.annotation_onclause
+    stmt = project_annotation_rows(
+        *columns,
+        project_rowid=project_rowid,
+        evaluation_target=evaluation_target,
+        annotation_names=annotation_names,
     )
-    if level.joins_trace:
-        stmt = stmt.join_from(
-            level.entity, models.Trace, onclause=models.Span.trace_rowid == models.Trace.id
-        )
-    stmt = (
-        stmt.where(level.project_col == project_rowid)
-        .where(level.annotation.name.in_(annotation_names))
-        .where(time_range.start <= level.time_col)
-    )
+    level = EVALUATOR_RESULT_LEVELS[evaluation_target]
+    stmt = stmt.where(time_range.start <= level.time_col)
     if time_range.end:
         stmt = stmt.where(level.time_col < time_range.end)
     return stmt

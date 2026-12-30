@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<939125c03fc510c3cc13d32b6ca074e2>>
+ * @generated SignedSource<<f086945666afe52177f90dcf5c6b18c7>>
  * @lightSyntaxTransform
  */
 
@@ -53,7 +53,13 @@ return {
   "selections": [
     {
       "alias": null,
-      "args": null,
+      "args": [
+        {
+          "kind": "Literal",
+          "name": "first",
+          "value": 1000
+        }
+      ],
       "concreteType": "ProjectTraceRetentionPolicyConnection",
       "kind": "LinkedField",
       "name": "projectTraceRetentionPolicies",
@@ -139,7 +145,7 @@ return {
           "storageKey": null
         }
       ],
-      "storageKey": null
+      "storageKey": "projectTraceRetentionPolicies(first:1000)"
     }
   ],
   "type": "Query",
@@ -147,6 +153,6 @@ return {
 };
 })();
 
-(node as any).hash = "319a452afbbe089cfba02eaf9722b595";
+(node as any).hash = "4d4e4781776ed89c9a8c461d7ec4b616";
 
 export default node;

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useLocation, useParams, useResolvedPath } from "react-router";
 
+import type { EvaluatorDuplicateKind } from "@phoenix/components/evaluators/evaluatorDuplicate";
 import {
   PROJECT_EVALUATOR_COMPARE_PARAM,
   PROJECT_EVALUATOR_COMPARE_SELECTION_PARAM,
@@ -9,7 +10,11 @@ import {
 } from "@phoenix/constants/searchParams";
 import { useProjectRootPath } from "@phoenix/hooks/useProjectRootPath";
 import type { EvaluatorCategory } from "@phoenix/pages/project/evaluators/__generated__/projectEvaluatorTemplatesQuery.graphql";
-import { withSearchParams } from "@phoenix/utils/urlUtils";
+import {
+  getSessionDetailsPath,
+  getTraceDetailsPath,
+  withSearchParams,
+} from "@phoenix/utils/urlUtils";
 
 const projectEvaluatorsPath = (projectRootPath: string) =>
   `${projectRootPath}/evaluators`;
@@ -24,6 +29,45 @@ export const newLlmProjectEvaluatorPath = (projectRootPath: string) =>
 export const newCodeProjectEvaluatorPath = (projectRootPath: string) =>
   `${projectEvaluatorsPath(projectRootPath)}/new/code`;
 
+/** Where a duplicate of a project evaluator, as `kind`, is created under its project's evaluators. */
+function getDuplicateProjectEvaluatorSegment({
+  projectEvaluatorId,
+  kind,
+}: {
+  projectEvaluatorId: string;
+  kind: EvaluatorDuplicateKind;
+}): string {
+  return `duplicate/${encodeURIComponent(projectEvaluatorId)}/${kind.toLowerCase()}`;
+}
+
+/** The duplicate slideover over a project's evaluator list. */
+export const duplicateProjectEvaluatorPath = ({
+  projectRootPath,
+  projectEvaluatorId,
+  kind,
+}: {
+  projectRootPath: string;
+  projectEvaluatorId: string;
+  kind: EvaluatorDuplicateKind;
+}) =>
+  `${projectEvaluatorsPath(projectRootPath)}/new/${getDuplicateProjectEvaluatorSegment(
+    { projectEvaluatorId, kind }
+  )}`;
+
+/** The kind a duplicate route's `duplicateKind` segment names; null for any other segment. */
+export function parseDuplicateKindSegment(
+  segment: string | undefined
+): EvaluatorDuplicateKind | null {
+  switch (segment) {
+    case "llm":
+      return "LLM";
+    case "decision":
+      return "DECISION";
+    default:
+      return null;
+  }
+}
+
 export type ProjectEvaluatorCreationPaths = {
   newLlm: string;
   newCode: string;
@@ -33,6 +77,10 @@ export type ProjectEvaluatorCreationPaths = {
   copyCode: (evaluatorId: string) => string;
   copyDecision: (evaluatorId: string) => string;
   attach: (evaluatorId: string) => string;
+  duplicate: (args: {
+    projectEvaluatorId: string;
+    kind: EvaluatorDuplicateKind;
+  }) => string;
 };
 
 /**
@@ -42,12 +90,18 @@ export type ProjectEvaluatorCreationPaths = {
  */
 export const PROJECT_EVALUATOR_TABS = [
   "overview",
-  "versions",
-  "traces",
+  "evaluations",
   "metrics",
+  "traces",
+  "versions",
 ] as const;
 
 export type ProjectEvaluatorTab = (typeof PROJECT_EVALUATOR_TABS)[number];
+
+/** The evaluated trace or session an evaluation links to. */
+export type ProjectEvaluatorEvaluationTargetLink =
+  | { kind: "trace"; traceId: string; spanNodeId?: string }
+  | { kind: "session"; sessionId: string };
 
 export function isProjectEvaluatorTab(
   value: unknown
@@ -127,6 +181,49 @@ export function useProjectEvaluatorPaths() {
         tab: ProjectEvaluatorTab = "overview"
       ) =>
         `${list}/${encodeURIComponent(projectEvaluatorId)}${tabSegment(tab)}${evaluatorSearch(projectEvaluatorId)}`,
+      /**
+       * An evaluated trace, with the evaluated span selected when given, or an
+       * evaluated session, opened over the Evaluations tab.
+       */
+      evaluationTarget: ({
+        projectEvaluatorId,
+        target,
+      }: {
+        projectEvaluatorId: string;
+        target: ProjectEvaluatorEvaluationTargetLink;
+      }) => {
+        const basePath = `${list}/${encodeURIComponent(projectEvaluatorId)}/evaluations`;
+        const searchParams = new URLSearchParams(
+          evaluatorSearch(projectEvaluatorId)
+        );
+        return target.kind === "session"
+          ? getSessionDetailsPath({
+              basePath,
+              sessionId: target.sessionId,
+              searchParams,
+            })
+          : getTraceDetailsPath({
+              basePath,
+              traceId: target.traceId,
+              spanNodeId: target.spanNodeId,
+              searchParams,
+            });
+      },
+      /** A trace the evaluator wrote, opened over the Evaluations tab. */
+      evaluatorTrace: ({
+        projectEvaluatorId,
+        traceId,
+      }: {
+        projectEvaluatorId: string;
+        traceId: string;
+      }) =>
+        getTraceDetailsPath({
+          basePath: `${list}/${encodeURIComponent(projectEvaluatorId)}/evaluations/evaluator-traces`,
+          traceId,
+          searchParams: new URLSearchParams(
+            evaluatorSearch(projectEvaluatorId)
+          ),
+        }),
       /** The edit slideover, over the overview unless a tab is given. */
       edit: (
         projectEvaluatorId: string,
@@ -167,6 +264,10 @@ export function useProjectEvaluatorCreationPaths(): ProjectEvaluatorCreationPath
         creation(`copy-decision/${encodeURIComponent(evaluatorId)}`),
       attach: (evaluatorId: string) =>
         creation(`attach/${encodeURIComponent(evaluatorId)}`),
+      duplicate: (args: {
+        projectEvaluatorId: string;
+        kind: EvaluatorDuplicateKind;
+      }) => creation(getDuplicateProjectEvaluatorSegment(args)),
     };
   }, [parentPath, search]);
 }

@@ -1,5 +1,4 @@
 
-
 ## WarmPoolService
 
 Service for managing Daytona Warm Pools.
@@ -132,7 +131,6 @@ const pool = await daytona.warmPool.update("warm-pool-id", { pool: 10 });
 ```
 
 ***
-
 
 ## WarmPool
 

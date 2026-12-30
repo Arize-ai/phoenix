@@ -6,7 +6,7 @@ The TypeScript SDK is a TypeScript and JavaScript library for managing sandboxes
 
 Daytona provides the TypeScript SDK as one asynchronous root client. The root client reaches the platform through a version namespace, one for the v2 platform and one for the v0 platform, and builds every namespace client itself. The client holds one credential for both namespaces. It keeps its network connections open until the program closes it.
 
-Use the TypeScript SDK to run sandboxes from Node.js or a browser. Send every new operation through the v2 namespace, and use the v0 namespace only for code that still depends on the v0 platform. Import the v2 resource types, builders, and errors from @daytona/sdk/v2.
+Use the TypeScript SDK from a trusted application, not a public browser bundle that exposes your project API key. Send new operations through the v2 namespace. Use the v0 namespace only for legacy code. For supported outbound HTTPS credentials used inside a sandbox, [attach project secrets](./secrets.md#use-a-secret-in-a-sandbox).
 
 ## Contents
 
@@ -42,10 +42,10 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 
 // Using explicit configuration
-const daytonaWithConfig = new Daytona({
-  apiKey: 'YOUR_API_KEY',
-  requestTimeoutSeconds: 30,
-})
+const daytonaWithConfig = new Daytona({ // [!code highlight]
+  apiKey: 'YOUR_API_KEY', // [!code highlight] [!code word:apiKey:1]
+  requestTimeoutSeconds: 30, // [!code highlight] [!code word:requestTimeoutSeconds:1]
+}) // [!code highlight]
 const sandbox = await daytonaWithConfig.v2.create({ region: 'us' })
 await daytonaWithConfig.v2.delete(sandbox)
 ```
@@ -75,7 +75,7 @@ async function main() {
   const daytona = new Daytona()
 
   // Create a new sandbox
-  const sandbox = await daytona.v2.create({ waitSeconds: 60 })
+  const sandbox = await daytona.v2.create({ waitSeconds: 60 }) // [!code highlight] [!code word:create:1]
 
   // Execute a command
   const result = await sandbox.exec('echo "Hello, World!"')
@@ -114,6 +114,7 @@ Open a page to look up the parameters, defaults, and return values of a method.
 - [Reservations](./reference/reservations.md)
 - [MacModels](./reference/mac-models.md)
 - [Secret](./reference/secret.md)
+- [Desktop](./reference/desktop.md)
 - [Registries](./reference/registries.md)
 - [SandboxMcp](./reference/sandbox-mcp.md)
 - [Types](./reference/types.md)

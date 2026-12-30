@@ -8,7 +8,7 @@ import type { AnnotationConfig as TypedAnnotationConfig } from "@phoenix/compone
 import type {
   AnnotationConfigInput,
   CreateDatasetLLMEvaluatorInput,
-} from "@phoenix/components/dataset/__generated__/CreateLLMDatasetEvaluatorSlideover_createLLMEvaluatorMutation.graphql";
+} from "@phoenix/components/dataset/__generated__/CreateDatasetEvaluatorDialog_createLLMEvaluatorMutation.graphql";
 import type { UpdateDatasetLLMEvaluatorInput } from "@phoenix/components/dataset/__generated__/EditLLMDatasetEvaluatorSlideover_updateLLMEvaluatorMutation.graphql";
 import type { utils_datasetExampleToEvaluatorInput_example$key } from "@phoenix/components/evaluators/__generated__/utils_datasetExampleToEvaluatorInput_example.graphql";
 import { getInstancePromptParamsFromStore } from "@phoenix/components/playground/playgroundPromptUtils";
@@ -78,6 +78,26 @@ export function canOpenEvaluatorInPlayground(kind: EvaluatorKind): boolean {
 }
 
 /** Returns whether a mapping value survives persistence. */
+/**
+ * Reads a built-in evaluator's boolean argument. A saved literal may be the
+ * string "true" or "false" rather than a boolean.
+ */
+export function parseBooleanArgument({
+  value,
+  defaultValue,
+}: {
+  value: unknown;
+  defaultValue: boolean;
+}): boolean {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  if (typeof value === "string") {
+    return value.toLowerCase() === "true";
+  }
+  return defaultValue;
+}
+
 export function hasMappingValue(value: unknown): boolean {
   return value != null && value !== "";
 }

@@ -26,6 +26,11 @@ export type PlaygroundModelMenuProps = {
   /** The model types the menu offers. Defaults to chat models only. */
   modelTypes?: InstanceModelTypes;
   credentialSource?: ModelCredentialSource;
+  /**
+   * Called in place of converting the instance when a model of the other
+   * type is picked: a decision model for a prompt, or an LLM for a decision.
+   */
+  onModelTypeChange?: (model: ModelMenuValue) => void;
 };
 
 /**
@@ -36,6 +41,7 @@ export function PlaygroundModelMenu({
   playgroundInstanceId,
   modelTypes = "CHAT",
   credentialSource,
+  onModelTypeChange,
 }: PlaygroundModelMenuProps) {
   const store = usePlaygroundStore();
   const instance = usePlaygroundContext((state) =>
@@ -106,6 +112,12 @@ export function PlaygroundModelMenu({
 
   const handleChange = (model: ModelMenuValue) => {
     if (!instance) return;
+
+    const currentModelType = isDecisionInstance(instance) ? "DECISION" : "CHAT";
+    if (onModelTypeChange && (model.modelType ?? "CHAT") !== currentModelType) {
+      onModelTypeChange(model);
+      return;
+    }
 
     // The picker's Decision tab is a shortcut for the task's type: a
     // decision model makes the instance a decision, an LLM a prompt.

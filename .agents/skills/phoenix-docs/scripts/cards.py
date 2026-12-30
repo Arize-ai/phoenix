@@ -6,14 +6,16 @@
 """Generate, publish and link the art behind docs <Card img> slots and page banners.
 
 The manifest (assets/cards/cards.toml) is the source of truth. Each table in
-it is one AVIF (a 1200x675 card or a 1600x320 banner), published at a path that
-follows from its art:
+it is one card (1200x675) or banner (1600x320), published as two AVIFs, one per
+docs theme, at paths that follow from its art:
 
     docs-cards/integrations/<logo>.avif          integrations/openai.avif
     docs-cards/integrations/<logo>-<badge>.avif  integrations/openai-evals.avif
     docs-cards/topics/<motif>.avif               topics/trace.avif
     docs-cards/banners/<page>.avif               banners/settings-sandboxes.avif
 
+Pages link the dark image. The light one sits next to it as <path>.light.avif,
+and docs/card-themes.css, which `css` writes, swaps it in on the light theme.
 Paths never change, so docs link them once. Each object carries a fingerprint
 of its spec, logo files and card_design.py (for a banner, also banner_design.py
 and its palette's colors) in its GCS metadata.
@@ -22,6 +24,7 @@ and its palette's colors) in its GCS metadata.
     ./cards.py status [--check]               # manifest vs. GCS vs. MDX drift
     ./cards.py push [CARD ...] [--replace]    # upload new cards; --replace changed ones
     ./cards.py relink [CARD ...] [--dry-run]  # swap legacy <Card img> URLs for cards
+    ./cards.py css                            # write the light-theme swaps to docs/card-themes.css
     ./cards.py url CARD                       # print a card's public URL
     ./cards.py logo NAME SOURCE               # vendor and normalize a logo
     ./cards.py normalize [NAME ...]           # re-normalize vendored logos
@@ -64,6 +67,8 @@ LOGOS = ASSETS / "logos"
 REPO = SKILL.parents[2]
 DOCS = REPO / "docs"
 STYLE = DOCS / "style.css"
+# Generated: swaps each card's light image in on the light docs theme.
+THEME_CSS = DOCS / "card-themes.css"
 PLATFORM_ICONS = REPO / "js/app/src/components/core/icon/Icons.tsx"
 CACHE = Path.home() / ".cache" / "phoenix-docs-cards"
 
@@ -73,6 +78,9 @@ PUBLIC = f"https://storage.googleapis.com/{BUCKET}/{PREFIX}"
 SECTIONS = ("integrations", "topics", "banners")
 # The palette cards are drawn in; card_design.py holds its colors.
 CARD_PALETTE = "graphite"
+# Docs themes. Pages link the dark image; the light one adds this to the path.
+THEMES = ("dark", "light")
+LIGHT = ".light"
 # Roles that carry meaning must stand out from the ground (WCAG 1.4.11).
 MIN_CONTRAST = {"ink": 4.5, "secondary": 3.0, "focal": 3.0}
 # Overview pages list many brands side by side; there a qualifier only adds
@@ -130,6 +138,7 @@ class Card:
     spec: dict  # everything that affects pixels
     replaces: tuple[Replacement, ...]
     title: str | None = None  # a banner's alt text; never drawn
+    light: dict | None = None  # the spec of the image the light theme swaps in
 
     @property
     def marks(self) -> list[str]:
@@ -189,6 +198,24 @@ def load_palettes(raw: dict) -> dict[str, dict[str, str]]:
     return palettes
 
 
+def load_themes(raw: dict, palettes: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
+    """Theme -> palette -> the palette that art in it uses on that docs theme."""
+    themes = {}
+    for theme in THEMES:
+        table = raw.get(theme, {})
+        if set(table) != set(palettes):
+            sys.exit(f"cards.toml: themes.{theme} needs exactly the palettes {', '.join(palettes)}")
+        if stray := sorted(set(table.values()) - set(palettes)):
+            sys.exit(f"cards.toml: themes.{theme} names unknown palettes {stray}")
+        themes[theme] = table
+    if extra := sorted(set(raw) - set(THEMES)):
+        sys.exit(f"cards.toml: unknown themes {extra}")
+    # Cards keep their own colors on the dark theme, so their dark images never change.
+    if themes["dark"][CARD_PALETTE] != CARD_PALETTE:
+        sys.exit(f"cards.toml: themes.dark.{CARD_PALETTE} must be {CARD_PALETTE}")
+    return themes
+
+
 def palette_for(key: str, palettes: dict[str, dict[str, str]]) -> str:
     """A page's palette, picked from its key so it never changes when banners are added."""
     names = sorted(palettes)
@@ -197,9 +224,12 @@ def palette_for(key: str, palettes: dict[str, dict[str, str]]) -> str:
 
 def load_cards() -> dict[str, Card]:
     raw = tomllib.loads(MANIFEST.read_text())
-    if set(raw) - {*SECTIONS, "palettes"}:
-        sys.exit(f"cards.toml: unknown sections {sorted(set(raw) - {*SECTIONS, 'palettes'})}")
+    known = {*SECTIONS, "palettes", "themes"}
+    if set(raw) - known:
+        sys.exit(f"cards.toml: unknown sections {sorted(set(raw) - known)}")
     palettes = load_palettes(raw.get("palettes", {}))
+    themes = load_themes(raw.get("themes", {}), palettes)
+    card_light = {"colors": palettes[themes["light"][CARD_PALETTE]]}
     cards = {}
     for key, entry in raw.get("integrations", {}).items():
         path = f"integrations/{key}"
@@ -212,7 +242,7 @@ def load_cards() -> dict[str, Card]:
         if key != expected:
             sys.exit(f"cards.toml: {path} must be named integrations.{expected} for its art")
         spec = {"id": path, "template": "logo", "logo": logo} | ({"badge": badge} if badge else {})
-        cards[path] = Card(path, spec, replaces)
+        cards[path] = Card(path, spec, replaces, light=spec | card_light)
     motifs = design.MOTIFS | datasets.MOTIFS
     for key, entry in raw.get("topics", {}).items():
         path = f"topics/{key}"
@@ -222,7 +252,8 @@ def load_cards() -> dict[str, Card]:
             sys.exit(f"cards.toml: {path} takes only replaces; the key names the motif")
         if key not in motifs:
             sys.exit(f"cards.toml: {path}: no motif {key!r} (have {', '.join(motifs)})")
-        cards[path] = Card(path, {"id": path, "template": "topic", "motif": key}, replaces)
+        spec = {"id": path, "template": "topic", "motif": key}
+        cards[path] = Card(path, spec, replaces, light=spec | card_light)
     for key, entry in raw.get("banners", {}).items():
         path = f"banners/{key}"
         entry = dict(entry)
@@ -241,13 +272,20 @@ def load_cards() -> dict[str, Card]:
         palette = entry.pop("palette", None) or palette_for(key, palettes)
         if palette not in palettes:
             sys.exit(f"cards.toml: {path}: no palette {palette!r} (have {', '.join(palettes)})")
-        spec = {"id": path, "template": "banner", **entry, "colors": palettes[palette]}
-        cards[path] = Card(path, spec, replaces, title)
+        spec = {"id": path, "template": "banner", **entry}
+        dark = spec | {"colors": palettes[themes["dark"][palette]]}
+        light = spec | {"colors": palettes[themes["light"][palette]]}
+        cards[path] = Card(path, dark, replaces, title, light)
     return cards
 
 
 def manifest_palettes() -> dict[str, dict[str, str]]:
     return load_palettes(tomllib.loads(MANIFEST.read_text()).get("palettes", {}))
+
+
+def variants(card: Card) -> list[Card]:
+    """The image pages link (the dark theme), then the one the light theme swaps in."""
+    return [card, Card(f"{card.path}{LIGHT}", card.light, (), card.title)]
 
 
 def in_palette(card: Card, colors: dict[str, str]) -> Card:
@@ -392,7 +430,8 @@ def remote_objects() -> tuple[dict[str, str | None], list[str]]:
         if obj.get("noncurrent_time"):
             continue
         rel = obj["name"].removeprefix(f"{PREFIX}/")
-        if m := re.fullmatch(rf"((?:{'|'.join(SECTIONS)})/{KEY})\.avif", rel):
+        image = rf"((?:{'|'.join(SECTIONS)})/{KEY}(?:{re.escape(LIGHT)})?)\.avif"
+        if m := re.fullmatch(image, rel):
             meta = obj.get("custom_fields") or obj.get("metadata") or {}
             cards[m.group(1)] = meta.get("fingerprint")
         else:
@@ -478,18 +517,18 @@ def cmd_render(args: argparse.Namespace) -> None:
     out = Path(args.out)
     palettes = manifest_palettes()
     # Without --palettes, each card renders as published; with it, in every palette.
-    variants = [(n, colors) for n, colors in sorted(palettes.items())] if args.palettes else [None]
+    reviews = [(n, colors) for n, colors in sorted(palettes.items())] if args.palettes else [None]
     sections = []
-    for variant in variants:
+    for variant in reviews:
         paths = []
         for card in cards:
-            if variant:
-                card = in_palette(card, variant[1])
-            path = out / (variant[0] if variant else "") / f"{card.path}.avif"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(render(card), path)
-            paths.append((card, path.relative_to(out)))
-            print(f"{path.stat().st_size / 1024:6.1f} KB  {path}")
+            # With --palettes, one image per palette; without, one per docs theme.
+            for image in [in_palette(card, variant[1])] if variant else variants(card):
+                path = out / (variant[0] if variant else "") / f"{image.path}.avif"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(render(image), path)
+                paths.append((image, path.relative_to(out)))
+                print(f"{path.stat().st_size / 1024:6.1f} KB  {path}")
         sections.append((variant[0] if variant else None, paths))
     if args.sheet:
         sheet = out / "sheet.html"
@@ -507,17 +546,22 @@ def cmd_status(args: argparse.Namespace) -> None:
             used[m.group(1)] = used.get(m.group(1), 0) + 1
     problems = 0
     width = max(len(path) for path in cards)
-    print(f"{'card':{width}} {'gcs':8} {'refs':>4}")
+    print(f"{'card':{width}} {'dark':8} {'light':8} {'refs':>4}")
     for card in cards.values():
-        if card.path not in remote:
-            state = "missing"
-        elif remote[card.path] != fingerprint(card):
-            state = "changed"
-        else:
-            state = "current"
-        if state != "current" and used.get(card.path):
+        states = []
+        for image in variants(card):
+            if image.path not in remote:
+                states.append("missing")
+            elif remote[image.path] != fingerprint(image):
+                states.append("changed")
+            else:
+                states.append("current")
+        if set(states) != {"current"} and used.get(card.path):
             problems += 1
-        print(f"{card.path:{width}} {state:8} {used.get(card.path, 0):>4}")
+        print(f"{card.path:{width}} {states[0]:8} {states[1]:8} {used.get(card.path, 0):>4}")
+    if not THEME_CSS.exists() or THEME_CSS.read_text() != theme_css(cards):
+        problems += 1
+        print(f"  {THEME_CSS.relative_to(REPO)} is out of date: run `cards.py css`")
     for file, url, _ in tags:
         m = MANAGED.fullmatch(url)
         if m and is_index(file) and m.group(1) in cards:
@@ -544,7 +588,8 @@ def cmd_status(args: argparse.Namespace) -> None:
     print(f"\n{sum(legacy.values())} card images across {len(legacy)} URLs are not managed yet.")
     for url, n in sorted(legacy.items(), key=lambda kv: -kv[1])[: args.legacy]:
         print(f"  {n:3}  {url}")
-    unused = sorted(set(remote) - set(cards)) + other
+    images = {image.path for card in cards.values() for image in variants(card)}
+    unused = sorted(set(remote) - images) + other
     if unused:
         print(f"\n{len(unused)} object(s) under {PREFIX}/ belong to no card, e.g. {unused[0]}")
     if args.check and problems:
@@ -552,7 +597,7 @@ def cmd_status(args: argparse.Namespace) -> None:
 
 
 def cmd_push(args: argparse.Namespace) -> None:
-    cards = select(load_cards(), args.names)
+    cards = [image for card in select(load_cards(), args.names) for image in variants(card)]
     remote, _ = remote_objects()
     new = [c for c in cards if c.path not in remote]
     changed = [c for c in cards if c.path in remote and remote[c.path] != fingerprint(c)]
@@ -643,6 +688,34 @@ def cmd_relink(args: argparse.Namespace) -> None:
             if not args.dry_run:
                 path.write_bytes(after.encode())
     print(f"{'would update' if args.dry_run else 'updated'} {changed} card image(s)")
+
+
+def theme_css(cards: dict[str, Card]) -> str:
+    """One rule per card: on the light theme, the light image replaces the dark one.
+
+    `content` on an <img> replaces what it draws and keeps its alt text, size and
+    classes, so <Card img>, page banners and any other <img> that links a card
+    switch with no change to the MDX. The selector matches the path inside the URL,
+    so it holds if a host adds query parameters.
+    """
+    folder = PREFIX.rsplit("/", 1)[1]
+    rules = [
+        f'html:not(.dark) img[src*="/{folder}/{card.path}.avif"] '
+        f'{{ content: url("{PUBLIC}/{card.path}{LIGHT}.avif"); }}'
+        for card in sorted(cards.values(), key=lambda c: c.path)
+    ]
+    head = (
+        "/* Generated by `cards.py css` (.agents/skills/phoenix-docs/scripts/cards.py)\n"
+        "   from assets/cards/cards.toml. Do not edit: run `cards.py css` instead.\n\n"
+        "   Pages link the dark image of each card and banner. On the light theme,\n"
+        "   these rules draw its light image in its place. */\n"
+    )
+    return head + "\n".join(rules) + "\n"
+
+
+def cmd_css(args: argparse.Namespace) -> None:
+    THEME_CSS.write_text(theme_css(load_cards()))
+    print(f"wrote {THEME_CSS.relative_to(REPO)}")
 
 
 def cmd_url(args: argparse.Namespace) -> None:
@@ -842,7 +915,7 @@ def contact_sheet(
     names = {tuple(sorted(c.items())): n for n, c in palettes.items()}
 
     def caption(card: Card) -> str:
-        if not card.path.startswith("banners/"):
+        if not card.path.startswith("banners/") or not card.spec.get("colors"):
             return card.path
         own = names.get(tuple(sorted(card.spec["colors"].items())), "")
         return f"{card.path} · {own}"
@@ -856,7 +929,10 @@ def contact_sheet(
         )
         return f'<h2>{label}</h2><div class="g" style="--w:{width}px">{figs}</div>'
 
-    def grids(palette: str | None, paths: list[tuple[Card, Path]]) -> str:
+    def grids(palette: str | None, paths: list[tuple[Card, Path]], theme: str) -> str:
+        # A theme shows its own images; a --palettes sheet has one image for both.
+        own = [(c, p) for c, p in paths if c.path.endswith(LIGHT) == (theme == "light")]
+        paths = own or paths
         tiles = [(c, p) for c, p in paths if not c.path.startswith("banners/")]
         heroes = [(c, p) for c, p in paths if c.path.startswith("banners/")]
         tag = f"{palette} · " if palette else ""
@@ -867,7 +943,8 @@ def contact_sheet(
             + grid(heroes, 350, f"{tag}Banners · phone · 350px")
         )
 
-    body = "".join(grids(palette, paths) for palette, paths in sections)
+    dark = "".join(grids(palette, paths, "dark") for palette, paths in sections)
+    light = "".join(grids(palette, paths, "light") for palette, paths in sections)
     return f"""<!doctype html><meta charset="utf-8"><title>Card sheet</title>
 <style>
 body{{margin:0;font:14px system-ui}}
@@ -881,8 +958,8 @@ figure{{margin:0;background:var(--card);border:1px solid var(--line);border-radi
 overflow:hidden}}img{{display:block;width:100%}}
 figcaption{{padding:12px 14px;font-weight:600;color:var(--title);overflow-wrap:anywhere}}
 </style>
-<section class="dark"><h1>Docs dark theme</h1>{body}</section>
-<section class="light"><h1>Docs light theme</h1>{body}</section>"""
+<section class="dark"><h1>Docs dark theme</h1>{dark}</section>
+<section class="light"><h1>Docs light theme</h1>{light}</section>"""
 
 
 def main() -> None:
@@ -915,6 +992,9 @@ def main() -> None:
     p.add_argument("names", nargs="*")
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(func=cmd_relink)
+
+    p = sub.add_parser("css", help="write the light-theme image swaps to docs/card-themes.css")
+    p.set_defaults(func=cmd_css)
 
     p = sub.add_parser("url", help="print the public URL of a card")
     p.add_argument("name")

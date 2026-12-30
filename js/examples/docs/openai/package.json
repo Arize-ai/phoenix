@@ -1,0 +1,21 @@
+{
+  "name": "docs-example-openai",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the OpenAI integration page.",
+  "scripts": {
+    "decisions": "tsx decisions.ts",
+    "start": "tsx app.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@arizeai/openinference-instrumentation-openai": "catalog:",
+    "@arizeai/phoenix-otel": "workspace:*",
+    "openai": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

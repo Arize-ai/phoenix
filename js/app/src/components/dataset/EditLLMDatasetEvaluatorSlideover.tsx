@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   graphql,
   useFragment,
@@ -8,21 +8,23 @@ import {
 import invariant from "tiny-invariant";
 
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/llmEvaluatorDraft";
-import { Dialog } from "@phoenix/components/core/dialog";
-import { Loading } from "@phoenix/components/core/loading";
 import type { ViewportModalOverlayProps } from "@phoenix/components/core/overlay";
-import {
-  ViewportModal,
-  ViewportModalOverlay,
-} from "@phoenix/components/core/overlay";
 import type { EditLLMDatasetEvaluatorSlideover_evaluator$key } from "@phoenix/components/dataset/__generated__/EditLLMDatasetEvaluatorSlideover_evaluator.graphql";
 import type { EditLLMDatasetEvaluatorSlideover_evaluatorQuery } from "@phoenix/components/dataset/__generated__/EditLLMDatasetEvaluatorSlideover_evaluatorQuery.graphql";
 import type { EditLLMDatasetEvaluatorSlideover_updateLLMEvaluatorMutation } from "@phoenix/components/dataset/__generated__/EditLLMDatasetEvaluatorSlideover_updateLLMEvaluatorMutation.graphql";
-import { EditLLMEvaluatorDialogContent } from "@phoenix/components/evaluators/EditLLMEvaluatorDialogContent";
+import { DatasetLlmEvaluatorDialogContent } from "@phoenix/components/dataset/DatasetLlmEvaluatorDialogContent";
+import { useLLMEvaluatorVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useLLMEvaluatorVariables";
 import { EvaluatorPlaygroundProvider } from "@phoenix/components/evaluators/EvaluatorPlaygroundProvider";
+import {
+  EvaluatorSlideover,
+  type RegisterDirtyCheck,
+} from "@phoenix/components/evaluators/EvaluatorSlideover";
+import { useEvaluatorFormDirtyCheck } from "@phoenix/components/evaluators/useEvaluatorFormDirtyCheck";
 import {
   getOutputConfigValidationErrors,
   inferIncludeExplanationFromPrompt,
+  buildInputSchemaInput,
+  getInputDescriptionsFromSchema,
   updateLLMEvaluatorPayload,
 } from "@phoenix/components/evaluators/utils";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
@@ -55,25 +57,20 @@ export const EditLLMDatasetEvaluatorSlideover = ({
   ...props
 }: EditLLMDatasetEvaluatorSlideoverProps) => {
   return (
-    <ViewportModalOverlay {...props}>
-      <ViewportModal size="fullscreen">
-        <Dialog aria-label="Edit LLM evaluator">
-          {({ close }) => (
-            <Suspense fallback={<Loading />}>
-              {!!datasetEvaluatorId && (
-                <EditEvaluatorPlaygroundProvider
-                  datasetEvaluatorId={datasetEvaluatorId}
-                  datasetId={datasetId}
-                  updateConnectionIds={updateConnectionIds}
-                  onClose={close}
-                  onUpdate={onUpdate}
-                />
-              )}
-            </Suspense>
-          )}
-        </Dialog>
-      </ViewportModal>
-    </ViewportModalOverlay>
+    <EvaluatorSlideover title="Edit LLM evaluator" {...props}>
+      {(close, registerDirtyCheck) =>
+        !!datasetEvaluatorId && (
+          <EditEvaluatorPlaygroundProvider
+            datasetEvaluatorId={datasetEvaluatorId}
+            datasetId={datasetId}
+            updateConnectionIds={updateConnectionIds}
+            onClose={close}
+            registerDirtyCheck={registerDirtyCheck}
+            onUpdate={onUpdate}
+          />
+        )
+      }
+    </EvaluatorSlideover>
   );
 };
 
@@ -133,6 +130,7 @@ const EditEvaluatorPlaygroundProvider = (
 type EditEvaluatorDialogProps = {
   datasetEvaluatorId: string;
   onClose: () => void;
+  registerDirtyCheck: RegisterDirtyCheck;
   datasetId: string;
   updateConnectionIds?: string[];
   onUpdate?: () => void;
@@ -142,6 +140,7 @@ type EditEvaluatorDialogProps = {
 const EditEvaluatorDialog = ({
   datasetEvaluatorId,
   onClose,
+  registerDirtyCheck,
   datasetId,
   updateConnectionIds,
   onUpdate,
@@ -150,8 +149,13 @@ const EditEvaluatorDialog = ({
   const notifySuccess = useNotifySuccess();
   const [error, setError] = useState<string | undefined>(undefined);
   const playgroundStore = usePlaygroundStore();
+  const trackStoreForDirtyCheck = useEvaluatorFormDirtyCheck({
+    registerDirtyCheck,
+    playgroundStore,
+  });
   const instances = usePlaygroundContext((state) => state.instances);
   const instanceId = useMemo(() => instances[0].id, [instances]);
+  const variables = useLLMEvaluatorVariables({ instanceId });
   invariant(instanceId != null, "instanceId is required");
 
   const evaluatorFragment =
@@ -188,6 +192,7 @@ const EditEvaluatorDialog = ({
             kind
             name
             ... on LLMEvaluator {
+              llmInputSchema: inputSchema
               outputConfigs {
                 ... on CategoricalAnnotationConfig {
                   name
@@ -289,6 +294,9 @@ const EditEvaluatorDialog = ({
         inputMapping:
           datasetEvaluator.inputMapping ??
           DEFAULT_LLM_EVALUATOR_STORE_VALUES.evaluator.inputMapping,
+        inputDescriptions: getInputDescriptionsFromSchema(
+          datasetEvaluator.evaluator.llmInputSchema
+        ),
         includeExplanation,
       },
       datasetEvaluator: {
@@ -306,7 +314,13 @@ const EditEvaluatorDialog = ({
   const onSubmit = useCallback(
     (store: EvaluatorStoreInstance): Promise<EvaluatorSubmitResult> => {
       const {
-        evaluator: { name, description, inputMapping, includeExplanation },
+        evaluator: {
+          name,
+          description,
+          inputMapping,
+          inputDescriptions,
+          includeExplanation,
+        },
         dataset,
         outputConfigs,
       } = store.getState();
@@ -338,7 +352,13 @@ const EditEvaluatorDialog = ({
       return new Promise<EvaluatorSubmitResult>((resolve) => {
         updateLlmEvaluator({
           variables: {
-            input,
+            input: {
+              ...input,
+              inputSchema: buildInputSchemaInput({
+                variables,
+                inputDescriptions,
+              }),
+            },
             connectionIds: updateConnectionIds ?? [],
           },
           onCompleted: (response) => {
@@ -373,6 +393,7 @@ const EditEvaluatorDialog = ({
     [
       playgroundStore,
       instanceId,
+      variables,
       datasetEvaluatorId,
       updateLlmEvaluator,
       updateConnectionIds,
@@ -384,16 +405,19 @@ const EditEvaluatorDialog = ({
 
   return (
     <EvaluatorStoreProvider initialState={initialState}>
-      {({ store }) => (
-        <EditLLMEvaluatorDialogContent
-          onClose={onClose}
-          onSubmit={() => onSubmit(store)}
-          isSubmitting={isUpdating}
-          mode="update"
-          error={error}
-          llmEvaluatorNodeId={datasetEvaluator.evaluator.id}
-        />
-      )}
+      {({ store }) => {
+        trackStoreForDirtyCheck(store);
+        return (
+          <DatasetLlmEvaluatorDialogContent
+            onClose={onClose}
+            onSubmit={() => onSubmit(store)}
+            isSubmitting={isUpdating}
+            mode="update"
+            error={error}
+            llmEvaluatorNodeId={datasetEvaluator.evaluator.id}
+          />
+        );
+      }}
     </EvaluatorStoreProvider>
   );
 };

@@ -96,7 +96,7 @@ class TestAnnotationConfigMutations:
     mutation AddAnnotationConfigToProject($input: [AddAnnotationConfigToProjectInput!]!) {
         addAnnotationConfigToProject(input: $input) {
             project {
-                annotationConfigs {
+                annotationConfigs(first: 50) {
                     edges {
                         node {
                             ... on CategoricalAnnotationConfig {
@@ -118,7 +118,7 @@ class TestAnnotationConfigMutations:
     mutation RemoveAnnotationConfigFromProject($input: [RemoveAnnotationConfigFromProjectInput!]!) {
         removeAnnotationConfigFromProject(input: $input) {
             project {
-                annotationConfigs {
+                annotationConfigs(first: 50) {
                     edges {
                         node {
                             ... on CategoricalAnnotationConfig {
@@ -140,7 +140,7 @@ class TestAnnotationConfigMutations:
     query GetProject($id: ID!) {
         project: node(id: $id) {
             ... on Project {
-                annotationConfigs {
+                annotationConfigs(first: 50) {
                     edges {
                         annotationConfig: node {
                             ... on CategoricalAnnotationConfig {

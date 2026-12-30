@@ -17,6 +17,7 @@ Select one of four options to supply your API keys:
 4. **Environment Variables**: Set the keys as environment variables on the server.
 
 For built-in providers (for example, when you select "OpenAI" directly), Phoenix uses the first credential that it finds in this order: **Browser > Database (Secrets) > Environment Variables**.
+Project evaluators run on the server, so they never use browser keys. **Test all** in the evaluator form can use them, so a passing test does not show that the server has a key.
 If you set a custom base URL or Azure endpoint, Phoenix uses only the key from the browser. See [Using OpenAI Compatible LLMs](#using-openai-compatible-llms).
 You select Custom Providers (option 3) explicitly. They use their own configured credentials.
 
@@ -40,10 +41,10 @@ If you change the `PHOENIX_SECRET` environment variable on the server, Phoenix c
 1. Go to the **Settings** page.
 2. Select the **AI Providers** tab.
 3. Click the edit icon for a provider.
-4. In the dialog, set the view to **Secrets**.
-5. Enter your keys.
+4. In the dialog, select the **Server** tab.
+5. Enter your keys and select **Save**.
 
-Phoenix stores the keys encrypted at rest in the `secrets` table.
+Phoenix stores the keys encrypted at rest in the `secrets` table. When authentication is enabled, only administrators see the **Server** tab. Administrators can also manage these keys on the [Secrets](/docs/phoenix/settings/secrets) page in **Settings**.
 
 ### Option 3: Custom Providers
 
@@ -83,9 +84,10 @@ Set these variables in the server environment. Phoenix uses them when it invokes
 | Together     | - TOGETHER\_API\_KEY                                                         | [https://api.together.xyz/](https://api.together.xyz/)                                                                                           |
 | Z.ai         | - ZAI\_API\_KEY                                                              | [https://docs.z.ai/](https://docs.z.ai/)                                                                                                         |
 | Meta         | - META\_API\_KEY                                                             | [https://dev.meta.ai/docs/](https://dev.meta.ai/docs/)                                                                                           |
+| OpenRouter   | - OPENROUTER\_API\_KEY                                                       | [https://openrouter.ai/](https://openrouter.ai/)                                                                                                 |
 | Ollama       | - OLLAMA\_BASE\_URL (no API key)                                             | [https://ollama.com/](https://ollama.com/)                                                                                                       |
 
-The OpenAI-compatible built-in providers (OpenAI, DeepSeek, xAI, Ollama, Cerebras, Fireworks, Groq, Moonshot, MiniMax, Perplexity, Together, Z.ai, and Meta) also read a `<PROVIDER>_BASE_URL` variable, for example `DEEPSEEK_BASE_URL` or `META_BASE_URL`. Use it to send requests to a different endpoint, for example a proxy or a regional API. Ollama has no default endpoint, so this variable is required for Ollama.
+The OpenAI-compatible built-in providers (OpenAI, DeepSeek, xAI, Ollama, Cerebras, Fireworks, Groq, Moonshot, MiniMax, Perplexity, Together, Z.ai, Meta, and OpenRouter) also read a `<PROVIDER>_BASE_URL` variable, for example `DEEPSEEK_BASE_URL` or `META_BASE_URL`. Use it to send requests to a different endpoint, for example a proxy or a regional API. Ollama has no default endpoint, so this variable is required for Ollama.
 
 Azure OpenAI decision models use the same `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_API_KEY`. If you set no API key, Phoenix uses default Azure credentials. Enter the deployment name as the model name. The model menu suggests the same names as OpenAI. Any deployment name the endpoint accepts works.
 

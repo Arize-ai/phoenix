@@ -6,6 +6,11 @@ from phoenix.evals.utils import emoji_guard
 
 from .types import AdapterRegistration, BaseLLMAdapter, ProviderRegistration
 
+__all__ = [
+    "register_adapter",
+    "register_provider",
+]
+
 logger = logging.getLogger(__name__)
 
 

@@ -7,7 +7,7 @@ description: >-
 
 [Run experiments](/docs/phoenix/get-started/get-started-experiments) scores two prompts with an LLM judge in one short script. For a fuller test, use a deterministic code evaluator instead of a judge, examples with ids and metadata, and a dataset you built from traces in the UI. The examples here are billing-support replies. You need a running Phoenix and no model key.
 
-You define two tasks, a baseline and an edited prompt, score both with one deterministic evaluator, and read the difference. The code lives in [examples/quickstarts](https://github.com/Arize-ai/phoenix/tree/main/examples/quickstarts), ready to run.
+You define two tasks, a baseline and an edited prompt, score both with one deterministic evaluator, and read the difference. The code lives in [examples/docs](https://github.com/Arize-ai/phoenix/tree/main/examples/docs), ready to run.
 
 ## Build and run the experiment
 
@@ -36,7 +36,7 @@ The script creates its own dataset, so you can run it without traces in Phoenix.
   <Tab title="Python" icon="python">
   Create a file named `experiment.py`.
 
-  {/* snippet: examples/quickstarts/python/experiment.py#main */}
+  {/* snippet: examples/docs/quickstarts/python/experiment.py#main */}
   ```python
   from phoenix.client import Client
 
@@ -108,7 +108,7 @@ The script creates its own dataset, so you can run it without traces in Phoenix.
   <Tab title="TypeScript" icon="js">
   Create a file named `experiment.ts`.
 
-  {/* snippet: examples/quickstarts/typescript/experiment.ts#main */}
+  {/* snippet: js/examples/docs/quickstarts/experiment.ts#main */}
   ```typescript
   import { createClient } from "@arizeai/phoenix-client";
   import { createDataset } from "@arizeai/phoenix-client/datasets";

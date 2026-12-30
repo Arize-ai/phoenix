@@ -75,6 +75,7 @@ export function getInvocationFamilyForProvider(
     case "TOGETHER":
     case "ZAI":
     case "META":
+    case "OPENROUTER":
       return InvocationFamily.OPENAI;
     case "ANTHROPIC":
       return InvocationFamily.ANTHROPIC;

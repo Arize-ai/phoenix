@@ -1,11 +1,93 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
-
+# Dependabot bumps the third-party dependencies of the docs examples. The
+# Phoenix packages need no bumps: the examples use them from this checkout.
+# A bump pull request reruns the docs examples' type-check and the docs
+# snippet check (see .github/workflows/docs-examples.yml and python-CI.yml).
 version: 2
 updates:
-  - package-ecosystem: "" # See documentation for possible values
-    directory: "/" # Location of package manifests
+  - package-ecosystem: "uv"
+    # The workspace, then each example that it excludes (see
+    # examples/docs/pyproject.toml).
+    directories:
+      - "/examples/docs"
+      - "/examples/docs/agentspec/python"
+      - "/examples/docs/atomic-agents/python"
+      - "/examples/docs/azure-ai-evaluation/python"
+      - "/examples/docs/beeai/python"
+      - "/examples/docs/cleanlab/python"
+      - "/examples/docs/crewai/python"
+      - "/examples/docs/guardrails-ai/python"
+      - "/examples/docs/openlit/python"
+      - "/examples/docs/prompt-flow/python"
+      - "/examples/docs/semantic-kernel/python"
+      - "/examples/docs/uqlm/python"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      docs-examples-python:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(docs)"
+
+  - package-ecosystem: "gomod"
+    directories:
+      - "/examples/docs/*/go"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      docs-examples-go:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(docs)"
+
+  # Only the SDK packages in the pnpm catalog (js/pnpm-workspace.yaml). The rest
+  # of js/ is upgraded by other means, and minimumReleaseAge in that file holds
+  # back brand-new releases.
+  - package-ecosystem: "npm"
+    directory: "/js"
+    # The app pins these SDKs exactly and is upgraded by other means, and the
+    # BeeAI and Mastra examples hold older provider versions that their
+    # frameworks require.
+    exclude-paths:
+      - "app/**"
+      - "examples/apps/mastra-agent/**"
+      - "examples/docs/beeai/**"
+      - "examples/docs/mastra/**"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-name: "@ai-sdk/amazon-bedrock"
+      - dependency-name: "@ai-sdk/anthropic"
+      - dependency-name: "@ai-sdk/azure"
+      - dependency-name: "@ai-sdk/google"
+      - dependency-name: "@ai-sdk/google-vertex"
+      - dependency-name: "@ai-sdk/mistral"
+      - dependency-name: "@ai-sdk/openai"
+      - dependency-name: "@ai-sdk/openai-compatible"
+      - dependency-name: "ai"
+      - dependency-name: "openai"
+      - dependency-name: "@arizeai/openinference-instrumentation-openai"
+      - dependency-name: "@anthropic-ai/claude-agent-sdk"
+      - dependency-name: "@anthropic-ai/sdk"
+      - dependency-name: "langchain"
+      - dependency-name: "@langchain/core"
+      - dependency-name: "@langchain/anthropic"
+      - dependency-name: "@aws-sdk/client-bedrock-agent-runtime"
+      - dependency-name: "@aws-sdk/client-bedrock-runtime"
+      - dependency-name: "@aws-sdk/credential-providers"
+      - dependency-name: "@typesafe-ai/sdk"
+      - dependency-name: "ai"
+      - dependency-name: "@ai-sdk/openai"
+      - dependency-name: "@ai-sdk/otel"
+      - dependency-name: "@arizeai/openinference-vercel"
+      - dependency-name: "zod"
+    groups:
+      docs-examples-typescript:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(docs)"

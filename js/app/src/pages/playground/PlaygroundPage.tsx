@@ -1,14 +1,10 @@
-import { Suspense, useMemo } from "react";
+import { Suspense } from "react";
 import { useLoaderData, useSearchParams } from "react-router";
-
-import { TemplateFormats } from "@phoenix/components/templateEditor/constants";
-import { getPlaygroundMode } from "@phoenix/store/playground";
 
 import { Playground } from "./Playground";
 import type { PlaygroundPageLoaderData } from "./playgroundPageLoader";
 import { buildPlaygroundPropsFromLoaderData } from "./playgroundPageLoader";
 import { PlaygroundPageSkeleton } from "./PlaygroundPageSkeleton";
-import { getPlaygroundPanelIds } from "./playgroundPanelLayout";
 import { resolvePlaygroundDatasetId } from "./playgroundURLSearchParamsUtils";
 
 export function PlaygroundPage() {
@@ -24,16 +20,15 @@ export function PlaygroundPage() {
       searchParams,
       storeDatasetId: playgroundProps.datasetId ?? null,
     }) != null;
-  const templateFormat =
-    playgroundProps.templateFormat ?? TemplateFormats.Mustache;
-  const mode = getPlaygroundMode(playgroundProps.instances ?? []);
-  const panelIds = useMemo(
-    () => getPlaygroundPanelIds({ isDatasetMode, templateFormat, mode }),
-    [isDatasetMode, templateFormat, mode]
-  );
 
   return (
-    <Suspense fallback={<PlaygroundPageSkeleton panelIds={panelIds} />}>
+    <Suspense
+      fallback={
+        <PlaygroundPageSkeleton
+          workspaceMode={isDatasetMode ? "dataset" : "manual"}
+        />
+      }
+    >
       <Playground {...playgroundProps} />
     </Suspense>
   );

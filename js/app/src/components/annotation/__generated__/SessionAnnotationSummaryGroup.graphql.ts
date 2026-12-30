@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<00945d0a2292347f812e046492c9bc69>>
+ * @generated SignedSource<<fedd09a4990a05e634ce908b0e302a47>>
  * @lightSyntaxTransform
  */
 
@@ -11,7 +11,7 @@ import { ReaderFragment } from 'relay-runtime';
 export type AnnotatorKind = "AGENT" | "CODE" | "DECISION" | "HUMAN" | "LLM";
 export type DecisionAnnotationQuestionType = "CHOICE" | "PREDICATE" | "SCALE";
 export type DecisionAnnotationStatus = "ANSWERED" | "ERROR" | "REFUSED";
-export type GenerativeProviderKey = "ANTHROPIC" | "AWS" | "AZURE_OPENAI" | "CEREBRAS" | "DEEPSEEK" | "FIREWORKS" | "GOOGLE" | "GROQ" | "META" | "MINIMAX" | "MOONSHOT" | "OLLAMA" | "OPENAI" | "PERPLEXITY" | "TOGETHER" | "TYPESAFE" | "XAI" | "ZAI";
+export type GenerativeProviderKey = "ANTHROPIC" | "AWS" | "AZURE_OPENAI" | "CEREBRAS" | "DEEPSEEK" | "FIREWORKS" | "GOOGLE" | "GROQ" | "META" | "MINIMAX" | "MOONSHOT" | "OLLAMA" | "OPENAI" | "OPENROUTER" | "PERPLEXITY" | "TOGETHER" | "TYPESAFE" | "XAI" | "ZAI";
 import { FragmentRefs } from "relay-runtime";
 export type SessionAnnotationSummaryGroup$data = {
   readonly sessionAnnotations: ReadonlyArray<{
@@ -59,6 +59,7 @@ export type SessionAnnotationSummaryGroup$data = {
       readonly resolvedModel: string | null;
       readonly status: DecisionAnnotationStatus;
     } | null;
+    readonly evaluatorTraceId: string | null;
     readonly explanation: string | null;
     readonly id: string;
     readonly label: string | null;
@@ -385,6 +386,13 @@ return {
             }
           ],
           "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "evaluatorTraceId",
+          "storageKey": null
         }
       ],
       "storageKey": null
@@ -466,6 +474,6 @@ return {
 };
 })();
 
-(node as any).hash = "19d9571a74499527225c45b5e9589973";
+(node as any).hash = "6eaf0b0ed0bd723f3b77bed7613f6573";
 
 export default node;

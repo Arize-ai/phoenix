@@ -1,0 +1,13 @@
+[project]
+name = "docs-example-qdrant"
+version = "0.0.0"
+description = "Runnable code behind the Qdrant integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "datasets>=5.2.0",
+  "qdrant-client>=1.20.1",
+]
+
+[tool.uv]
+package = false

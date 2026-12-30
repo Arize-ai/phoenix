@@ -34,7 +34,7 @@ const runGroupFragment = graphql`
           cost
         }
       }
-      annotations {
+      annotations(first: 50) {
         edges {
           annotation: node {
             id

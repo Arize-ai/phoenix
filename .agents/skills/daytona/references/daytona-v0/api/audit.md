@@ -24,6 +24,7 @@
 | `targetId` | query | string | No | Filter by target ID. |
 | `statusCode` | query | string | No | Filter by HTTP status code. |
 | `createdAt` | query | string | No | Filter by creation timestamp. |
+| `actorPartner` | query | string | No | Filter by the partner application that obtained the actor token. |
 
 ### Responses
 

@@ -16,7 +16,10 @@ const ALL_EXPERIMENTS = [GPT_HOT, GPT_COLD, CLAUDE];
 async function createDatasetWithExperiments(
   request: APIRequestContext
 ): Promise<{ datasetId: string; datasetName: string }> {
-  const datasetName = `experiment-filter-${SUFFIX}`;
+  // Not SUFFIX: a worker that runs more than one group of these tests runs
+  // beforeAll once per group with the same SUFFIX, and dataset names must be
+  // unique.
+  const datasetName = `experiment-filter-${randomUUID().slice(0, 8)}`;
   const createDatasetResponse = await request.post(
     "/v1/datasets/upload?sync=true",
     {
@@ -28,7 +31,10 @@ async function createDatasetWithExperiments(
       },
     }
   );
-  expect(createDatasetResponse.ok()).toBeTruthy();
+  expect(
+    createDatasetResponse.ok(),
+    await createDatasetResponse.text()
+  ).toBeTruthy();
   const datasetId: string = (await createDatasetResponse.json()).data
     .dataset_id;
   const metadataByName = {

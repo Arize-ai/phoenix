@@ -20,6 +20,7 @@ from typing_extensions import Annotated, TypeAlias
 import phoenix.trace.schemas as trace_schema
 from phoenix.db import models
 from phoenix.server.api.context import Context
+from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.helpers.dataset_helpers import (
     get_dataset_example_input,
     get_dataset_example_metadata,
@@ -749,11 +750,13 @@ class Span(Node):
         return await info.context.data_loaders.num_child_spans.load(self.id)
 
     @strawberry.field(
+        extensions=[RequireForwardPaginationExtension()],
         description="All descendant spans (children, grandchildren, etc.)",
     )  # type: ignore
     async def descendants(
         self,
         info: Info[Context, None],
+        first: int,
         max_depth: Annotated[
             Optional[int],
             strawberry.argument(
@@ -763,16 +766,11 @@ class Span(Node):
                 "maxDepth=0 (or None) means no limit."
             ),
         ] = 3,
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
     ) -> Connection["Span"]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         span_rowids: Iterable[int] = await info.context.data_loaders.span_descendants.load(
             (self.id, max_depth or None),

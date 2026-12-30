@@ -4,12 +4,16 @@
 
 - [ReservationsService](#reservationsservice)
 - [AsyncReservationsService](#asyncreservationsservice)
+- [MacReservationSoftware](#macreservationsoftware)
 - [MacReservation](#macreservation)
 - [MacReservationBatch](#macreservationbatch)
 - [MacResources](#macresources)
+- [MacPrice](#macprice)
+- [MacTermPrice](#mactermprice)
 - [MacReservationStatus](#macreservationstatus)
 - [MacReservationEndReason](#macreservationendreason)
 - [MacReservationOrigin](#macreservationorigin)
+- [MacReservationFeature](#macreservationfeature)
 
 ## ReservationsService
 
@@ -40,12 +44,22 @@ def create(*,
            region: str,
            model: Optional[str] = None,
            idempotency_key: Optional[str] = None,
-           auto_renew: Optional[bool] = None) -> MacReservation
+           auto_renew: Optional[bool] = None,
+           periods: Optional[int] = None,
+           auto_renew_when_empty: Optional[bool] = None,
+           term_days: Optional[Literal[1, 30]] = None) -> MacReservation
 ```
 
 Reserve a Mac of `model` in `region`.
 
 `model`: Mac model slug from GET /mac-models. Omitted uses the region's default model. An unavailable model is never upgraded.
+`periods` buys 1 to 30 periods (default 1), up to the region's limit
+in the Mac catalog. `term_days` buys one term instead: 1 (24 hours)
+or 30 (30 days), the terms the catalog prices (`MacPrice.term_prices`);
+automatic renewal then adds one term of the same length. Leave
+`periods` out with `term_days`; the API refuses both. With
+`auto_renew` on, `auto_renew_when_empty` also renews when no
+sandbox is using the Mac (default false).
 
 The request always carries an `Idempotency-Key`: `idempotency_key`
 when given, otherwise a random UUID the SDK generates for this call.
@@ -66,12 +80,18 @@ def create_bulk(*,
                 min_count: Optional[int] = None,
                 model: Optional[str] = None,
                 auto_renew: Optional[bool] = None,
-                idempotency_key: Optional[str] = None) -> MacReservationBatch
+                idempotency_key: Optional[str] = None,
+                periods: Optional[int] = None,
+                auto_renew_when_empty: Optional[bool] = None,
+                term_days: Optional[Literal[1, 30]] = None) -> MacReservationBatch
 ```
 
 Reserve count Macs of one model in region in one request.
 
 min_count (default count) is the fewest to accept: with fewer Macs free or fewer left under the organization's Mac reservation limit, the request reserves as many as are free and fit, or none, failing with LimitExceededError (a RateLimitError) limit == "max_mac_reservations" when fewer than min_count fit under the limit (checked first), or with ConflictError code == "NO_MAC_AVAILABLE" when fewer than min_count are free. The request always carries an Idempotency-Key: idempotency_key when given, otherwise a random key the SDK generates for this call. Pass your own key if you may retry, so a retry after a lost response returns the same reservations instead of reserving more Macs.
+
+`periods`, `term_days` and `auto_renew_when_empty` apply to every
+Mac, as in `create`.
 
 #### ReservationsService.get
 
@@ -110,21 +130,26 @@ One page of the organization's reservations.
 def renew(reservation_id: str,
           /,
           *,
-          idempotency_key: Optional[str] = None) -> MacReservation
+          idempotency_key: Optional[str] = None,
+          periods: Optional[int] = None) -> MacReservation
 ```
 
-Renew the reservation for its next period, which the server charges.
+Add 1 to 30 paid periods (default 1), up to the region's limit in the Mac catalog.
 
-The request always carries an Idempotency-Key: idempotency_key when given, otherwise a random key the SDK generates for this call. Pass your own key if you may retry, so a retry after a lost response does not pay for a second period.
+The request always carries an Idempotency-Key: idempotency_key when given, otherwise a random key the SDK generates for this call. Retry with the same key and period count to avoid paying twice.
 Raises LimitExceededError (a RateLimitError) with limit == "max_mac_reservations" when the renewal would keep the organization over its Mac reservation limit.
 
 #### ReservationsService.update
 
 ```python
-def update(reservation_id: str, /, *, auto_renew: bool) -> MacReservation
+def update(reservation_id: str,
+           /,
+           *,
+           auto_renew: Optional[bool] = None,
+           auto_renew_when_empty: Optional[bool] = None) -> MacReservation
 ```
 
-Turn the reservation's auto-renewal on or off.
+Change one or both renewal settings. Omitted settings stay unchanged.
 
 Turning it on needs macOS access enabled for the organization;
 turning it off works without it, so an organization can stop a reservation
@@ -159,12 +184,22 @@ async def create(*,
                  region: str,
                  model: Optional[str] = None,
                  idempotency_key: Optional[str] = None,
-                 auto_renew: Optional[bool] = None) -> MacReservation
+                 auto_renew: Optional[bool] = None,
+                 periods: Optional[int] = None,
+                 auto_renew_when_empty: Optional[bool] = None,
+                 term_days: Optional[Literal[1, 30]] = None) -> MacReservation
 ```
 
 Reserve a Mac of `model` in `region`.
 
 `model`: Mac model slug from GET /mac-models. Omitted uses the region's default model. An unavailable model is never upgraded.
+`periods` buys 1 to 30 periods (default 1), up to the region's limit
+in the Mac catalog. `term_days` buys one term instead: 1 (24 hours)
+or 30 (30 days), the terms the catalog prices (`MacPrice.term_prices`);
+automatic renewal then adds one term of the same length. Leave
+`periods` out with `term_days`; the API refuses both. With
+`auto_renew` on, `auto_renew_when_empty` also renews when no
+sandbox is using the Mac (default false).
 
 The request always carries an `Idempotency-Key`: `idempotency_key`
 when given, otherwise a random UUID the SDK generates for this call.
@@ -185,12 +220,18 @@ async def create_bulk(*,
                       min_count: Optional[int] = None,
                       model: Optional[str] = None,
                       auto_renew: Optional[bool] = None,
-                      idempotency_key: Optional[str] = None) -> MacReservationBatch
+                      idempotency_key: Optional[str] = None,
+                      periods: Optional[int] = None,
+                      auto_renew_when_empty: Optional[bool] = None,
+                      term_days: Optional[Literal[1, 30]] = None) -> MacReservationBatch
 ```
 
 Reserve count Macs of one model in region in one request.
 
 min_count (default count) is the fewest to accept: with fewer Macs free or fewer left under the organization's Mac reservation limit, the request reserves as many as are free and fit, or none, failing with LimitExceededError (a RateLimitError) limit == "max_mac_reservations" when fewer than min_count fit under the limit (checked first), or with ConflictError code == "NO_MAC_AVAILABLE" when fewer than min_count are free. The request always carries an Idempotency-Key: idempotency_key when given, otherwise a random key the SDK generates for this call. Pass your own key if you may retry, so a retry after a lost response returns the same reservations instead of reserving more Macs.
+
+`periods`, `term_days` and `auto_renew_when_empty` apply to every
+Mac, as in `create`.
 
 #### AsyncReservationsService.list
 
@@ -229,25 +270,51 @@ raises `NotFoundError`.
 async def renew(reservation_id: str,
                 /,
                 *,
-                idempotency_key: Optional[str] = None) -> MacReservation
+                idempotency_key: Optional[str] = None,
+                periods: Optional[int] = None) -> MacReservation
 ```
 
-Renew the reservation for its next period, which the server charges.
+Add 1 to 30 paid periods (default 1), up to the region's limit in the Mac catalog.
 
-The request always carries an Idempotency-Key: idempotency_key when given, otherwise a random key the SDK generates for this call. Pass your own key if you may retry, so a retry after a lost response does not pay for a second period.
+The request always carries an Idempotency-Key: idempotency_key when given, otherwise a random key the SDK generates for this call. Retry with the same key and period count to avoid paying twice.
 Raises LimitExceededError (a RateLimitError) with limit == "max_mac_reservations" when the renewal would keep the organization over its Mac reservation limit.
 
 #### AsyncReservationsService.update
 
 ```python
-async def update(reservation_id: str, /, *, auto_renew: bool) -> MacReservation
+async def update(reservation_id: str,
+                 /,
+                 *,
+                 auto_renew: Optional[bool] = None,
+                 auto_renew_when_empty: Optional[bool] = None) -> MacReservation
 ```
 
-Turn the reservation's auto-renewal on or off.
+Change one or both renewal settings. Omitted settings stay unchanged.
 
 Turning it on needs macOS access enabled for the organization;
 turning it off works without it, so an organization can stop a reservation
 renewing. Raises `ConflictError` when the reservation is no longer live.
+
+## MacReservationSoftware
+
+```python
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MacReservationSoftware()
+```
+
+The software on a reservation's Mac, as the Mac last reported it.
+
+`version` is the Daytona release the software belongs to; builds between
+two releases report the same version, and `build_sha` tells them apart.
+Each is `None` when the Mac did not report it.
+
+**Attributes**:
+
+- `features` _tuple\[MacReservationFeature, ...\]_
+- `raw_features` _tuple\[str, ...\]_
+- `version` _Optional\[str\] = None_
+- `build_sha` _Optional\[str\] = None_
+- `built_at` _Optional\[datetime\] = None_
 
 ## MacReservation
 
@@ -284,6 +351,9 @@ class MacReservation()
 - `period_started_at` _Optional\[datetime\] = None_
 - `reissued_at` _Optional\[datetime\] = None_
 - `renewal_error` _Optional\[str\] = None_
+- `auto_renew_when_empty` _Optional\[bool\] = None_
+- `term_days` _Optional\[int\] = None_
+- `software` _Optional\[MacReservationSoftware\] = None_
 
 ## MacReservationBatch
 
@@ -315,6 +385,42 @@ A Mac sandbox size: CPU cores (one Mac CPU each), memory and disk in MiB.
 - `memory_mib` _int_
 - `disk_mib` _int_
 
+## MacPrice
+
+```python
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MacPrice()
+```
+
+What one reservation of a Mac model costs: `period_cents` per `period_seconds`.
+
+**Attributes**:
+
+- `cents_per_hour` _float_
+- `period_cents` _int_
+- `period_seconds` _int_
+- `currency` _str_
+- `term_prices` _Optional\[tuple\[MacTermPrice, ...\]\] = None_
+
+## MacTermPrice
+
+```python
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MacTermPrice()
+```
+
+What one reservation term of a Mac model costs, in its price's currency.
+
+`days` is the term length (1 or 30); `term_cents` the price of one term
+for one Mac, rounded up to a whole cent; `cents_per_hour` the term's
+hourly rate (a term bills 24 hours per day).
+
+**Attributes**:
+
+- `days` _int_
+- `cents_per_hour` _float_
+- `term_cents` _int_
+
 ## MacReservationStatus
 
 ```python
@@ -331,4 +437,10 @@ MacReservationEndReason = Literal['expired', 'released', 'charge_failed', 'not_a
 
 ```python
 MacReservationOrigin = Literal['explicit', 'auto', 'unknown']
+```
+
+## MacReservationFeature
+
+```python
+MacReservationFeature = Literal['network_policy', 'outbound_proxy', 'outbound_proxy_credentials', 'outbound_proxy_identity', 'passthrough_domains', 'identity_tokens', 'identity_fetch', 'ca_certificates', 'unknown']
 ```

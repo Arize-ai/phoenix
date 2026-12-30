@@ -2,7 +2,7 @@ import base64
 
 import pytest
 
-from phoenix.client.utils.id_handling import is_node_id
+from phoenix.client.utils._id_handling import is_node_id
 
 
 def encode(value: str) -> str:

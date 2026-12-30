@@ -8,7 +8,6 @@
 
 
 
-
 Daytona provides **full composable computers** — **sandboxes** — for AI agents. Sandboxes are isolated runtime environments you can manage programmatically to run code. Each sandbox runs in isolation, giving it a dedicated kernel, filesystem, network stack, and allocated vCPU, RAM, and disk. Agents and developers get access to a full composable computer where they can install packages, run servers, compile code, and manage processes.
 
 Sandboxes run as **Linux containers** by default. Daytona also provides [VM sandboxes](#vm-sandboxes) with a dedicated [Linux VM](./linux-sandboxes.md) or [Windows](./windows-sandboxes.md) operating system, [GPU sandboxes](#gpu-sandboxes) with **NVIDIA** and **AMD GPU** acceleration for CUDA development, 3D and graphics workloads, and other GPU-accelerated compute, and [macOS sandboxes](https://www.daytona.com/docs/macos-sandboxes) running on dedicated Apple silicon hardware.
@@ -24,8 +23,8 @@ Sandboxes run as **Linux containers** by default. Daytona also provides [VM sand
 Create a sandbox.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -58,9 +57,9 @@ Create a sandbox from a [default snapshot](./snapshots.md#default-snapshots).
 | **`windows-large`**     | 4        | 16GiB      | 50GiB       |         | Windows           |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Select a <Button>Snapshot</Button>
-4. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Select a **Snapshot**
+4. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -83,9 +82,9 @@ public class App {
 Create a sandbox from an image. The image must be publicly accessible and include either a tag or a digest (e.g. **`ubuntu:22.04`**); the **`latest`**/**`lts`**/**`stable`** tags are not supported.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Enter an <Button>Image</Button> (e.g. **`ubuntu:22.04`**) as the source for the sandbox
-4. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Enter an **Image** (e.g. **`ubuntu:22.04`**) as the source for the sandbox
+4. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -116,10 +115,10 @@ Sandboxes have **1 vCPU**, **1GB RAM**, and **3GiB disk** by default. Organizati
 | Disk         | GiB      | **`3`**     | **`1`**     | **`10`**    |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Enter an <Button>Image</Button> (e.g. **`ubuntu:22.04`**) as the source for the sandbox
-4. Set <Button>Resources</Button> (**`cpu`**, **`memory`**, **`disk`**) to the values within your organization's limits
-5. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Enter an **Image** (e.g. **`ubuntu:22.04`**) as the source for the sandbox
+4. Set **Resources** (**`cpu`**, **`memory`**, **`disk`**) to the values within your organization's limits
+5. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -182,12 +181,18 @@ System.out.println(response.getResult());
 
 ### Environment variables
 
-Create a sandbox with environment variables. Use [secrets](./secrets.md) for API keys, tokens, and passwords.
+Use environment variables for non-sensitive configuration, such as log levels and service URLs. For credentials sent in HTTPS headers, mount [named Secrets](./secrets.md) instead of passing raw values through environment variables. Keep the Daytona API key used to create sandboxes on your trusted host, not in sandbox configuration.
+
+Before using the Python or TypeScript example below, provision `github-api-token` in the same organization with `hosts=["api.github.com"]`. Use the [dashboard or a trusted provisioning script](./secrets.md#create-a-secret), which requires `manage:secrets`. The application creating the sandbox needs `write:sandboxes`, but not `manage:secrets`, to mount that existing name.
+
+The Python and TypeScript examples combine ordinary configuration with a map from the sandbox variable `GITHUB_TOKEN` to the stored secret name. That variable contains a placeholder, not the token. Send it unchanged in an HTTPS header to `api.github.com`. Secrets do not resolve in request bodies, query strings, native database connections, or local signing; see [substitution scope](./secrets.md#substitution-scope).
+
+For ordinary configuration through the dashboard:
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Click <Button>Add Variable</Button> and enter key-value pairs for each environment variable
-4. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Click **Add Variable** and enter key-value pairs for each environment variable
+4. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -207,6 +212,14 @@ public class App {
 }
 ```
 
+#### Update environment variables
+
+Set or remove environment variables in a running sandbox. Processes, sessions, and PTY sessions started after the update inherit the change. Processes that are already running keep their environment.
+
+```java
+sandbox.updateEnv(Map.of("LOG_LEVEL", "debug"), List.of("OLD_VAR"));
+```
+
 ### Regions
 
 Create a sandbox in a specific [region](./regions.md).
@@ -217,9 +230,9 @@ Create a sandbox in a specific [region](./regions.md).
 | Europe        | **`eu`**   |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Set <Button>Region</Button> to the target region you want to create the sandbox in
-4. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Set **Region** to the target region you want to create the sandbox in
+4. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -248,6 +261,7 @@ Daytona provides **VM sandboxes** for workloads that require a full virtual mach
 - [Pause and resume sandboxes](#pause--resume-sandboxes)
 - [Create snapshot from sandbox](./snapshots.md#create-snapshot-from-sandbox)
 - [Nested virtualization](#nested-virtualization) (Linux VM only)
+
 > **Note: Limitations**
 > VM sandboxes can currently only be created from existing VM snapshots. Dynamic builds through the declarative builder are supported for container sandboxes only.
 
@@ -258,15 +272,15 @@ Daytona provides **VM sandboxes** for workloads that require a full virtual mach
 Create a Linux VM sandbox.
 
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
-2. Click <Button>Create Snapshot</Button>
-3. Enter <Button>Snapshot Name</Button> (e.g. **`my-vm-snapshot`**)
-4. Enter an <Button>Image</Button> (e.g. **`ubuntu:22.04`**)
-5. Select <Button>Sandbox Class</Button>: **`LINUX_VM`**
-6. Click <Button>Create</Button>
+2. Click **Create Snapshot**
+3. Enter **Snapshot Name** (e.g. **`my-vm-snapshot`**)
+4. Enter an **Image** (e.g. **`ubuntu:22.04`**)
+5. Select **Sandbox Class**: **`LINUX_VM`**
+6. Click **Create**
 7. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-8. Click <Button>Create Sandbox</Button>
-9. Select a VM <Button>Snapshot</Button> (e.g. **`my-vm-snapshot`**)
-10. Click <Button>Create</Button>
+8. Click **Create Sandbox**
+9. Select a VM **Snapshot** (e.g. **`my-vm-snapshot`**)
+10. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -294,9 +308,9 @@ public class App {
 Create a Linux VM sandbox from a default snapshot.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Select a VM <Button>Snapshot</Button>: **`daytona-vm-small`**, **`daytona-vm-medium`**, **`daytona-vm-large`**
-4. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Select a VM **Snapshot**: **`daytona-vm-small`**, **`daytona-vm-medium`**, **`daytona-vm-large`**
+4. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -319,9 +333,9 @@ public class App {
 Create a Windows sandbox.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Select a Windows <Button>Snapshot</Button>: **`windows-small`**, **`windows-medium`**, **`windows-large`**
-4. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Select a Windows **Snapshot**: **`windows-small`**, **`windows-medium`**, **`windows-large`**
+4. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -342,6 +356,7 @@ public class App {
 #### Nested virtualization
 
 Daytona provides nested virtualization for Linux VM sandboxes. Nested virtualization exposes KVM (`/dev/kvm`) inside the guest, so the sandbox can run its own virtual machines with hardware acceleration.
+
 > **Note:**
 > KVM sandboxes must be enabled for your organization. Contact [support@daytona.io](mailto:support@daytona.io).
 
@@ -389,10 +404,10 @@ GPU sandboxes on shared regions run in the [earth region](./regions.md#earth-reg
 Create a GPU sandbox with custom GPU resources: units and types.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Enter an <Button>Image</Button> (e.g. **`pytorch/pytorch:2.11.0-cuda12.8-cudnn9-runtime`**)
-4. Set <Button>GPU</Button> to the number of GPU units (e.g. **`1`**)
-5. Select <Button>GPU Type</Button>: **`H100`**, **`H200`**, **`B200`**, **`B300`**, **`RTX-PRO-6000`**, **`RTX-4090`**, **`RTX-5090`**, **`L40S`**, **`MI355X`**
+2. Click **Create Sandbox**
+3. Enter an **Image** (e.g. **`pytorch/pytorch:2.11.0-cuda12.8-cudnn9-runtime`**)
+4. Set **GPU** to the number of GPU units (e.g. **`1`**)
+5. Select **GPU Type**: **`H100`**, **`H200`**, **`B200`**, **`B300`**, **`RTX-PRO-6000`**, **`RTX-4090`**, **`RTX-5090`**, **`L40S`**, **`MI355X`**
 
     The GPU type field accepts a single value or an ordered list of preferred types.
 
@@ -427,9 +442,9 @@ final class CreateGpuSandbox {
 Create a GPU sandbox from a default snapshot.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Select a GPU <Button>Snapshot</Button>: **`daytona-gpu`**
-4. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Select a GPU **Snapshot**: **`daytona-gpu`**
+4. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -546,9 +561,9 @@ Response example:
 Create an ephemeral sandbox. Ephemeral sandboxes are automatically deleted when stopped.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Set <Button>Ephemeral</Button> or set the [auto-delete interval](#auto-delete-interval) to **`0`**
-4. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Set **Ephemeral** or set the [auto-delete interval](#auto-delete-interval) to **`0`**
+4. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -620,6 +635,11 @@ List sandboxes.
 for (Sandbox sandbox : daytona.list()) {
     System.out.println(sandbox.getId());
 }
+
+// Iterate as a stream
+try (Stream<Sandbox> stream = daytona.listStream()) {
+    stream.forEach(sandbox -> System.out.println(sandbox.getId()));
+}
 ```
 
 ### Get sandbox
@@ -630,13 +650,42 @@ Get a sandbox by ID or name.
 Sandbox sandbox = daytona.get("my-sandbox-id-or-name");
 ```
 
+### Refresh sandbox data
+
+Refresh a sandbox object with the current data from Daytona. A sandbox object holds the data from the moment it was created, retrieved, or last refreshed, so its state and other properties can be out of date when the sandbox changes outside your code.
+
+```java
+sandbox.refreshData();
+System.out.println(sandbox.getState());
+```
+
+### Get sandbox directories
+
+Get the home directory of the sandbox user and the working directory of the sandbox. The working directory is the default directory for running commands. It is the `WORKDIR` of the image the sandbox was created from, or the home directory of the sandbox user if the image does not set one.
+
+```java
+String homeDir = sandbox.getUserHomeDir();
+String workDir = sandbox.getWorkDir();
+```
+
+### Get sandbox resource usage
+
+Get the current CPU, memory, and disk usage of a running sandbox. The usage is read directly from the sandbox and is a single current sample. For usage over a period of time, see [collected data](../platform/otel-collection.md#collected-data).
+
+```java
+SandboxMetrics metrics = sandbox.getMetricsLatest();
+System.out.println("CPU: " + metrics.getCpuUsedPct() + "%");
+System.out.println("Memory: " + metrics.getMemUsed() + " of " + metrics.getMemTotal() + " bytes");
+System.out.println("Disk: " + metrics.getDiskUsed() + " of " + metrics.getDiskTotal() + " bytes");
+```
+
 ### Label sandboxes
 
 Set sandbox labels.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Click <Button>Add Labels</Button>
+2. Click **Create Sandbox**
+3. Click **Add Labels**
 4. Enter the labels in key-value pairs
 
 ```java
@@ -651,6 +700,7 @@ sandbox.setLabels(labels);
 Resizing updates the sandbox resource allocation (CPU, memory, and disk) for that sandbox. CPU and memory control compute capacity for running workloads, while disk controls the persistent filesystem capacity.
 
 On a running sandbox, you can increase CPU and memory without interruption. To decrease CPU or memory, or to increase disk capacity, stop the sandbox first. Disk size can only be increased and cannot be decreased.
+
 > **Note:**
 > Sandbox resizing must be enabled for your organization. Contact [support@daytona.io](mailto:support@daytona.io).
 
@@ -759,7 +809,7 @@ A sandbox can transition between states in response to various actions. The foll
 Start a sandbox.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click the start icon <Button>▶</Button> next to the sandbox you want to start
+2. Click the start icon **▶** next to the sandbox you want to start
 
 ```java
 sandbox.start();
@@ -836,6 +886,7 @@ Stopping shuts down the virtual machine while preserving the filesystem. Memory 
 ```java
 sandbox.stop();
 ```
+
 > **Note: Force stop**
 > If you need a faster shutdown, use force stop (`force=true` / `--force`) to terminate the sandbox immediately. Force stop is ungraceful and should be used when quick termination is more important than process cleanup. Avoid force stop for normal shutdowns where the process should flush buffers, write final state, or run cleanup.
 
@@ -864,11 +915,12 @@ Archive is not supported for Windows sandboxes. Stopping a Windows sandbox alrea
 ### Delete sandboxes
 
 Delete a sandbox.
+
 > **Note:**
 > By default delete is fire-and-forget: it returns as soon as the API accepts the deletion request, without waiting for the sandbox to be destroyed. Pass the `wait` flag to block until the sandbox reaches the destroyed state.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Delete</Button> next to the sandbox you want to delete.
+2. Click **Delete** next to the sandbox you want to delete.
 
 ```java
 sandbox.delete();
@@ -905,7 +957,7 @@ A fork of a [KVM sandbox](#nested-virtualization) inherits the `kvm` setting. Fo
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
 2. Click the three-dot menu (**⋮**) next to the started Linux VM sandbox you want to fork
-3. Select <Button>Fork</Button>
+3. Select **Fork**
 
 ```java
 // Fork sandbox through the Sandbox instance
@@ -920,7 +972,7 @@ Daytona tracks the parent-child relationship in a fork tree, so you can trace a 
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
 2. Click the three-dot menu (**⋮**) next to the started Windows sandbox you want to fork
-3. Select <Button>Fork</Button>
+3. Select **Fork**
 
 ```java
 // Fork sandbox through the Sandbox instance
@@ -945,11 +997,11 @@ Sandboxes can be managed automatically based on user-defined deadlines. Inactivi
 The auto-stop interval sets the amount of time after which a running sandbox is automatically stopped. The auto-stop triggers even if there are internal processes running in the sandbox.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
+2. Click **Create Sandbox**
 3. Set **`auto-stop`** interval to the desired value in minutes
     - **`0`**: disables the auto-stop functionality, allowing the sandbox to run indefinitely
     - if not set, the default interval of 15 minutes is used
-4. Click <Button>Create</Button>
+4. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -964,6 +1016,9 @@ public class App {
             // Disables the auto-stop feature - default is 15 minutes
             params.setAutoStopInterval(0);
             Sandbox sandbox = daytona.create(params);
+
+            // Update the auto-stop interval on an existing sandbox
+            sandbox.setAutostopInterval(60);
         }
     }
 }
@@ -1010,12 +1065,12 @@ Auto-pause is not supported for container sandboxes. Use <u>[**auto-stop**](#aut
 **Linux VM:**
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
+2. Click **Create Sandbox**
 3. Select a Linux VM snapshot
 4. Set **`auto-pause`** interval to the desired value in minutes
     - **`0`**: disables the auto-pause functionality
     - if neither auto-pause nor auto-stop is set, the default interval of 60 minutes is used with auto-stop disabled
-5. Click <Button>Create</Button>
+5. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -1044,12 +1099,12 @@ public class App {
 **Windows:**
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
+2. Click **Create Sandbox**
 3. Select a Windows snapshot
 4. Set **`auto-pause`** interval to the desired value in minutes
     - **`0`**: disables the auto-pause functionality
     - if neither auto-pause nor auto-stop is set, the default interval of 60 minutes is used with auto-stop disabled
-5. Click <Button>Create</Button>
+5. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -1085,11 +1140,11 @@ Auto-pause is not supported for GPU sandboxes. GPU sandboxes are ephemeral and c
 The auto-archive interval sets the amount of time after which a continuously stopped sandbox is automatically archived. Auto-archive applies only to container sandboxes. VM sandboxes are excluded.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
+2. Click **Create Sandbox**
 3. Set **`auto-archive`** interval to the desired value in minutes
     - **`0`**: the maximum interval of 30 days is used
     - if not set, the default interval of 7 days is used
-4. Click <Button>Create</Button>
+4. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -1104,6 +1159,12 @@ public class App {
             // Auto-archive after a sandbox has been stopped for 1 hour
             params.setAutoArchiveInterval(60);
             Sandbox sandbox = daytona.create(params);
+
+            // Update the auto-archive interval on an existing sandbox
+            sandbox.setAutoArchiveInterval(120);
+
+            // Use the maximum interval
+            sandbox.setAutoArchiveInterval(0);
         }
     }
 }
@@ -1115,12 +1176,12 @@ public class App {
 The auto-delete interval sets the amount of time after which a continuously stopped sandbox is automatically deleted.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
+2. Click **Create Sandbox**
 3. Set **`auto-delete`** to the desired value in minutes
     - `-1`: disables the auto-delete functionality
     - `0`: the sandbox is deleted immediately after it is stopped
     - if not set, the sandbox is not deleted automatically
-4. Click <Button>Create</Button>
+4. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -1195,9 +1256,9 @@ Run sandboxes indefinitely.
 By default, Daytona sandboxes auto-stop after 15 minutes of inactivity. To keep a sandbox running without interruption from inactivity, set the auto-stop interval to `0` when creating a new sandbox. Disabling auto-stop does not disable [wall-clock TTL](#wall-clock-ttl): if `ttl_minutes` is set, the sandbox is still destroyed when that deadline elapses.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
+2. Click **Create Sandbox**
 3. Set **`auto-stop`** to **`0`**
-4. Click <Button>Create</Button>
+4. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;

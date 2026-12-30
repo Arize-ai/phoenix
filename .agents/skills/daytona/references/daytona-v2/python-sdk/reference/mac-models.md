@@ -8,7 +8,6 @@
 - [MacCatalog](#maccatalog)
 - [MacCatalogRegion](#maccatalogregion)
 - [MacCatalogModel](#maccatalogmodel)
-- [MacPrice](#macprice)
 
 ## MacModelsService
 
@@ -130,6 +129,7 @@ class MacCatalogRegion()
 - `id` _str_
 - `default_model` _str_
 - `models` _tuple\[MacCatalogModel, ...\]_
+- `max_reservation_periods` _Optional\[int\] = None_
 
 ## MacCatalogModel
 
@@ -145,19 +145,3 @@ One Mac model in a region: `available` free Macs (advisory) and its `price` (`No
 - `model` _MacModel_
 - `available` _int_
 - `price` _Optional\[MacPrice\] = None_
-
-## MacPrice
-
-```python
-@dataclass(frozen=True, slots=True, kw_only=True)
-class MacPrice()
-```
-
-What one reservation of a Mac model costs: `period_cents` per `period_seconds`.
-
-**Attributes**:
-
-- `cents_per_hour` _float_
-- `period_cents` _int_
-- `period_seconds` _int_
-- `currency` _str_

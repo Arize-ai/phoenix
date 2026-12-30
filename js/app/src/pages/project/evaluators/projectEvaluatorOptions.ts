@@ -43,7 +43,7 @@ export const projectEvaluatorOptionsQuery = graphql`
           id
           name
           description
-          projects {
+          projects(first: 50) {
             edges {
               project: node {
                 id
@@ -51,7 +51,7 @@ export const projectEvaluatorOptionsQuery = graphql`
               }
             }
           }
-          datasets {
+          datasets(first: 50) {
             edges {
               dataset: node {
                 id

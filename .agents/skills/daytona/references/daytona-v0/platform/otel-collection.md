@@ -10,7 +10,6 @@
 
 
 
-
 OpenTelemetry collection exports distributed traces, logs, and metrics from Daytona SDK operations and sandbox runtimes to your observability stack. Data is sent over the OpenTelemetry Protocol (OTLP) to any OTLP-compatible collector or backend.
 
 Daytona supports two independent telemetry paths:
@@ -20,7 +19,8 @@ Daytona supports two independent telemetry paths:
 
 You can enable one or both. SDK tracing covers the control path from your application into Daytona. Sandbox telemetry covers what runs inside the sandbox. Together they provide end-to-end visibility across both sides.
 
-To trace the LLM calls and tool calls of an agent running in a sandbox, see [agent tracing](https://www.daytona.io/docs/en/observability/agent-tracing).
+To trace the LLM calls and tool calls of an agent running in a sandbox, see [agent tracing](./agent-tracing.md).
+
 > **Note: Sandbox telemetry data retention**
 > Daytona retains sandbox telemetry data for **3 days**. To keep data longer, connect your own OTLP-compatible collector using the [sandbox collection configuration](#configure-sandbox-collection).
 
@@ -54,7 +54,9 @@ curl 'https://app.daytona.io/api/organizations/ORGANIZATION_ID/otel-config' \
 }'
 ```
 
-All sandboxes automatically export their telemetry data to the specified OTLP endpoint.
+All sandboxes automatically export their telemetry data to the specified OTLP endpoint. Sandbox metrics, traces, and logs are each forwarded by default. To stop forwarding a signal, set `sandboxMetricsEnabled`, `sandboxTracesEnabled`, or `sandboxLogsEnabled` to `false` when you [update the OTEL configuration](./organizations.md#update-otel-configuration).
+
+Configure collector authentication in this organization setting, not in sandbox environment variables. Daytona's collector forwards the telemetry with these headers; this is separate from attaching runtime Secrets to a sandbox.
 
 ### Collected data
 
@@ -342,6 +344,8 @@ sandbox, err := client.Create(context.Background(), nil)
 
 The SDK uses standard OpenTelemetry environment variables for configuration.
 
+Set these variables in the trusted application process that initializes the SDK, alongside its `DAYTONA_API_KEY`. They configure the host's exporter, not the sandbox environment.
+
 ```bash
 # OTLP endpoint (without the /v1/traces path)
 OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp.nr-data.net:4317
@@ -374,7 +378,7 @@ OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic <BASE64_ENCODED_CREDENTIALS>"
 
 1. Go to [Grafana Cloud Portal](https://grafana.com)
 2. Open **Connections**
-3. Click <Button>Add new connection</Button>
+3. Click **Add new connection**
 4. Search for **OpenTelemetry (OTLP)**
 5. Follow the wizard to create an access token. The endpoint and headers are provided in the instrumentation instructions. See the [Grafana dashboard example](https://github.com/daytona/clients/tree/main/examples/otel-dashboards/grafana) for detailed setup steps.
 
@@ -403,6 +407,7 @@ Use the base endpoint without a `/v1/...` path. The path is appended automatical
 2. Generate an API key under **Datadog** > **Organization Settings** > **API Keys**. See the [Datadog dashboard example](https://github.com/daytona/clients/tree/main/examples/otel-dashboards/datadog) for an importable dashboard and verification steps.
 
 Metrics appear under **Metrics** > **Summary** (search for `daytona.sandbox`), where you can also confirm the exact tag keys (for example, `service`, `region.id`).
+
 > **Caution: Datadog OTLP intake limitations**
 > **Traces are in Preview** (not GA). Metrics and logs are generally available, but trace ingestion via OTLP may need to be enabled for your account by Datadog. Contact your Datadog account team if traces do not appear.
 >

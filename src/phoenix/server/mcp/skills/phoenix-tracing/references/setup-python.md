@@ -136,6 +136,24 @@ export OTEL_BSP_MAX_QUEUE_SIZE=2048           # Queue 2048 spans
 export OTEL_BSP_MAX_EXPORT_BATCH_SIZE=512     # Send 512 spans/batch
 ```
 
+To set them in code, add a `phoenix.otel` `BatchSpanProcessor` with keyword options.
+It replaces the processor `register()` created. Without `endpoint=`, it reads the
+endpoint from the environment, like `register()` does:
+
+```python
+from phoenix.otel import BatchSpanProcessor, register
+
+tracer_provider = register(project_name="my-app")
+tracer_provider.add_span_processor(
+    BatchSpanProcessor(
+        schedule_delay_millis=1000,
+        max_queue_size=4096,
+        max_export_batch_size=512,
+        export_timeout_millis=30000,
+    )
+)
+```
+
 **Link:** https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/
 
 ## Verification

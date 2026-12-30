@@ -259,7 +259,7 @@ Deletes an organization after confirming that no active resources block removal.
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | The organization is a personal organization (`CONFLICT`). The organization is synced from Daytona v0; contact support to delete it (`CONFLICT`). The organization still has a Mac reservation that has not ended (`CONFLICT`). The organization still owns live sandboxes, volumes, images or snapshots (`CONFLICT`). The organization still has sandboxes or operations winding down (`CONFLICT`). The organization still has sandbox creates in flight (`CONFLICT`). The organization owns a dedicated region or macro region (`CONFLICT`). Membership changes in the organization are paused (`MEMBERSHIP_EDITS_FROZEN`). The organization has unpaid invoices (`CONFLICT`). The organization's balance is negative (`CONFLICT`). The organization has usage on its current invoice that has not been billed yet (`CONFLICT`). The organization has an outstanding balance (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 503 | The billing check for deleting the organization is unavailable; try again (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | The billing check for deleting the organization is unavailable; try again (`SERVICE_UNAVAILABLE`). The live resource check for deleting the organization is unavailable; try again (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -573,8 +573,9 @@ Returns effective limits and current usage. A null limit means unlimited, except
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `macos_auto_reserve` | boolean \| null | No | Whether a macOS create or start buys a Mac reservation when the organization has none in the region. |
+| `macos_auto_reserve` | boolean \| null | No | Whether a macOS create or start buys a Mac reservation when the organization has none in the region. While reservations are tied to their project, a create also buys one when the sandbox's project has none; a start does not. |
 | `macos_auto_reserve_max_reservations` | integer (int32) \| null | No | Maximum number of automatically created reservations. |
+| `macos_reservation_project_binding` | boolean \| null | No | Whether each Mac reservation runs only sandboxes of the project that bought it. A reservation whose project was deleted runs sandboxes of every project. |
 
 ### Responses
 

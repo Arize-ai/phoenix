@@ -61,55 +61,54 @@ import "github.com/daytona/clients/sdk-go/pkg/types"
 
 ## Index
 
-- [Constants](https://www.daytona.io/docs/en<#constants>)
-- [type Chart](https://www.daytona.io/docs/en<#Chart>)
-- [type CodeLanguage](https://www.daytona.io/docs/en<#CodeLanguage>)
-- [type CodeRunParams](https://www.daytona.io/docs/en<#CodeRunParams>)
-- [type CreateSecretParams](https://www.daytona.io/docs/en<#CreateSecretParams>)
-- [type CreateSnapshotParams](https://www.daytona.io/docs/en<#CreateSnapshotParams>)
-- [type CreateWarmPoolParams](https://www.daytona.io/docs/en<#CreateWarmPoolParams>)
-- [type DaytonaConfig](https://www.daytona.io/docs/en<#DaytonaConfig>)
-- [type ExecuteResponse](https://www.daytona.io/docs/en<#ExecuteResponse>)
-- [type ExecutionArtifacts](https://www.daytona.io/docs/en<#ExecutionArtifacts>)
-- [type ExecutionError](https://www.daytona.io/docs/en<#ExecutionError>)
-- [type ExecutionResult](https://www.daytona.io/docs/en<#ExecutionResult>)
-- [type ExperimentalConfig](https://www.daytona.io/docs/en<#ExperimentalConfig>)
-- [type FileDownloadRequest](https://www.daytona.io/docs/en<#FileDownloadRequest>)
-- [type FileDownloadResponse](https://www.daytona.io/docs/en<#FileDownloadResponse>)
-- [type FileInfo](https://www.daytona.io/docs/en<#FileInfo>)
-- [type FileStatus](https://www.daytona.io/docs/en<#FileStatus>)
-- [type FileUpload](https://www.daytona.io/docs/en<#FileUpload>)
-- [type GitCommitResponse](https://www.daytona.io/docs/en<#GitCommitResponse>)
-- [type GitRemote](https://www.daytona.io/docs/en<#GitRemote>)
-- [type GitStatus](https://www.daytona.io/docs/en<#GitStatus>)
-- [type GpuType](https://www.daytona.io/docs/en<#GpuType>)
-- [type ImageParams](https://www.daytona.io/docs/en<#ImageParams>)
-- [type ListSecretsQuery](https://www.daytona.io/docs/en<#ListSecretsQuery>)
-- [type ListSecretsResponse](https://www.daytona.io/docs/en<#ListSecretsResponse>)
-- [type LspLanguageID](https://www.daytona.io/docs/en<#LspLanguageID>)
-- [type MultiNodeImageParams](https://www.daytona.io/docs/en<#MultiNodeImageParams>)
-- [type OutputMessage](https://www.daytona.io/docs/en<#OutputMessage>)
-- [type PaginatedSnapshots](https://www.daytona.io/docs/en<#PaginatedSnapshots>)
-- [type Position](https://www.daytona.io/docs/en<#Position>)
-- [type PreviewLink](https://www.daytona.io/docs/en<#PreviewLink>)
-- [type PtyResult](https://www.daytona.io/docs/en<#PtyResult>)
-- [type PtySessionInfo](https://www.daytona.io/docs/en<#PtySessionInfo>)
-- [type PtySize](https://www.daytona.io/docs/en<#PtySize>)
-- [type Resources](https://www.daytona.io/docs/en<#Resources>)
-- [type SandboxBaseParams](https://www.daytona.io/docs/en<#SandboxBaseParams>)
-- [type SandboxClass](https://www.daytona.io/docs/en<#SandboxClass>)
-- [type ScreenshotOptions](https://www.daytona.io/docs/en<#ScreenshotOptions>)
-- [type ScreenshotRegion](https://www.daytona.io/docs/en<#ScreenshotRegion>)
-- [type ScreenshotResponse](https://www.daytona.io/docs/en<#ScreenshotResponse>)
-- [type Secret](https://www.daytona.io/docs/en<#Secret>)
-- [type SignedPreviewLink](https://www.daytona.io/docs/en<#SignedPreviewLink>)
-- [type Snapshot](https://www.daytona.io/docs/en<#Snapshot>)
-- [type SnapshotParams](https://www.daytona.io/docs/en<#SnapshotParams>)
-- [type UpdateSecretParams](https://www.daytona.io/docs/en<#UpdateSecretParams>)
-- [type Volume](https://www.daytona.io/docs/en<#Volume>)
-- [type VolumeMount](https://www.daytona.io/docs/en<#VolumeMount>)
-- [type WarmPool](https://www.daytona.io/docs/en<#WarmPool>)
-
+- [Constants](<#constants>)
+- [type Chart](<#Chart>)
+- [type CodeLanguage](<#CodeLanguage>)
+- [type CodeRunParams](<#CodeRunParams>)
+- [type CreateSecretParams](<#CreateSecretParams>)
+- [type CreateSnapshotParams](<#CreateSnapshotParams>)
+- [type CreateWarmPoolParams](<#CreateWarmPoolParams>)
+- [type DaytonaConfig](<#DaytonaConfig>)
+- [type ExecuteResponse](<#ExecuteResponse>)
+- [type ExecutionArtifacts](<#ExecutionArtifacts>)
+- [type ExecutionError](<#ExecutionError>)
+- [type ExecutionResult](<#ExecutionResult>)
+- [type ExperimentalConfig](<#ExperimentalConfig>)
+- [type FileDownloadRequest](<#FileDownloadRequest>)
+- [type FileDownloadResponse](<#FileDownloadResponse>)
+- [type FileInfo](<#FileInfo>)
+- [type FileStatus](<#FileStatus>)
+- [type FileUpload](<#FileUpload>)
+- [type GitCommitResponse](<#GitCommitResponse>)
+- [type GitRemote](<#GitRemote>)
+- [type GitStatus](<#GitStatus>)
+- [type GpuType](<#GpuType>)
+- [type ImageParams](<#ImageParams>)
+- [type ListSecretsQuery](<#ListSecretsQuery>)
+- [type ListSecretsResponse](<#ListSecretsResponse>)
+- [type LspLanguageID](<#LspLanguageID>)
+- [type MultiNodeImageParams](<#MultiNodeImageParams>)
+- [type OutputMessage](<#OutputMessage>)
+- [type PaginatedSnapshots](<#PaginatedSnapshots>)
+- [type Position](<#Position>)
+- [type PreviewLink](<#PreviewLink>)
+- [type PtyResult](<#PtyResult>)
+- [type PtySessionInfo](<#PtySessionInfo>)
+- [type PtySize](<#PtySize>)
+- [type Resources](<#Resources>)
+- [type SandboxBaseParams](<#SandboxBaseParams>)
+- [type SandboxClass](<#SandboxClass>)
+- [type ScreenshotOptions](<#ScreenshotOptions>)
+- [type ScreenshotRegion](<#ScreenshotRegion>)
+- [type ScreenshotResponse](<#ScreenshotResponse>)
+- [type Secret](<#Secret>)
+- [type SignedPreviewLink](<#SignedPreviewLink>)
+- [type Snapshot](<#Snapshot>)
+- [type SnapshotParams](<#SnapshotParams>)
+- [type UpdateSecretParams](<#UpdateSecretParams>)
+- [type Volume](<#Volume>)
+- [type VolumeMount](<#VolumeMount>)
+- [type WarmPool](<#WarmPool>)
 
 ## Constants
 
@@ -163,6 +162,8 @@ type CodeRunParams struct {
 
 CreateSecretParams contains parameters for creating a secret.
 
+Provision secrets from a trusted host or the dashboard. Keep Daytona client credentials on the trusted host, not in the sandbox. See [Secret](<#Secret>) for supported transports; prefer exact provider hostnames.
+
 ```go
 type CreateSecretParams struct {
     // Name is the secret name. It must match ^[a-zA-Z_][a-zA-Z0-9_-]*$ and be
@@ -173,7 +174,9 @@ type CreateSecretParams struct {
     // Description is an optional human-readable description.
     Description *string
     // Hosts are the allowed hosts this secret may be sent to. Entries are exact
-    // hostnames or "*." wildcards (without ports).
+    // hostnames or "*." wildcards (without ports); "*" permits any host.
+    // Omitted or empty hosts permit any HTTPS destination. Set a narrow list
+    // of exact provider hostnames.
     Hosts []string
 }
 ```
@@ -425,7 +428,7 @@ type GitStatus struct {
 <a name="GpuType"></a>
 ## type GpuType
 
-GpuType identifies a specific GPU model. Used in [Resources.GpuType](https://www.daytona.io/docs/en<#Resources>) as an ordered preference list — the scheduler tries each in order and pins the sandbox/snapshot to the first that has capacity. It is an alias for the API client's GpuType type.
+GpuType identifies a specific GPU model. Used in [Resources.GpuType](<#Resources>) as an ordered preference list — the scheduler tries each in order and pins the sandbox/snapshot to the first that has capacity. It is an alias for the API client's GpuType type.
 
 ```go
 type GpuType = apiclient.GpuType
@@ -656,10 +659,13 @@ type SandboxBaseParams struct {
     QueueTimeout *int
     Volumes      []VolumeMount
     // Secrets maps an environment variable name to the name of an existing
-    // organization secret. For each entry, the env var is injected into the
-    // sandbox holding the secret's opaque placeholder, which is resolved to the
-    // real value only when the sandbox connects to one of the secret's allowed
-    // hosts. The referenced secrets must already exist (see [Client.Secret]).
+    // organization secret. The injected env var holds an opaque placeholder,
+    // substituted only in HTTPS request headers to the secret's allowed hosts.
+    // Every referenced secret name must already exist in the organization.
+    // Provision secrets from a trusted host or the dashboard before mounting
+    // their names. Secrets created with omitted or empty Hosts permit any HTTPS
+    // destination. Set a narrow list of exact provider hostnames for every secret.
+    // See [Secret] for supported transports and host restrictions.
     Secrets         map[string]string
     NetworkBlockAll bool
     // Kvm exposes KVM (/dev/kvm) inside the sandbox via nested virtualization.
@@ -756,7 +762,13 @@ type ScreenshotResponse struct {
 
 Secret represents an organization\-scoped secret.
 
-A Secret stores a write\-only plaintext value that is never returned by the API. When referenced from a sandbox, the env var holds the opaque [Secret.Placeholder](https://www.daytona.io/docs/en<#Secret>) token, which is resolved to the real value only for the secret's allowed [Secret.Hosts](https://www.daytona.io/docs/en<#Secret>).
+A Secret stores a write\-only plaintext value that is never returned by the API. A sandbox's env var holds the opaque [Secret.Placeholder](<#Secret>) token instead. Substitution applies only to HTTPS request headers sent to allowed [Secret.Hosts](<#Secret>). Send the literal placeholder. For HTTP Basic authentication, Base64\-encode "username:password" with the literal placeholder in either field, then send "Authorization: Basic \<encoded credentials\>". The proxy substitutes placeholders in the decoded credentials before forwarding the HTTPS request.
+
+Secrets created with omitted or empty Hosts permit any HTTPS destination. Set a narrow list of exact provider hostnames for every secret. Allowed hosts do not limit API actions or charges.
+
+On connections the egress proxy terminates, it returns HTTP 502 for placeholders remaining in URL/query strings. This also applies to headers containing placeholders for Secrets disallowed at the destination. Plain HTTP requests with header or URL placeholders are refused: HTTP 502 with an explicit proxy, dropped connections with the transparent proxy.
+
+Request bodies and WebSocket frames pass through with literal placeholders unchanged. Substitution does not support SSH, native database or raw TCP traffic, local signing, or inbound verification.
 
 ```go
 type Secret struct {
@@ -766,7 +778,8 @@ type Secret struct {
     // Placeholder is the opaque token injected as the env var value in sandboxes.
     Placeholder string `json:"placeholder"`
     // Hosts are the allowed hosts this secret may be sent to. Entries are exact
-    // hostnames or "*." wildcards (without ports).
+    // hostnames or "*." wildcards (without ports); "*" permits any host.
+    // An empty list is unrestricted.
     Hosts     []string  `json:"hosts"`
     CreatedAt time.Time `json:"createdAt"`
     UpdatedAt time.Time `json:"updatedAt"`
@@ -841,7 +854,9 @@ type UpdateSecretParams struct {
     // Description is an optional human-readable description.
     Description *string
     // Hosts are the allowed hosts this secret may be sent to. Entries are exact
-    // hostnames or "*." wildcards (without ports).
+    // hostnames or "*." wildcards (without ports); "*" permits any host.
+    // Nil leaves the hosts unchanged; an empty non-nil slice removes host
+    // restrictions. Set a narrow list of exact provider hostnames.
     Hosts []string
 }
 ```

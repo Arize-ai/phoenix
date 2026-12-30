@@ -128,6 +128,11 @@ and faster, returns no explanation, and puts label probabilities in
 `metadata.probabilities`. With OpenAI, use `@ai-sdk/openai` 4.0.89 or later. With
 Google, use `@ai-sdk/google` 4.0.118 or later.
 
+An evaluator built on a decision model has `kind: "DECISION"`, and `runExperiment`
+records its results with the `DECISION` annotator kind, which requires Phoenix
+server 21.0.0 or later. When you log results yourself, pass the evaluator's `kind`
+as `annotatorKind` instead of hard-coding `"LLM"`.
+
 ## Map your field names to the evaluator's
 
 Templates read keys by name. Inside `runExperiment`, the record is `{ input, output,

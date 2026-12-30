@@ -6,7 +6,7 @@ Errors are the responses that refuse a request to create, reach, or manage a san
 
 Daytona returns every error in one shape, whichever part of the platform refused the request, and names that part as the source of the error. The code of an error is stable and always comes with the same HTTP status.
 
-Use errors to tell a request that can succeed later from one that needs a change. Rate limits and organization limits have errors of their own, described in [limits](./limits.md#rate-limit-errors). A code that a client release does not know yet keeps its value and falls back to the error class of its HTTP status.
+Use errors to tell a request that can succeed later from one that needs a change. Rate limits and organization limits have errors of their own, described in [limits](./limits.md#rate-limit-errors). A program then retries only what can succeed, and stops early on the rest.
 
 | **Concept**      | **Description**                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------- |
@@ -39,14 +39,14 @@ An error response is the body that a server sends in place of a result when it r
 
 The error response of a request is one JSON object, with the same fields from every part of the platform. A code that needs more context adds fields of its own, such as the limit that was reached and its maximum.
 
-Read the code and the source to decide what to do next, and quote the trace ID when you contact support. A response from a gateway in front of the platform can come without a JSON body, and then carries its trace ID only in a response header.
+Read the code and the source to decide what to do next, and quote the trace ID when you contact support. Support then finds the exact request from its trace ID.
 
 | **Property**              | **Description**                                                                                                 |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | **`code`**                | The stable, machine-readable error code.                                                                        |
 | **`message`**             | The human-readable explanation of the error.                                                                    |
 | **`source`**              | The component that produced the error, from the [error sources](#error-sources).                                |
-| **`trace_id`**            | The trace ID to quote when you contact support, absent when none is available.                                  |
+| **`trace_id`**            | The trace ID to quote when you contact support, absent when none is available. Every response also carries it in the `x-daytona-trace-id` header, the only place it appears when a gateway answers without a JSON body. |
 | **`retry_after_seconds`** | The number of seconds to wait before a retry, on codes that can succeed later.                                  |
 | **`limit`**               | The name of the organization limit that was reached.                                                            |
 | **`current`**             | The current usage measured for the limit.                                                                       |
@@ -78,7 +78,7 @@ An error source is the component of a platform that refused a request. A request
 
 The source of an error is a fixed name in the error response, next to its code. Each source has its own set of codes, and a code from one source can share its name with a code from another.
 
-Read the source when the same code can come from more than one component, such as a request that never reached the sandbox. An error that the client raises without a response, such as a closed client, has a source of its own.
+Read the source when the same code can come from more than one component, such as a request that never reached the sandbox. The source then points to the part of the platform to look at first.
 
 | **Source**            | **Description**                                                                                        |
 | --------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -97,7 +97,7 @@ An error class is a type in a programming language that stands for one kind of f
 
 The error class of an error follows its code first and its HTTP status second, under one base class for every error of the platform. A code with a class of its own, such as the code of a sandbox that is not running, has the class of its status as its parent.
 
-Catch the class of a status to handle a whole group of failures, and the class of a code to handle one cause. An error that arrives with no response, such as a lost connection or a timeout on the client side, has a class of its own and no status.
+Catch the class of a status to handle a whole group of failures, and the class of a code to handle one cause. Code that catches by class then keeps working when new codes appear under a known status.
 
 **Error classes by HTTP status:**
 
@@ -125,6 +125,8 @@ Catch the class of a status to handle a whole group of failures, and the class o
 | **Connection failure**   | `ConnectionError`                               | `daytona.ErrConnection`                        |
 | **Client timeout**       | `ClientTimeoutError`                            | `daytona.ErrClientTimeout`, which also matches `daytona.ErrTimeout` |
 | **Closed client**        | `ClientClosedError`                             | `daytona.ErrClientClosed`                      |
+| **Terminal state before a create or a lifecycle call finishes** | `SandboxTerminalStateError`, a child of `ConflictError` | `*daytona.SandboxTerminalStateError`, which also matches `daytona.ErrConflict` |
+| **Queue timeout before a create, start, resume, or restart is placed** | `QueueTimeoutError`, a child of `SandboxTerminalStateError` and of `DaytonaTimeoutError` | `*daytona.QueueTimeoutError`, which also matches `*daytona.SandboxTerminalStateError`, `daytona.ErrConflict`, and `daytona.ErrTimeout` |
 
 ## Handle errors
 
@@ -155,9 +157,9 @@ func main() {
 	_, err = client.Get(ctx, "{sandboxId}", nil)
 	var apiErr *daytona.Error
 	switch {
-	case errors.Is(err, daytona.ErrNotFound):
+	case errors.Is(err, daytona.ErrNotFound): // [!code highlight] [!code word:ErrNotFound:1]
 		fmt.Println("no such sandbox:", err)
-	case errors.As(err, &apiErr):
+	case errors.As(err, &apiErr): // [!code highlight] [!code word:errors.As:1]
 		// Quote the trace ID when you contact support
 		fmt.Println(apiErr.StatusCode, apiErr.Code, apiErr.Source, apiErr.TraceID, apiErr.Message)
 	}
@@ -168,26 +170,32 @@ func main() {
 | --- | --- |
 | `id` | Sets the sandbox to get.<br />**Required**<br />**Format:** a sandbox ID |
 
+> **Notes:**
+>
+> - **Compatibility:** An error code that the client release does not know keeps its value and takes the error class of its HTTP status.
+> - **Recovery:** If the error carries a retry hint, wait that many seconds, then send the same request again. The SDK retries a create, start, or resume that is refused for capacity or for rate on its own, within the wait time of the call.
+
 ## Error codes
 
-An error code is a stable, machine-readable name for the cause of an error. A program compares the code instead of the message, which is written for people.
+An error code is a stable, machine-readable name for the cause of an error. A program compares the code instead of the message to decide what to do, because the message is written for people.
 
 The error code of a response belongs to its source and always comes with the same HTTP status. New codes can appear over time, and a published code keeps its name.
 
-Look up a code here to learn its cause before you match it from code. The codes of rate limits and organization limits are described with [limits](./limits.md#rate-limit-errors).
+Look up a code here to learn its cause before you match it from code. The codes of rate limits and organization limits are described with [limits](./limits.md#rate-limit-errors). Each check in code then names the exact cause that it handles.
 
 ### Sandboxes
 
 | **Code**                               | **Status** | **Description**                                                                                                  |
 | -------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------- |
 | **`SANDBOX_NOT_RUNNING`**              | 409        | A toolbox or preview request reached a sandbox that is not running, such as a stopped one.                       |
-| **`SANDBOX_WAKING`**                   | 503        | The sandbox is waking, and the same request can be sent again.                                                   |
+| **`SANDBOX_WAKING`**                   | 503        | The sandbox did not finish waking in time, and the same request can be sent again after the delay in `Retry-After`. |
 | **`SANDBOX_START_FAILED`**             | 409        | Waking the sandbox for the request failed.                                                                       |
 | **`SANDBOX_TRANSITION_IN_PROGRESS`**   | 409        | The sandbox is still starting or stopping, and the request can be retried after the delay in `retry_after_seconds`. |
 | **`SANDBOX_ABUSE_HOLD`**               | 403        | The sandbox is on hold, and it cannot start, resume, fork, or be snapshotted until support releases it.          |
 | **`NOT_SUPPORTED_FOR_CLASS`**          | 409        | The type of the sandbox does not support the operation, such as a pause or a snapshot.                           |
 | **`DELETE_LOCK_TIMEOUT`**              | 429        | The sandbox is busy and the delete did not start, and the delete can be retried after the delay in `retry_after_seconds`. |
-| **`CREATE_TTL_OUT_OF_RANGE`**          | 400        | The create timeout is out of range, and `max` states the highest value.                                          |
+| **`STALE_PROCESS_EXIT_ACTION`**        | 412        | The `If-Match` header names a process exit action other than the armed one, which stays armed.                   |
+| **`CREATE_TTL_OUT_OF_RANGE`**          | 400        | The create timeout of a sandbox or an image build is out of range, and `max` states the highest value.           |
 | **`DEFAULT_IMAGE_NOT_CONFIGURED`**     | 400        | The create names no image, and no default image is set.                                                          |
 | **`CREATE_BODY_TOO_LARGE`**            | 413        | The body of the create request exceeds its size limit.                                                           |
 | **`PLACEMENT_UNAVAILABLE`**            | 503        | Sandbox creation is temporarily unavailable, and the identical request with the same idempotency key can be retried. |
@@ -272,17 +280,19 @@ Look up a code here to learn its cause before you match it from code. The codes 
 | **`STALE_NETWORK_POLICY_REVISION`**             | 412        | The network policy revision in the request is stale.                                  |
 | **`NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`**  | 400        | The domain rules of the policy turn off the default deny, which domain rules require. |
 | **`NETWORK_POLICY_TRANSITION_IN_PROGRESS`**     | 409        | A transition of the sandbox is in progress.                                           |
+| **`MACOS_OUTBOUND_PROXY_REMOVAL_REQUIRES_STOP`** | 409       | The macOS sandbox must be stopped before its outbound proxy is removed.               |
 
 ### macOS reservations
 
 | **Code**                           | **Status** | **Description**                                                                              |
 | ---------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
 | **`NO_ACTIVE_RESERVATION`**        | 409        | The organization has no Mac reservation in the region, and auto-reserve is off.              |
-| **`NO_FREE_SLOT`**                 | 409        | The Macs of the organization have no space for the requested size.                           |
+| **`NO_FREE_SLOT`**                 | 409        | The Macs of the organization have no space for the requested size, or the reservation still waits for a replacement Mac. |
 | **`MAC_DISK_FULL`**                | 409        | The Mac with space for the sandbox is low on free disk space.                                |
 | **`NO_MAC_AVAILABLE`**             | 409        | Auto-reserve found no Mac to reserve.                                                        |
 | **`AUTO_RESERVE_LIMIT_REACHED`**   | 409        | Auto-reserve reached the limit of auto-reserved Macs of the organization.                    |
 | **`RESERVATION_NOT_FOUND`**        | 404        | The reservation does not exist.                                                              |
+| **`RESERVATION_UNAVAILABLE`**      | 409        | The Mac of the named reservation is not starting sandboxes at the moment. Create without a reservation to use another Mac of the organization, or name another reservation. |
 | **`DISK_NOT_READY`**               | 409        | The disk of the sandbox is not ready yet, and the request can be retried later.              |
 | **`IDEMPOTENCY_KEY_REUSED`**       | 409        | The idempotency key was already used for a request with other settings, such as another size. |
 

@@ -5,6 +5,8 @@ from collections.abc import Callable, Iterator
 from types import SimpleNamespace
 
 import pytest
+import uvicorn
+from fastapi import FastAPI
 from opentelemetry.sdk._logs import LoggerProvider
 from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
 from opentelemetry.sdk.trace import TracerProvider
@@ -18,6 +20,8 @@ from phoenix.server.telemetry import _OtelLoggingHandler, bind_server_span
 from phoenix.settings import Settings
 from phoenix.tracers import detached_otel_context
 
+_UVICORN_LOGGERS = ("uvicorn", "uvicorn.access", "uvicorn.asgi", "uvicorn.error")
+
 
 @pytest.fixture
 def run_logging(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[Callable[[], None]], str]]:
@@ -25,8 +29,13 @@ def run_logging(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[Callable[
     root_logger = logging.getLogger()
     saved_handlers = list(root_logger.handlers)
     saved_levels = {
-        name: logging.getLogger(name).level for name in ("", "phoenix", "sqlalchemy", "uvicorn")
+        name: logging.getLogger(name).level
+        for name in ("", "phoenix", "sqlalchemy", *_UVICORN_LOGGERS)
     }
+    for logger_name in _UVICORN_LOGGERS:
+        uvicorn_logger = logging.getLogger(logger_name)
+        monkeypatch.setattr(uvicorn_logger, "handlers", list(uvicorn_logger.handlers))
+        monkeypatch.setattr(uvicorn_logger, "propagate", uvicorn_logger.propagate)
     engine_logger = logging.getLogger("sqlalchemy.engine.Engine")
     monkeypatch.setattr(engine_logger, "handlers", list(engine_logger.handlers))
     stop_listeners: list[Callable[[], None]] = []
@@ -168,6 +177,36 @@ def test_setup_logging_controls_library_verbosity(
     assert "library warning" in captured_stderr.getvalue()
     assert "phoenix info" in output
     assert "uvicorn info" in output
+
+
+@pytest.mark.parametrize("logging_mode", list(LoggingMode))
+def test_setup_logging_reclaims_uvicorn_loggers_after_uvicorn_config(
+    logging_mode: LoggingMode,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    run_logging: Callable[[Callable[[], None]], str],
+) -> None:
+    monkeypatch.setattr(Settings, "logging_mode", logging_mode)
+    monkeypatch.setattr(Settings, "logging_level", logging.INFO)
+    uvicorn.Config(FastAPI(), log_level=logging.ERROR)
+
+    def log_records() -> None:
+        logging.getLogger("uvicorn").info("uvicorn root info")
+        logging.getLogger("uvicorn.access").info("uvicorn access info")
+        logging.getLogger("uvicorn.asgi").info("uvicorn asgi info")
+        logging.getLogger("uvicorn.error").info("uvicorn error info")
+
+    output = run_logging(log_records)
+    captured = capsys.readouterr()
+    for message in (
+        "uvicorn root info",
+        "uvicorn access info",
+        "uvicorn asgi info",
+        "uvicorn error info",
+    ):
+        assert message in output
+        assert message not in captured.out
+        assert message not in captured.err
 
 
 def test_setup_logging_leaves_otlp_attributes_unchanged(

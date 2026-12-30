@@ -1246,7 +1246,7 @@ class TestExperimentsOverDatasetPromptTaskSubscription:
             createdAt
             updatedAt
             description
-            runs {
+            runs(first: 50) {
               edges {
                 run: node {
                   ...ExperimentRunFragment

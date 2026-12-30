@@ -1,0 +1,15 @@
+[project]
+name = "docs-example-quickstarts"
+version = "0.0.0"
+description = "Runnable code behind the Phoenix Get Started guides."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "arize-phoenix-client",
+  "arize-phoenix-evals",
+  "openai>=3.74.1",
+  "openinference-instrumentation-openai>=0.1.81",
+]
+
+[tool.uv]
+package = false

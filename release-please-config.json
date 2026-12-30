@@ -1,4 +1,5 @@
 {
+    "always-update": true,
     "separate-pull-requests": true,
     "sequential-calls": true,
     "packages": {
@@ -25,7 +26,6 @@
               "requirements",
               "scripts",
               "tests",
-              "tutorials",
               "uv.lock"
             ]
         },

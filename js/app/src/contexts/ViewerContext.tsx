@@ -1,6 +1,14 @@
 import React, { startTransition, useCallback } from "react";
 import { graphql, useRefetchableFragment } from "react-relay";
 
+import {
+  canModifyEntities,
+  canViewSandboxes,
+  isAdminOrAuthDisabled,
+  isAuthenticatedAdmin,
+  type ViewerAccess,
+} from "@phoenix/utils/viewerPermissionUtils";
+
 import type {
   ViewerContext_viewer$data,
   ViewerContext_viewer$key,
@@ -25,14 +33,21 @@ export function useViewer() {
 }
 
 /**
+ * Returns what decides the viewer's permissions
+ */
+export function useViewerAccess(): ViewerAccess {
+  const { viewer } = useViewer();
+  return {
+    roleName: viewer?.role?.name ?? null,
+    isAuthenticationEnabled: window.Config.authenticationEnabled,
+  };
+}
+
+/**
  * Returns true if the viewer can modify entities in the application
  */
 export function useViewerCanModify() {
-  const { viewer } = useViewer();
-  if (viewer && viewer.role.name === "VIEWER") {
-    return false;
-  }
-  return true;
+  return canModifyEntities(useViewerAccess());
 }
 
 /**
@@ -40,8 +55,7 @@ export function useViewerCanModify() {
  * This matches the server-side IsAdminIfAuthEnabled permission.
  */
 export function useIsAdminOrAuthDisabled() {
-  const isAuthenticatedAdmin = useIsAuthenticatedAdmin();
-  return !window.Config.authenticationEnabled || isAuthenticatedAdmin;
+  return isAdminOrAuthDisabled(useViewerAccess());
 }
 
 /**
@@ -49,8 +63,7 @@ export function useIsAdminOrAuthDisabled() {
  * This matches the server-side IsAdmin permission.
  */
 export function useIsAuthenticatedAdmin() {
-  const { viewer } = useViewer();
-  return window.Config.authenticationEnabled && viewer?.role?.name === "ADMIN";
+  return isAuthenticatedAdmin(useViewerAccess());
 }
 
 /**
@@ -61,25 +74,16 @@ export function useViewerCanManageRetentionPolicy() {
 }
 
 /**
- * Returns true if the viewer can see sandbox settings. Members can view
- * sandbox providers and configs (and select them for evaluators) even though
- * only admins can modify them.
+ * Returns true if the viewer can see sandbox settings
  */
 export function useViewerCanViewSandboxes() {
-  return useViewerCanModify();
+  return canViewSandboxes(useViewerAccess());
 }
 
 /**
  * Returns true if the viewer can manage sandboxes
  */
 export function useViewerCanManageSandboxes() {
-  return useIsAdminOrAuthDisabled();
-}
-
-/**
- * Returns true if the viewer can manage secrets
- */
-export function useViewerCanManageSecrets() {
   return useIsAdminOrAuthDisabled();
 }
 

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<05fbea3f1a16126b46e597de5f58e717>>
+ * @generated SignedSource<<4999b2a1668f99f22d981dac6d0ab6b6>>
  * @lightSyntaxTransform
  */
 
@@ -14,6 +14,7 @@ export type CreateDatasetCodeEvaluatorInput = {
   datasetId: string;
   description?: string | null;
   inputMapping?: EvaluatorInputMappingInput | null;
+  inputSchema?: any | null;
   name: string;
   outputConfigs?: ReadonlyArray<AnnotationConfigInput> | null;
   source: CodeEvaluatorSourceInput;

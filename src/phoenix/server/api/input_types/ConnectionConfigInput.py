@@ -59,6 +59,7 @@ OPENAI_SDK_STYLE_PROVIDER_KEYS: frozenset[GenerativeProviderKey] = frozenset(
         GenerativeProviderKey.TOGETHER,
         GenerativeProviderKey.ZAI,
         GenerativeProviderKey.META,
+        GenerativeProviderKey.OPENROUTER,
     }
 )
 

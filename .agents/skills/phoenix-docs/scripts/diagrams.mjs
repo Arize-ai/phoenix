@@ -16,6 +16,8 @@
  *
  *   node diagrams.mjs build [NAME ...]               # self-contained files in the out dir
  *   node diagrams.mjs stills [NAME ...] [--at 2,6]   # PNGs and a review sheet per diagram
+ *   node diagrams.mjs check [NAME ...]               # content outside the canvas, at every frame
+ *   node diagrams.mjs screens [NAME ...] [--base URL] # the docs pages at phone to desktop widths
  *   node diagrams.mjs status [--check]               # sources vs. GCS vs. MDX
  *   node diagrams.mjs push [NAME ...] [--replace]    # upload new diagrams; --replace changed ones
  *   node diagrams.mjs embed NAME                     # print the MDX that embeds a diagram
@@ -40,6 +42,17 @@ const CACHE_CONTROL = "public, max-age=3600";
 const THEMES = ["light", "dark"];
 const LAYOUTS = ["wide", "narrow"];
 const PAGE_BACKGROUND = { light: "#ffffff", dark: "#08090a" };
+// Viewport widths that `screens` loads each page at: small and large phones, the
+// widths between the phone and desktop layouts, a tablet, and desktops.
+const SCREENS = [320, 375, 390, 430, 560, 639, 640, 768, 1024, 1280, 1440];
+// Below this viewport width the <Diagram> snippet shows the narrow layout (Tailwind `sm`).
+const NARROW_BELOW = 640;
+// Seconds between the frames that `check` measures.
+const CHECK_STEP = 0.1;
+// Text boxes include the font's side bearings, so a glyph that starts at x = 0
+// reports a box about 1.5 px outside the canvas. Shapes get no slack beyond rounding.
+// Text must end at least `edge` px before the right and bottom edges.
+const SLACK = { text: 2, shape: 0.75, edge: 2 };
 
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
@@ -49,6 +62,7 @@ const { values: args, positionals } = parseArgs({
     check: { type: "boolean", default: false },
     replace: { type: "boolean", default: false },
     "dry-run": { type: "boolean", default: false },
+    base: { type: "string", default: "http://localhost:3000" },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -211,6 +225,179 @@ async function cmdStills(selected) {
   await browser.close();
 }
 
+/** Measures every drawn shape at one time and returns what lies outside the canvas or under the pause control. */
+function measureFrame({ ms, slack }) {
+  window.__seek(ms);
+  const svg = document.querySelector("#stage > svg");
+  const box = svg.viewBox.baseVal;
+  const frame = svg.getBoundingClientRect();
+  const scale = frame.width / box.width;
+  const visible = (node) => {
+    let opacity = 1;
+    for (let n = node; n && n !== svg; n = n.parentNode) {
+      const style = getComputedStyle(n);
+      if (style.display === "none" || style.visibility === "hidden") return 0;
+      opacity *= Number(style.opacity);
+    }
+    return opacity;
+  };
+  const found = [];
+  for (const node of svg.querySelectorAll("text, rect, path, circle, ellipse, line, polyline, polygon, image, use")) {
+    // Clipped and masked content is cut by its own region, not by the canvas.
+    if (node.closest("defs, clipPath, mask, pattern, marker, symbol, [clip-path], [mask]")) continue;
+    if (visible(node) < 0.05) continue;
+    const rect = node.getBoundingClientRect();
+    if (!rect.width && !rect.height) continue;
+    const style = getComputedStyle(node);
+    const stroke = style.stroke !== "none" ? parseFloat(style.strokeWidth) / 2 : 0;
+    const x0 = (rect.left - frame.left) / scale - stroke;
+    const y0 = (rect.top - frame.top) / scale - stroke;
+    const x1 = (rect.right - frame.left) / scale + stroke;
+    const y1 = (rect.bottom - frame.top) / scale + stroke;
+    const isText = node.tagName === "text";
+    const tolerance = isText ? slack.text : slack.shape;
+    const name = isText ? `text "${node.textContent.slice(0, 32)}"` : `${node.tagName}${node.getAttribute("class") ? "." + node.getAttribute("class") : ""}`;
+    const where = `[${x0.toFixed(1)}, ${y0.toFixed(1)} → ${x1.toFixed(1)}, ${y1.toFixed(1)}]`;
+    if (x0 < -tolerance || y0 < -tolerance || x1 > box.width + tolerance || y1 > box.height + tolerance) {
+      found.push({ key: `${name} outside`, text: `${name} is outside the ${box.width}x${box.height} canvas ${where}` });
+    }
+    // Text may start at x = 0, but a wider fallback font must not push its end past an edge.
+    if (isText && (x1 > box.width - slack.edge || y1 > box.height - slack.edge) && !(x1 > box.width + tolerance || y1 > box.height + tolerance)) {
+      found.push({ key: `${name} edge`, text: `${name} ends within ${slack.edge}px of the canvas edge ${where}` });
+    }
+    if (isText && x1 > box.width - 30 && y0 < 30) {
+      found.push({ key: `${name} control`, text: `${name} is under the pause control ${where}` });
+    }
+  }
+  return found;
+}
+
+async function cmdCheck(selected) {
+  const { chromium } = loadPlaywright();
+  const browser = await chromium.launch();
+  let problems = 0;
+  for (const name of selected) {
+    const { html, path } = writeBuild(name);
+    let found = 0;
+    for (const layout of LAYOUTS) {
+      const { width, height } = sizeOf(html, layout);
+      const page = await browser.newPage({ viewport: { width, height } });
+      await page.goto(`${pathToFileURL(path)}?theme=light&layout=${layout}`);
+      await page.waitForFunction(() => window.__diagram);
+      const duration = await page.evaluate(() => window.__diagram.duration);
+      const first = new Map();
+      for (let step = 0; step * CHECK_STEP <= duration + 1e-9; step++) {
+        const time = step * CHECK_STEP;
+        for (const found of await page.evaluate(measureFrame, { ms: time * 1000, slack: SLACK })) {
+          if (!first.has(found.key)) first.set(found.key, `${found.text} at ${time.toFixed(1)}s`);
+        }
+      }
+      for (const text of first.values()) console.log(`  ! ${name} ${layout}: ${text}`);
+      found += first.size;
+      await page.close();
+    }
+    problems += found;
+    console.log(`${name.padEnd(28)} ${found ? `${found} problem(s)` : "ok"}`);
+  }
+  await browser.close();
+  if (problems) fail(`${problems} problem(s). The iframe cuts off whatever lies outside the canvas.`);
+}
+
+/** Loads each page that embeds the diagrams at every width in SCREENS, in both themes. */
+async function cmdScreens(selected) {
+  const { chromium } = loadPlaywright();
+  const browser = await chromium.launch();
+  const pages = new Map();
+  for (const { path, attrs } of embeds()) {
+    if (!selected.includes(attrs.name)) continue;
+    const route = "/" + path.replace(/\.mdx$/, "");
+    pages.set(route, [...(pages.get(route) ?? []), attrs.name]);
+  }
+  const problems = [];
+  const shots = [];
+  mkdirSync(args.out, { recursive: true });
+  for (const [route, names] of pages) {
+    for (const theme of THEMES) {
+      for (const width of SCREENS) {
+        const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: theme });
+        const page = await context.newPage();
+        const where = `${route} ${theme} ${width}px`;
+        try {
+          await page.goto(`${args.base}${route}`, { waitUntil: "load", timeout: 60000 });
+        } catch (error) {
+          fail(`Cannot load ${args.base}${route}: ${error.message.split("\n")[0]}\nStart the docs server (npx mint dev) or pass --base.`);
+        }
+        await page.waitForFunction((count) => document.querySelectorAll("iframe[src*='/docs-diagrams/']").length >= count * 4, names.length, { timeout: 30000 }).catch(() => {});
+        const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        if (pageWidth > width) problems.push(`${where}: the page scrolls sideways (${pageWidth}px wide)`);
+        const layout = width < NARROW_BELOW ? "narrow" : "wide";
+        for (const name of new Set(names)) {
+          const frames = page.locator(`iframe[src*='/docs-diagrams/${name}.html']`);
+          const shown = [];
+          for (const frame of await frames.all()) if (await frame.isVisible()) shown.push(frame);
+          // A page may embed a diagram more than once; each embed shows exactly one of its four iframes.
+          const embedsOnPage = names.filter((n) => n === name).length;
+          if (shown.length !== embedsOnPage) {
+            problems.push(`${where}: ${name} shows ${shown.length} iframe(s), expected ${embedsOnPage}`);
+            continue;
+          }
+          for (const [index, frame] of shown.entries()) {
+            const src = new URL(await frame.getAttribute("src"));
+            if (src.searchParams.get("theme") !== theme || src.searchParams.get("layout") !== layout) {
+              problems.push(`${where}: ${name} shows theme=${src.searchParams.get("theme")} layout=${src.searchParams.get("layout")}`);
+            }
+            await frame.scrollIntoViewIfNeeded();
+            const box = await frame.boundingBox();
+            const column = await frame.evaluate((node) => node.parentElement.getBoundingClientRect().width);
+            if (box.width > column + 0.5) problems.push(`${where}: ${name} is ${Math.round(box.width)}px wide in a ${Math.round(column)}px column`);
+            const inner = await (await frame.elementHandle()).contentFrame();
+            await inner.waitForFunction(() => window.__diagram, null, { timeout: 15000 }).catch(() => problems.push(`${where}: ${name} did not start`));
+            const fit = await inner.evaluate(() => {
+              window.__seek?.(1e9);
+              const svg = document.querySelector("#stage > svg").getBoundingClientRect();
+              return { width: innerWidth, height: innerHeight, svgWidth: svg.width, svgHeight: svg.height, design: Number(getComputedStyle(document.documentElement).getPropertyValue("--design-width")) };
+            });
+            // The iframe keeps the drawing's aspect ratio, so the drawing fills it. A gap means the
+            // sizes on the <Diagram> tag are stale and part of the drawing is cut or letterboxed.
+            if (Math.abs(fit.svgWidth - fit.width) > 1 || Math.abs(fit.svgHeight - fit.height) > 1) {
+              problems.push(`${where}: ${name} draws ${Math.round(fit.svgWidth)}x${Math.round(fit.svgHeight)} in a ${fit.width}x${fit.height} frame`);
+            }
+            const scale = fit.width / fit.design;
+            if (scale < 0.75 || scale > 1.3) problems.push(`${where}: ${name} shows at ${scale.toFixed(2)}x its ${layout} size`);
+            const file = join(args.out, `screen-${route.split("/").pop()}-${name}-${index}-${theme}-${width}.png`);
+            await frame.screenshot({ path: file });
+            shots.push({ file, route, name, theme, width, box });
+          }
+        }
+        await context.close();
+      }
+    }
+  }
+  // One review sheet per diagram: a row per theme, a column per width, at CSS size.
+  for (const name of new Set(shots.map((s) => s.name))) {
+    const rows = THEMES.map((theme) => shots.filter((s) => s.name === name && s.theme === theme));
+    const sheet = `<body style="margin:0;padding:16px;background:#777;font:12px system-ui;color:#fff">${rows
+      .map(
+        (row) =>
+          `<div style="margin-bottom:6px">${row[0]?.theme ?? ""}</div><div style="display:flex;gap:12px;margin-bottom:18px;align-items:flex-start">${row
+            .map((s) => `<figure style="margin:0;background:${PAGE_BACKGROUND[s.theme]}"><img src="${pathToFileURL(s.file)}" width="${Math.round(s.box.width)}"><figcaption style="background:#777">${s.width}px</figcaption></figure>`)
+            .join("")}</div>`,
+      )
+      .join("")}</body>`;
+    const sheetHtml = join(args.out, `${name}-screens.html`);
+    writeFileSync(sheetHtml, sheet);
+    const page = await browser.newPage({ viewport: { width: 400, height: 300 } });
+    await page.goto(pathToFileURL(sheetHtml).href);
+    const sheetPng = join(args.out, `${name}-screens.png`);
+    await page.screenshot({ path: sheetPng, fullPage: true });
+    await page.close();
+    console.log(sheetPng);
+  }
+  await browser.close();
+  for (const problem of problems) console.log(`  ! ${problem}`);
+  if (problems.length) process.exit(1);
+}
+
 function cmdStatus(selected) {
   const remote = remoteObjects();
   const problems = [];
@@ -302,6 +489,12 @@ switch (command) {
     break;
   case "stills":
     await cmdStills(selectNames(names));
+    break;
+  case "check":
+    await cmdCheck(selectNames(names));
+    break;
+  case "screens":
+    await cmdScreens(selectNames(names));
     break;
   case "status":
     cmdStatus(selectNames(names));

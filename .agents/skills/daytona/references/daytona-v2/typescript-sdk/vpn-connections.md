@@ -4,9 +4,13 @@ Connect your sandboxes to private networks.
 
 VPN connections are encrypted links that join a sandbox to a private network over the internet. A sandbox on a virtual private network (VPN) gets an address on that network, so it reaches internal databases and services by their private IP addresses.
 
-Daytona joins a sandbox to a private network through a VPN client that runs as a process inside the sandbox. The sandbox reaches the services of the network, and other devices on the network reach the sandbox. The connection belongs to that one sandbox and lasts only as long as its client runs.
+Daytona joins a sandbox to a private network through a VPN client that runs as a process inside the sandbox. The sandbox reaches the services of the network, and other devices on the network reach the sandbox. The connection belongs to that one sandbox, not to its project or organization.
 
 Use VPN connections to test applications against services in a private network, or to reach resources behind a corporate firewall. To make a service in a sandbox reachable from the internet without a VPN, use a [preview URL](./preview.md) instead.
+
+> **VPN credentials remain accessible to the client:**
+>
+> The auth-key and setup-key examples pass raw enrollment credentials to commands inside the sandbox. The OpenVPN examples write private keys into its filesystem. Use browser login when possible, and treat these sandboxes as credential-bearing devices. [Project secrets](./secrets.md#substitution-scope) substitute credentials in supported outbound HTTPS requests; they are not a replacement for VPN private keys or native tunnel authentication. No placeholder compatibility is assumed for the VPN clients below.
 
 ## Contents
 
@@ -45,7 +49,7 @@ async function setupTailscaleVpnInteractive(): Promise<void> {
 
   // Create the sandbox
   console.log('Creating sandbox...')
-  const sandbox = await daytona.v2.create('ubuntu-24.04')
+  const sandbox = await daytona.v2.create('daytona-base')
   console.log(`Sandbox created: ${sandbox.id}`)
 
   // Step 1: Install Tailscale
@@ -144,6 +148,12 @@ setupTailscaleVpnInteractive().catch(console.error)
 | `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
 | `timeoutSeconds` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit |
 
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `write:sandboxes` permission.
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `run()` returns when the shell exits, so a command that ends with `&` and redirects its output leaves its daemon running after `run()` returns.
+
 ### Tailscale auth key
 
 A Tailscale auth key joins a device to a Tailscale network without a browser login. It is a secret made in advance that stands in for a person's login, so whoever holds it can add a device.
@@ -178,7 +188,7 @@ async function setupTailscaleVpn(authKey: string): Promise<void> {
 
   // Create the sandbox
   console.log('Creating sandbox...')
-  const sandbox = await daytona.v2.create('ubuntu-24.04')
+  const sandbox = await daytona.v2.create('daytona-base')
   console.log(`Sandbox created: ${sandbox.id}`)
 
   // Step 1: Install Tailscale
@@ -223,6 +233,12 @@ setupTailscaleVpn(TAILSCALE_AUTH_KEY).catch(console.error)
 | `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
 | `timeoutSeconds` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit |
 
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `write:sandboxes` permission.
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `run()` returns when the shell exits, so a command that ends with `&` and redirects its output leaves its daemon running after `run()` returns.
+
 ### Tailscale web terminal
 
 A Tailscale web terminal setup is a manual installation of Tailscale from a shell, one command at a time. Each step shows its output, so a person can follow and customize the setup.
@@ -252,6 +268,11 @@ sudo tailscale up
 | --- | --- |
 | `-d` | Starts the tmux session detached from the terminal. |
 | `-s` | Sets the name of the tmux session. |
+
+> **Notes:**
+>
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `sudo tailscale up` prints a login URL of the form `https://login.tailscale.com/a/<id>`, so open it in a browser and sign in.
 
 ## OpenVPN
 
@@ -316,7 +337,6 @@ An OpenVPN client configuration connection starts the OpenVPN client with a clie
 
 ```typescript
 import { Daytona } from '@daytona/sdk';
-import { Image } from '@daytona/sdk/v2';
 
 // Configuration
 const DAYTONA_API_KEY = "YOUR_API_KEY"; // Replace with your API key
@@ -341,7 +361,7 @@ async function setupOpenvpn(ovpnConfig: string): Promise<void> {
 
   // Create the sandbox
   console.log("Creating sandbox...");
-  const sandbox = await daytona.v2.create('ubuntu-24.04');
+  const sandbox = await daytona.v2.create('daytona-base');
   console.log(`Sandbox created: ${sandbox.id}`);
 
   // Step 1: Install OpenVPN
@@ -405,6 +425,12 @@ setupOpenvpn(OPENVPN_CONFIG).catch(console.error);
 | `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
 | `timeoutSeconds` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit |
 
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `write:sandboxes` permission.
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `run()` returns when the shell exits, so a command that ends with `&` and redirects its output leaves its daemon running after `run()` returns.
+
 ### OpenVPN web terminal
 
 An OpenVPN web terminal setup installs OpenVPN by hand, one command at a time. Each command prints its output, so a person can check the result before running the next one.
@@ -435,6 +461,11 @@ curl ifconfig.me
 | `-d` | Starts the tmux session detached from the terminal. |
 | `-s` | Sets the name of the tmux session. |
 
+> **Notes:**
+>
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `sudo nano client.ovpn` opens an editor, so paste the [client configuration file](#openvpn-client-configuration-file), save with `Ctrl+O` and `Enter`, and exit with `Ctrl+X`.
+
 ## Netbird
 
 Netbird is a VPN service that joins devices into a private network, where each device has its own address and reaches the other devices on the network. It builds on WireGuard: a management service shares keys and access rules, and devices connect over direct encrypted tunnels.
@@ -452,7 +483,6 @@ A Netbird setup key joins a device to a Netbird network without a browser login.
 
 ```typescript
 import { Daytona } from '@daytona/sdk';
-import { Image } from '@daytona/sdk/v2';
 
 // Configuration
 const DAYTONA_API_KEY = "YOUR_API_KEY";
@@ -472,7 +502,7 @@ async function setupNetbird(): Promise<void> {
 
   // Create the sandbox
   console.log("Creating sandbox...");
-  const sandbox = await daytona.v2.create('ubuntu-24.04');
+  const sandbox = await daytona.v2.create('daytona-base');
   console.log(`Sandbox created: ${sandbox.id}`);
 
   // Install NetBird via the official install script
@@ -513,13 +543,18 @@ setupNetbird().catch(console.error);
 | `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
 | `timeoutSeconds` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit |
 
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `write:sandboxes` permission.
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `run()` returns when the shell exits, so a command that ends with `&` and redirects its output leaves its daemon running after `run()` returns.
+
 ### Netbird browser login
 
 A Netbird browser login is an interactive authentication flow in which Netbird generates a unique login URL, and a person visits it in a web browser to authenticate the device. The person signs in through the identity provider of the network, so the password never reaches the device.
 
 ```typescript
 import { Daytona } from '@daytona/sdk';
-import { Image } from '@daytona/sdk/v2';
 
 // Configuration
 const DAYTONA_API_KEY = "YOUR_API_KEY";
@@ -541,7 +576,7 @@ async function setupNetbirdVpnInteractive(): Promise<void> {
 
   // Create the sandbox
   console.log("Creating sandbox...");
-  const sandbox = await daytona.v2.create('ubuntu-24.04');
+  const sandbox = await daytona.v2.create('daytona-base');
   console.log(`Sandbox created: ${sandbox.id}`);
 
   // Remove the broken Yarn list so apt-get update inside the installer succeeds,
@@ -631,3 +666,9 @@ setupNetbirdVpnInteractive().catch(console.error);
 | --- | --- |
 | `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
 | `timeoutSeconds` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit |
+
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `write:sandboxes` permission.
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `run()` returns when the shell exits, so a command that ends with `&` and redirects its output leaves its daemon running after `run()` returns.

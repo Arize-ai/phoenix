@@ -9,11 +9,12 @@
 
 `start` screens the pinned head of an open PR, then creates a
 Managed Agents session with the pr-reviewer agent, kicked off with the PR number and the
-commit to review, and posts one status comment on the PR. `watch` waits for the session to
-end, posts its review on the pinned PR, turns the status comment into the verdict, which it
-also sets as one of the VERDICT_LABELS, and resolves the earlier factory review threads
-the review reports as fixed or no longer applicable. Agent, environment and vault IDs come from
-claude-lock.json, which `ant apply` writes.
+commit to review, and posts one status comment on the PR. An automatic `start` skips the
+release and GitOps PRs in GENERATED_CHORES that change only their generator's files.
+`watch` waits for the session to end, posts its review on the pinned PR, turns the status
+comment into the verdict, which it also sets as one of the VERDICT_LABELS, and resolves the
+earlier factory review threads the review reports as fixed or no longer applicable. Agent,
+environment and vault IDs come from claude-lock.json, which `ant apply` writes.
 """
 
 import argparse
@@ -116,6 +117,53 @@ VERDICT_PATTERN = re.compile(
     rf"## (?:(?P<marker>{'|'.join(re.escape(marker) for marker in Marker)}) )?"
     rf"Factory review of (?P<sha>\S+): (?P<verdict>{'|'.join(VERDICT_LABELS)})"
 )
+
+
+class GeneratedChore(NamedTuple):
+    name: str
+    branch: re.Pattern[str]
+    paths: re.Pattern[str]
+
+
+# Release and GitOps PRs the factory app opens for other workflows. One that changes only the
+# files its generator writes gets no automatic review. Each path pattern lists what that
+# generator writes, so keep it in sync with the source named above it; test_review.py checks
+# the branches and files against those workflows.
+GENERATED_CHORES = (
+    # typescript-packages-publish.yml: changesets/action runs `pnpm changeset version` in js/,
+    # which deletes the consumed changesets and bumps each public package's package.json and
+    # CHANGELOG.md (js/.changeset/config.json, js/pnpm-workspace.yaml).
+    GeneratedChore(
+        "Changesets release",
+        re.compile(r"changeset-release/main"),
+        re.compile(r"js/\.changeset/[^/]+\.md|js/packages/[^/]+/(CHANGELOG\.md|package\.json)"),
+    ),
+    # release.yml: release-please opens one PR per package in release-please-config.json and
+    # updates .release-please-manifest.json, the package's CHANGELOG.md and its version file:
+    # src/phoenix/version.py for ".", pyproject.toml for packages/*, plus the `extra-files`
+    # entry packages/phoenix-sqlean/setup.py. sync-lockfile-release-pr.yml then pushes uv.lock
+    # and the docs examples' locks, which record the packages/* versions too: the workspace's
+    # examples/docs/uv.lock and one per example the workspace excludes (scripts/docs_examples.py).
+    GeneratedChore(
+        "release-please release",
+        re.compile(r"release-please--branches--main--components--[\w.-]+"),
+        re.compile(
+            r"\.release-please-manifest\.json|CHANGELOG\.md|src/phoenix/version\.py"
+            r"|uv\.lock|examples/docs/([^/]+/python/)?uv\.lock"
+            r"|packages/[^/]+/(CHANGELOG\.md|pyproject\.toml)|packages/phoenix-sqlean/setup\.py"
+        ),
+    ),
+    # docker-build-release.yml, update-self-deployment job: scripts/update_kustomize.py,
+    # scripts/update_helm.py and helm-docs. The job also approves the PR and enables auto-merge.
+    GeneratedChore(
+        "GitOps version bump",
+        re.compile(r"update-phoenix-version-[\w.+-]+"),
+        re.compile(r"kustomize/base/phoenix\.yaml|helm/(Chart\.yaml|values\.yaml|README\.md)"),
+    ),
+)
+# Generated PRs change a dozen or so paths. The files API stops at 3,000 files, so a longer
+# list could hide one past the end.
+MAX_GENERATED_CHORE_PATHS = 100
 
 
 def read_pr(*, pr_number: int) -> dict[str, Any]:
@@ -680,6 +728,63 @@ def needs_automatic_review(pr: dict[str, Any]) -> bool:
     )
 
 
+def read_changed_paths(*, pr_number: int) -> list[str]:
+    # Paged through the REST API: `gh pr view --json files` stops at 100 files. Renames count
+    # from both paths.
+    return run_gh(
+        "api",
+        "--paginate",
+        f"repos/{{owner}}/{{repo}}/pulls/{pr_number}/files",
+        "--jq",
+        ".[] | .filename, (.previous_filename // empty)",
+    ).splitlines()
+
+
+def find_generated_chore(*, pr: dict[str, Any]) -> Optional[str]:
+    """Name the GENERATED_CHORES entry `pr` is at its current head, or None to review it as usual.
+
+    `pr` is read when the run starts, so its head can be newer than the event's:
+    sync-lockfile-release-pr.yml pushes `chore: sync uv.lock` to a release-please PR seconds
+    after it opens. This run never reviews a head that moved (check_requested_head refuses
+    it), so judging the current head's files gives nothing up, and one that doesn't qualify
+    still gets the head-changed comment. The author comes from the triggering event
+    (PR_AUTHOR). Anything unexpected, including a failure to list the files, returns None: a
+    failed check must never suppress a review.
+    """
+    try:
+        author = os.environ.get("PR_AUTHOR", "")
+        factory_login = os.environ.get("FACTORY_GITHUB_LOGIN", "")
+        if not factory_login or author != factory_login or pr["isCrossRepository"]:
+            return None
+        # Every generator targets main.
+        if pr["baseRefName"] != "main":
+            return None
+        chore = next(
+            (chore for chore in GENERATED_CHORES if chore.branch.fullmatch(pr["headRefName"])),
+            None,
+        )
+        if chore is None:
+            return None
+        paths = read_changed_paths(pr_number=pr["number"])
+        # The files API lists the current head, so the head must not have moved meanwhile.
+        if read_pr(pr_number=pr["number"])["headRefOid"] != pr["headRefOid"]:
+            return None
+        if not 0 < len(paths) <= MAX_GENERATED_CHORE_PATHS:
+            return None
+        if not all(chore.paths.fullmatch(path) for path in paths):
+            return None
+        return chore.name
+    except Exception as error:
+        print(f"Could not check for a generated chore, so reviewing as usual: {error!r}")
+        return None
+
+
+def write_step_summary(text: str) -> None:
+    if summary_path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary_path, "a") as summary:
+            summary.write(f"{text}\n")
+
+
 def run_start(*, args: argparse.Namespace) -> None:
     pr = read_pr(pr_number=args.pr)
     if args.automatic:
@@ -689,6 +794,16 @@ def run_start(*, args: argparse.Namespace) -> None:
             return
         if not args.head_sha:
             raise ValueError("Automatic review requires the head commit from its ready event")
+        if chore := find_generated_chore(pr=pr):
+            # Silent by design: the PR gets no comment or label.
+            message = (
+                f"Skipped the automatic review: {chore} PR that changes only generated files"
+                f" at {pr['headRefOid'][:10]} (event head {args.head_sha[:10]})."
+            )
+            print(message)
+            write_step_summary(message)
+            write_github_outputs(started="false")
+            return
     admission_problem = check_requested_head(
         pr=pr, expected_sha=args.head_sha
     ) or find_admission_problem(

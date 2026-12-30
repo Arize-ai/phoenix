@@ -56,7 +56,10 @@ GraphQL smoke tests for the chat / playground / evaluator surface.
 - `generate_multipage_experiment_data.py` — seed an experiment with 300 examples for pagination testing.
 
 ### `fixtures/`
-Notebook fixtures used during demos and manual testing: `ChatRAG-Bench.ipynb`, `multi-turn_chat_sessions.ipynb`, `vision.ipynb`.
+Fixture generators for demos and manual testing (PEP 723 scripts, run with `uv run --script`):
+- `chatrag_bench_samples.py` — sample ChatRAG-Bench conversations into the `*_samples.csv.gz` files behind the ChatRAG-Bench dataset fixtures.
+- `multi_turn_chat_sessions.py` — send mocked multi-turn chat sessions with human annotations (`demo` or `development`).
+- `vision_fixture.py` — send image prompts to OpenAI and save the spans as `vision-fixture.parquet`.
 
 ### `generate_data_via_plpgsql/`
 PL/pgSQL-backed bulk data generation for performance testing. See `generate_data_via_plpgsql/README.md`.
@@ -88,7 +91,6 @@ PL/pgSQL-backed bulk data generation for performance testing. See `generate_data
 ### `testing/`
 Smoke tests intended to be run against a live Phoenix instance.
 - `dataset_upsert_smoke.py` / `.ts` — exercise the dataset upsert/update flow end to end.
-- `experiment_runs_filters.ipynb` — interactive filter exploration.
 - `send_spans.py` — emit synthetic OpenInference spans.
 
 ### `ts-span-generator/`

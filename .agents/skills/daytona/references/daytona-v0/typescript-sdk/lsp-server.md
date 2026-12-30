@@ -7,7 +7,6 @@
 
 
 
-
 ## LspServer
 
 Provides Language Server Protocol functionality for code intelligence to provide
@@ -260,7 +259,6 @@ Use `sandboxSymbols` instead. This method will be removed in a future version.
 
 ***
 
-
 ## LspLanguageId
 
 Supported language server types.
@@ -280,7 +278,6 @@ specified by line number and character offset.
 
 - `character` _number_ - Zero-based character offset on the line
 - `line` _number_ - Zero-based line number in the document
-
 
 **Example:**
 

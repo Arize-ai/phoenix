@@ -588,6 +588,10 @@ def create_session(*,
 
 Create one persistent shell; cwd and env apply to all its commands.
 
+Every command in the session and everything it starts can read `env`;
+pass credentials for HTTPS APIs as project secrets attached to the
+sandbox instead.
+
 `shell` must be a POSIX shell (bash, sh, dash, zsh, ksh) on Linux
 and macOS; another shell is refused when the session is created.
 
@@ -666,8 +670,9 @@ have started the process.
 
 The result holds the output available when the call returns:
 its per-process log is bounded, so very large output loses its oldest
-frames, and a result that timed out collects only the first few log
-pages.
+frames, and a result that timed out reads at most eight log pages. Once the process has ended, a log that does not end after
+4,096 pages or 256 MiB of frame data raises `PayloadTooLargeError`
+rather than return part of it.
 
 **Shell selection.** A string `command` runs through the sandbox shell
 (`bash`, else `sh`; pin another with `shell=`). Quote globs and brackets
@@ -687,6 +692,8 @@ redirect: `nohup cmd > server.log 2>&1 &`.
 :param argv: Argument vector for shell-free execution.
 :param cwd: Working directory inside the sandbox.
 :param env: Extra environment variables merged into the process environment.
+    The process and everything it starts can read them; pass credentials
+    for HTTPS APIs as project secrets attached to the sandbox instead.
 :param shell: Shell binary to use (e.g. `"bash"`); overrides auto-detection.
 :param timeout: Caller wait budget in seconds. Omit to wait until the process
     ends. Does not kill the process on expiry.
@@ -742,6 +749,8 @@ untrusted input. For persistent shell state, use `create_session`.
 :param argv: Argument vector for shell-free execution.
 :param cwd: Working directory inside the sandbox.
 :param env: Extra environment variables merged into the process environment.
+    The process and everything it starts can read them; pass credentials
+    for HTTPS APIs as project secrets attached to the sandbox instead.
 :param shell: Shell binary to use (e.g. `"bash"`); overrides auto-detection.
 :param stdin: `"open"` keeps stdin open for `handle.write_stdin()`;
     `"closed"` (default) gives the process an empty stdin.
@@ -785,6 +794,10 @@ async def create_session(*,
 ```
 
 Create one persistent shell; cwd and env apply to all its commands.
+
+Every command in the session and everything it starts can read `env`;
+pass credentials for HTTPS APIs as project secrets attached to the
+sandbox instead.
 
 `shell` must be a POSIX shell (bash, sh, dash, zsh, ksh) on Linux
 and macOS; another shell is refused when the session is created.
@@ -833,6 +846,8 @@ untrusted input. For persistent shell state, use `create_session`.
 :param argv: Argument vector for shell-free execution.
 :param cwd: Working directory inside the sandbox.
 :param env: Extra environment variables merged into the process environment.
+    The process and everything it starts can read them; pass credentials
+    for HTTPS APIs as project secrets attached to the sandbox instead.
 :param shell: Shell binary to use (e.g. `"bash"`); overrides auto-detection.
 :param stdin: `"open"` keeps stdin open for `handle.write_stdin()`;
     `"closed"` (default) gives the process an empty stdin.
@@ -880,8 +895,9 @@ have started the process.
 
 The result holds the output available when the call returns:
 its per-process log is bounded, so very large output loses its oldest
-frames, and a result that timed out collects only the first few log
-pages.
+frames, and a result that timed out reads at most eight log pages. Once the process has ended, a log that does not end after
+4,096 pages or 256 MiB of frame data raises `PayloadTooLargeError`
+rather than return part of it.
 
 **Shell selection.** A string `command` runs through the sandbox shell
 (`bash`, else `sh`; pin another with `shell=`). Quote globs and brackets
@@ -901,6 +917,8 @@ redirect: `nohup cmd > server.log 2>&1 &`.
 :param argv: Argument vector for shell-free execution.
 :param cwd: Working directory inside the sandbox.
 :param env: Extra environment variables merged into the process environment.
+    The process and everything it starts can read them; pass credentials
+    for HTTPS APIs as project secrets attached to the sandbox instead.
 :param shell: Shell binary to use (e.g. `"bash"`); overrides auto-detection.
 :param timeout: Caller wait budget in seconds. Omit to wait until the process
     ends. Does not kill the process on expiry.
@@ -1059,6 +1077,9 @@ Start a detached PTY process; without `command` it runs the sandbox shell.
 `daytona.v2.types.TerminalSize` for the limits). `TERM` is
 `xterm-256color` unless `env` sets it. `execution_timeout` is a
 server-side deadline in seconds; omitted or `0` means no deadline.
+The PTY's process and everything it starts can read `env`; pass
+credentials for HTTPS APIs as project secrets attached to the sandbox
+instead.
 
 ## AsyncPtyService
 
@@ -1098,6 +1119,9 @@ Start a detached PTY process; without `command` it runs the sandbox shell.
 `daytona.v2.types.TerminalSize` for the limits). `TERM` is
 `xterm-256color` unless `env` sets it. `execution_timeout` is a
 server-side deadline in seconds; omitted or `0` means no deadline.
+The PTY's process and everything it starts can read `env`; pass
+credentials for HTTPS APIs as project secrets attached to the sandbox
+instead.
 
 #### AsyncPtyService.attach
 
@@ -1225,7 +1249,11 @@ command that has not stopped 5 s after its timeout (the shell could
 not interrupt it and it runs no process to kill) ends the session
 instead. In dash, BusyBox `sh` and mksh an interrupt leaves only the
 innermost shell function or sourced file, as it does in bash older than
-4.4 (macOS's `/bin/bash`) when a DEBUG trap is set.
+4.4 (macOS's `/bin/bash`) when a DEBUG trap is set. The output is
+collected as `process.run()` collects it: a result that timed out
+reads at most eight log pages, and once the command has ended a log
+that does not end after 4,096 pages or 256 MiB of frame data raises
+`PayloadTooLargeError`.
 
 #### Session.start
 
@@ -1310,7 +1338,11 @@ command that has not stopped 5 s after its timeout (the shell could
 not interrupt it and it runs no process to kill) ends the session
 instead. In dash, BusyBox `sh` and mksh an interrupt leaves only the
 innermost shell function or sourced file, as it does in bash older than
-4.4 (macOS's `/bin/bash`) when a DEBUG trap is set.
+4.4 (macOS's `/bin/bash`) when a DEBUG trap is set. The output is
+collected as `process.run()` collects it: a result that timed out
+reads at most eight log pages, and once the command has ended a log
+that does not end after 4,096 pages or 256 MiB of frame data raises
+`PayloadTooLargeError`.
 
 #### AsyncSession.start
 

@@ -995,3 +995,59 @@ class TestRetentionSkipsTombstonedProjects:
             )
         assert remaining_trace_ids == {tombstoned_trace_id}
         dml_event_handler.put.assert_called_once_with(SpanDeleteEvent((live_project.id,)))
+
+
+class TestDefaultPolicyProjects:
+    async def test_sweep_deletes_traces_of_projects_assigned_to_the_default_policy(
+        self,
+        db: DbSessionFactory,
+    ) -> None:
+        """The default policy applies to a project that never had a policy, which stores no
+        policy id, and to a project assigned to it by the GraphQL mutation, which stores
+        the default policy's id."""
+        expired_start_time = datetime.now(timezone.utc) - timedelta(days=30)
+
+        async with db() as session:
+            unassigned_project = models.Project(name=token_hex(8))
+            assigned_project = models.Project(
+                name=token_hex(8),
+                trace_retention_policy_id=DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID,
+            )
+            session.add_all([unassigned_project, assigned_project])
+            await session.flush()
+            project_ids = [unassigned_project.id, assigned_project.id]
+            session.add_all(
+                models.Trace(
+                    project_rowid=project_id,
+                    trace_id=token_hex(16),
+                    start_time=expired_start_time,
+                    end_time=expired_start_time + timedelta(seconds=1),
+                )
+                for project_id in project_ids
+            )
+            default_policy = await session.get(
+                models.ProjectTraceRetentionPolicy, DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID
+            )
+            assert default_policy is not None
+            default_policy.rule = TraceRetentionRule(root=MaxDaysRule(max_days=7))
+
+        dml_event_handler = MagicMock()
+        sweeper = TraceDataSweeper(db=db, dml_event_handler=dml_event_handler)
+        sweeper._running = True
+        (policy,) = [
+            policy
+            for policy in await sweeper._get_policies()
+            if policy.id == DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID
+        ]
+        await sweeper._apply(policy)
+
+        async with db() as session:
+            remaining_project_ids = (
+                await session.scalars(
+                    sa.select(models.Trace.project_rowid).where(
+                        models.Trace.project_rowid.in_(project_ids)
+                    )
+                )
+            ).all()
+        assert remaining_project_ids == []
+        dml_event_handler.put.assert_called_once_with(SpanDeleteEvent(tuple(sorted(project_ids))))

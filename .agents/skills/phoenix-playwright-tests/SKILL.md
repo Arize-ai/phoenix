@@ -346,7 +346,7 @@ The test name carries the intent. Don't narrate steps (`// open the dialog`) or 
 
 ## Waiting for GraphQL
 
-Pages refresh their data in the background right after a navigation commits, so a row can be visible while its list is still loading. Before acting on data that a refresh could replace, use `waitForGraphQLToSettle` in `tests/projects.spec.ts`: create it before the action whose requests it should see, then await it. It counts only requests it saw start, because a refresh already in flight when it attaches finishes on its own time. Do not use `waitForLoadState("networkidle")` for this: it belongs to a document load, and an in-app navigation has already satisfied it.
+Pages refresh their data in the background right after a navigation commits, so a row can be visible while its list is still loading. Before acting on data that a refresh could replace, use `waitForGraphQLToSettle` from `tests/utils/waitForGraphQLToSettle.ts`: create it before the action whose requests it should see, then await it. It counts only requests it saw start, because a refresh already in flight when it attaches finishes on its own time. Do not use `waitForLoadState("networkidle")` for this: it belongs to a document load, and an in-app navigation has already satisfied it.
 
 ## Common Gotchas
 

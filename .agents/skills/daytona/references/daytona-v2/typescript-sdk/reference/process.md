@@ -457,8 +457,10 @@ outlives that window is waited for in further rounds of at most 30
 seconds each until `timeoutSeconds`, and larger output is read in further
 calls. The start request itself is never retried: a failed start may
 still have started the process.
-Output is bounded by per-process retention; a timed-out result collects
-only the first few log pages rather than chasing a live writer.
+Output is bounded by per-process retention; a timed-out result reads at
+most eight log pages rather than chasing a live writer. Once the
+process has ended, a log that does not end after 4,096 pages or 256 MiB
+of frame data throws `PayloadTooLargeError` rather than return part of it.
 
 Strings (or `{ cmd }`) use the sandbox shell (`bash`, else `sh`; override
 with `shell`). Quote globs and brackets (`pip install -e '.[test]'`).
@@ -701,7 +703,10 @@ Read the shell process, including its current working directory.
 run(command: string, options: SessionRunOptions = {}): Promise<ProcessResult>;
 ```
 
-Run in this shell, wait, and collect output using the process run path.
+Run in this shell, wait, and collect output using the process run path:
+a result that timed out reads at most eight log pages, and once the
+command has ended a log that does not end after 4,096 pages or 256 MiB
+of frame data throws `PayloadTooLargeError`.
 
 **Parameters**:
 
@@ -799,7 +804,7 @@ Settings for the persistent shell, inherited by every command.
 
 - `tag?` _string_ - Immutable tag inherited by every command run in this shell.
 - `cwd?` _string_
-- `env?` _Readonly\<Record\<string, string\>\>_
+- `env?` _Readonly\<Record\<string, string\>\>_ - Every command in the session and everything it starts can read these variables: pass credentials for HTTPS APIs as project secrets attached to the sandbox instead.
 - `shell?` _string_ - A POSIX shell (bash, sh, dash, zsh, ksh) on Linux and macOS; another
   shell is refused when the session is created.
 - `login?` _boolean_
@@ -1023,7 +1028,7 @@ type StdinMode = 'closed' | 'open'
 - `name?` _string_
 - `tag?` _string_ - Groups this process for `list({ tag })` and `killAll({ tag })`: a safe identifier (`[A-Za-z0-9._-]`, 1-128 characters, not `.` or `..`).
 - `cwd?` _string_
-- `env?` _Readonly\<Record\<string, string\>\>_
+- `env?` _Readonly\<Record\<string, string\>\>_ - Extra environment variables, readable by the process and everything it starts: pass credentials for HTTPS APIs as project secrets attached to the sandbox instead.
 - `user?` _string_
 - `shell?` _string_
 - `login?` _boolean_
@@ -1054,7 +1059,7 @@ Options of `pty.start()` / `pty.attach()`.
 
 - `terminal?` _TerminalSize_ - Terminal size; 80 columns by 24 rows when omitted (see `TerminalSize` for the limits).
 - `cwd?` _string_
-- `env?` _Readonly\<Record\<string, string\>\>_ - Extra environment; `TERM` defaults to `xterm-256color` unless set here.
+- `env?` _Readonly\<Record\<string, string\>\>_ - Extra environment; `TERM` defaults to `xterm-256color` unless set here. The PTY's process and everything it starts can read it: pass credentials for HTTPS APIs as project secrets attached to the sandbox instead.
 - `name?` _string_
 - `user?` _string_
 - `shell?` _string_

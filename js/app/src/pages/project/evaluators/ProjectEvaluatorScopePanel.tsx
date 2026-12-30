@@ -27,7 +27,6 @@ import {
   useProjectEvaluatorPreview,
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTestBench";
 import {
-  type ProjectEvaluatorRecordKind,
   type ProjectEvaluatorScope,
   toEvaluatorRecordKind,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
@@ -39,6 +38,7 @@ import {
   ProjectEvaluatorBenchRegistryContext,
   useProjectEvaluatorBenchRegistration,
 } from "@phoenix/pages/project/evaluators/useProjectEvaluatorBenchRegistration";
+import type { ProjectEvaluatorRecordKind } from "@phoenix/types";
 import {
   getSessionDetailsPath,
   getTraceDetailsPath,

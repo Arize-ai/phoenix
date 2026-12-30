@@ -5,11 +5,17 @@ from typing import Any, Mapping, Optional, cast
 import httpx
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.constants.server_requirements import UPSERT_OR_DELETE_SECRETS
-from phoenix.client.utils.server_requirements import (
+from phoenix.client._constants._server_requirements import UPSERT_OR_DELETE_SECRETS
+from phoenix.client.utils._server_requirements import (
     AsyncServerVersionGuard,
     ServerVersionGuard,
 )
+
+__all__ = [
+    "Secrets",
+    "AsyncSecrets",
+]
+
 
 _ERROR_PREFIX = "Failed to upsert or delete secrets"
 

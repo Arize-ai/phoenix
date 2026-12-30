@@ -92,7 +92,7 @@ export const PromptMenu = ({ value, onChange }: PromptMenuProps) => {
                 versionTags {
                   name
                 }
-                promptVersions {
+                promptVersions(first: 50) {
                   versions: edges {
                     version: node {
                       id

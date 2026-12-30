@@ -250,6 +250,52 @@ The Python and TypeScript SDKs can transform your prompts to these SDKs. You do 
 
 * TypeScript - OpenAI, Anthropic, and the Vercel AI SDK
 
+## Pass nested variables to Mustache prompts
+
+The Python and TypeScript clients render Mustache prompts the same way the Phoenix server does. A dotted name such as `{{ input.query }}` reads `query` inside the `input` variable, so pass nested values:
+
+<Tabs>
+
+  <Tab title="Python" icon="python">
+
+    ```python
+    formatted_prompt = prompt.format(variables={"input": {"query": "hello"}})
+    ```
+
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+
+    ```typescript
+    const openaiParameters = toSDK({
+      sdk: "openai",
+      prompt,
+      variables: { input: { query: "hello" } },
+    });
+    ```
+
+  </Tab>
+
+</Tabs>
+
+The clients render Mustache prompts with these rules:
+
+* A top-level variable that the template reads, such as `input` in `{{ input.query }}`, must be in `variables`. Otherwise formatting raises an error.
+* A missing key inside a variable, such as `query` in `{{ input.query }}`, renders as an empty string.
+* Values are inserted as they are, with no HTML escaping. A value that contains `{{...}}` is inserted as text and isn't rendered as a template.
+* Sections, inverted sections, and comments follow the Mustache spec. Partials, such as `{{> name}}`, render as empty strings.
+
+<Note>
+  Earlier client versions rendered Mustache prompts with plain text substitution. If you upgrade from one, check these changes:
+
+  * A dotted tag such as `{{ input.query }}` reads a nested value, so replace a flat `{"input.query": "hello"}` key with `{"input": {"query": "hello"}}`. With a flat key, both clients now raise a missing-variable error. Earlier, TypeScript filled the tag from the flat key and Python left the tag in the text.
+  * In TypeScript, a missing top-level variable makes `toSDK` throw `PromptTemplateFormatError`. Earlier versions left the tag in the text.
+  * Both clients now parse every `{{...}}` as Mustache. `{{#name}}` opens a section, and an unclosed section raises an error. Braces that aren't meant as a tag, such as `Return JSON like {{"a": 1}}`, raise a missing-variable error.
+  * `{{{ name }}}` inserts `name`. Earlier, TypeScript left it as literal text and Python wrapped the value in single braces.
+  * In Python, `\{{ name }}` renders a backslash and then `name`. Earlier versions left it as literal text.
+  * A template reads only plain data. An object such as a class instance or a Pydantic model renders as its string, so convert it to a plain object or dict, for example with `model_dump()`, to read its fields with dotted names.
+</Note>
+
 ## Next steps
 
 - [Evaluate in CI with pytest](/docs/phoenix/evaluation/integrations/pytest): run your evaluations as tests, so a regression fails the CI job.

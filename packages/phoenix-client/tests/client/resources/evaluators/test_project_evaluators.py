@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.constants.server_requirements import (
+from phoenix.client._constants._server_requirements import (
     CREATE_PROJECT_EVALUATOR,
     DELETE_PROJECT_EVALUATORS,
 )

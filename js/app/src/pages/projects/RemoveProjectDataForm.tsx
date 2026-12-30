@@ -23,6 +23,7 @@ import {
   Text,
   View,
 } from "@phoenix/components";
+import type { TimeRangeISOStrings } from "@phoenix/components/datetime";
 import { ONE_MONTH_MS } from "@phoenix/constants/timeConstants";
 import { useCurrentTime, useLocalTimeFormatPattern } from "@phoenix/hooks";
 import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
@@ -31,6 +32,7 @@ import type { RemoveProjectDataFormMutation } from "./__generated__/RemoveProjec
 
 type RemoveProjectDataFormProps = {
   projectId: string;
+  timeRange: TimeRangeISOStrings;
   onComplete: () => void;
 };
 
@@ -40,15 +42,22 @@ type RemoveProjectDataFormParams = {
 
 export function RemoveProjectDataForm(props: RemoveProjectDataFormProps) {
   const { nowEpochMs } = useCurrentTime();
-  const { projectId } = props;
+  const { projectId, timeRange } = props;
   const dateFormatPattern = useLocalTimeFormatPattern();
   const formRef = useRef<HTMLFormElement>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [commit, isCommitting] = useMutation<RemoveProjectDataFormMutation>(
     graphql`
-      mutation RemoveProjectDataFormMutation($input: ClearProjectInput!) {
+      mutation RemoveProjectDataFormMutation(
+        $input: ClearProjectInput!
+        $projectId: ID!
+        $timeRange: TimeRange!
+      ) {
         clearProject(input: $input) {
-          __typename
+          node(id: $projectId) {
+            ...ProjectsPageProjectMetricsFragment
+              @arguments(timeRange: $timeRange)
+          }
         }
       }
     `
@@ -81,6 +90,8 @@ export function RemoveProjectDataForm(props: RemoveProjectDataFormProps) {
 
       commit({
         variables: {
+          projectId,
+          timeRange,
           input: {
             id: projectId,
             endTime: new Date(parsedDate).toISOString(),
@@ -94,7 +105,7 @@ export function RemoveProjectDataForm(props: RemoveProjectDataFormProps) {
         },
       });
     },
-    [commit, projectId, props, setError]
+    [commit, projectId, props, setError, timeRange]
   );
   return (
     <form onSubmit={handleSubmit(onSubmit)} ref={formRef}>

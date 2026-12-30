@@ -16,6 +16,7 @@ import {
   FILTER_HISTORY_STORAGE_KEY_PREFIX,
   PANEL_LAYOUT_STORAGE_KEY_PREFIX,
   PLAYGROUND_STORAGE_KEY,
+  PLAYGROUND_WORKSPACE_STORAGE_KEY_PREFIX,
   PREFERENCES_STORAGE_KEY,
   PROJECT_STORAGE_KEY_PREFIX,
   PROMPTS_TABLE_STORAGE_KEY,
@@ -105,8 +106,12 @@ export const LOCAL_STORAGE_STORES: readonly LocalStorageStoreDefinition[] = [
   {
     id: "layout",
     label: "Layout",
-    description: "Resizable panel and drawer sizes.",
-    prefixes: [PANEL_LAYOUT_STORAGE_KEY_PREFIX, DRAWER_SIZE_STORAGE_KEY_PREFIX],
+    description: "Resizable panel, workspace, and drawer sizes.",
+    prefixes: [
+      PANEL_LAYOUT_STORAGE_KEY_PREFIX,
+      DRAWER_SIZE_STORAGE_KEY_PREFIX,
+      PLAYGROUND_WORKSPACE_STORAGE_KEY_PREFIX,
+    ],
   },
   {
     id: "tables",

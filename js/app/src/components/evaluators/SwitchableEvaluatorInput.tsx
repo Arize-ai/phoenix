@@ -131,16 +131,6 @@ export interface SwitchableEvaluatorInputProps<
    */
   isRequired?: boolean;
   /**
-   * Whether this surface offers a typed-in literal beside a path.
-   *
-   * A project evaluator's mapping travels with the evaluator rather than with
-   * the record, so its inputs are authored as paths only; a dataset evaluator
-   * still pins constants such as a rubric name.
-   *
-   * @default true
-   */
-  allowsLiteral?: boolean;
-  /**
    * Renders the path control in place of the flat list of options.
    *
    * A record's fields nest, so the project record kinds choose a path from a
@@ -227,7 +217,6 @@ export function SwitchableEvaluatorInput<TFieldValues extends FieldValues>({
   hideLabel,
   descriptionExtra,
   isRequired,
-  allowsLiteral = true,
   renderPathInput,
   size = "M",
 }: SwitchableEvaluatorInputProps<TFieldValues>) {
@@ -236,13 +225,11 @@ export function SwitchableEvaluatorInput<TFieldValues extends FieldValues>({
 
   // Derive the mode from form values so it survives field unmounts.
   const [mode, setMode] = useState<MappingMode>(() =>
-    allowsLiteral
-      ? resolveMappingMode({
-          pathValue: getValues(pathFieldName),
-          literalValue: getValues(literalFieldName),
-          fallbackMode: defaultMode,
-        })
-      : "path"
+    resolveMappingMode({
+      pathValue: getValues(pathFieldName),
+      literalValue: getValues(literalFieldName),
+      fallbackMode: defaultMode,
+    })
   );
 
   // An empty string prevents react-hook-form from restoring defaultValues when
@@ -377,16 +364,6 @@ export function SwitchableEvaluatorInput<TFieldValues extends FieldValues>({
       </div>
     );
   };
-
-  if (!allowsLiteral) {
-    return (
-      <div css={fieldBaseCSS} data-required={isRequired || undefined}>
-        {!hideLabel && <Label htmlFor={`${fieldName}-path`}>{label}</Label>}
-        {pathControl}
-        {renderDescription()}
-      </div>
-    );
-  }
 
   return (
     <div css={fieldBaseCSS} data-required={isRequired || undefined}>

@@ -590,15 +590,21 @@ px project evaluator delete UHJvamVjdEV2YWx1YXRvcjox --yes
 px project evaluator delete UHJvamVjdEV2YWx1YXRvcjox UHJvamVjdEV2YWx1YXRvcjoy --project support-bot --yes
 ```
 
+To see what a binding scored, query its `evaluations` over GraphQL. Each node is one span, trace, or session the binding judged, newest first by the trace's or session's start time, with the latest annotation under each of the binding's annotation names in `results` and the binding's own trace of that evaluation in `evaluatorTrace` (null when tracing is off):
+
+```bash
+px api graphql '{ node(id: "UHJvamVjdEV2YWx1YXRvcjox") { ... on ProjectEvaluator { evaluations(timeRange: {start: "2026-12-01T00:00:00Z"}, first: 50) { edges { node { startTime target { __typename ... on Span { spanId } ... on Trace { traceId } ... on ProjectSession { sessionId } } results { name label score explanation } evaluatorTrace { traceId } } } } } } }' | jq '.data.node.evaluations.edges[].node'
+```
+
 ## GraphQL
 
 For ad-hoc queries not covered by the commands above. Output is `{"data": {...}}`.
 
 ```bash
 px api graphql '{ projectCount datasetCount promptCount evaluatorCount }'
-px api graphql '{ projects { edges { node { name traceCount tokenCountTotal } } } }' | jq '.data.projects.edges[].node'
-px api graphql '{ datasets { edges { node { name exampleCount experimentCount } } } }' | jq '.data.datasets.edges[].node'
-px api graphql '{ evaluators { edges { node { name kind } } } }' | jq '.data.evaluators.edges[].node'
+px api graphql '{ projects(first: 50) { edges { node { name traceCount tokenCountTotal } } } }' | jq '.data.projects.edges[].node'
+px api graphql '{ datasets(first: 50) { edges { node { name exampleCount experimentCount } } } }' | jq '.data.datasets.edges[].node'
+px api graphql '{ evaluators(first: 50) { edges { node { name kind } } } }' | jq '.data.evaluators.edges[].node'
 # evaluator kind values: "LLM" | "CODE" | "BUILTIN"
 # CODE = server-side code evaluator running in a sandbox; BUILTIN = pre-built server evaluator
 
@@ -607,6 +613,8 @@ px api graphql '{ __type(name: "Project") { fields { name type { name } } } }' |
 ```
 
 Key root fields: `projects`, `getProjectByName(name:)`, `datasets`, `prompts`, `evaluators`, `projectCount`, `datasetCount`, `promptCount`, `evaluatorCount`, `viewer`.
+
+Every connection field (`projects`, `datasets`, `spans`, ...) requires `first`, at most 1000. To get the next page, pass `pageInfo { endCursor }` as `after`. Page sizes of nested connections multiply, and the server rejects an operation whose estimate exceeds 1,100,000 nodes; reduce page sizes or split the query.
 
 `getProjectByName(name:)` targets one project; `projects(first: 1)` picks an
 arbitrary one. There is no `traces` connection: to list traces, query `spans`

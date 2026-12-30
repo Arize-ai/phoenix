@@ -472,7 +472,6 @@ def run_triage(*, repo: str, issue_number: int, sha: str, sender: str, factory_l
         kind="issue",
         snapshot=snapshot,
         additional_policy=ISSUE_ELIGIBILITY_POLICY,
-        log_details=True,
     )
     if problem is not None:
         post_triage_comment(

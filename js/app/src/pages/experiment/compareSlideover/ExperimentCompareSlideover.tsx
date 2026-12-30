@@ -474,7 +474,11 @@ function ExperimentCompareSlideoverBody({
       ) {
         dataset: node(id: $datasetId) {
           ... on Dataset {
-            experiments(filterIds: $experimentIds, includeEphemeral: true) {
+            experiments(
+              first: 1000
+              filterIds: $experimentIds
+              includeEphemeral: true
+            ) {
               edges {
                 experiment: node {
                   id

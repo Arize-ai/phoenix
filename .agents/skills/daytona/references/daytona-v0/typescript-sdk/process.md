@@ -11,7 +11,6 @@
 
 
 
-
 ## CodeRunParams
 
 Parameters for code execution.
@@ -20,8 +19,6 @@ Parameters for code execution.
 
 - `argv?` _string\[\]_ - Command line arguments
 - `env?` _Record\<string, string\>_ - Environment variables
-
-
 
 ### Constructors
 
@@ -34,6 +31,7 @@ new CodeRunParams(): CodeRunParams;
 **Returns**:
 
 - `CodeRunParams`
+
 ## Process
 
 Handles process and code execution within a Sandbox.
@@ -820,7 +818,6 @@ Sends input data to a command executed in a session.
 
 ***
 
-
 ## SessionCommandLogsResponse
 
 **Properties**:
@@ -828,9 +825,8 @@ Sends input data to a command executed in a session.
 - `output?` _string_
 - `stderr?` _string_
 - `stdout?` _string_
-## SessionExecuteResponse
 
-**Extends:**
+## SessionExecuteResponse
 
 **Properties**:
 
@@ -843,8 +839,10 @@ Sends input data to a command executed in a session.
 - `stderr?` _string_
 - `stdout?` _string_
 
+**Extends:**
 
-- `SessionExecuteResponse`
+- `ApiSessionExecuteResponse`
+
 ## MAX\_PREFIX\_LEN
 
 ```ts

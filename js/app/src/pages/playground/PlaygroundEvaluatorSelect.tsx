@@ -15,16 +15,16 @@ import {
   MenuContainer,
   Separator,
 } from "@phoenix/components";
+import { AddDatasetEvaluatorMenuContents } from "@phoenix/components/dataset/AddDatasetEvaluatorMenu";
 import { CreateBuiltInDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateBuiltInDatasetEvaluatorSlideover";
 import { CreateCodeDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateCodeDatasetEvaluatorSlideover";
+import type { CreateLLMDatasetEvaluatorInitialState } from "@phoenix/components/dataset/CreateDatasetEvaluatorDialog";
 import { CreateDecisionDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateDecisionDatasetEvaluatorSlideover";
-import type { CreateLLMDatasetEvaluatorInitialState } from "@phoenix/components/dataset/CreateLLMDatasetEvaluatorSlideover";
 import { CreateLLMDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateLLMDatasetEvaluatorSlideover";
 import { EditBuiltInDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditBuiltInDatasetEvaluatorSlideover";
 import { EditCodeDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditCodeDatasetEvaluatorSlideover";
 import { EditDecisionDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditDecisionDatasetEvaluatorSlideover";
 import { EditLLMDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditLLMDatasetEvaluatorSlideover";
-import { AddEvaluatorMenuContents } from "@phoenix/components/evaluators/AddEvaluatorMenu";
 import type { EvaluatorItem } from "@phoenix/components/evaluators/EvaluatorSelectMenuItem";
 import { EvaluatorSelectMenuItem } from "@phoenix/components/evaluators/EvaluatorSelectMenuItem";
 import type { EditingEvaluator } from "@phoenix/pages/playground/playgroundEvaluatorEditing";
@@ -74,8 +74,8 @@ export function PlaygroundEvaluatorSelect(
   const data = useFragment<PlaygroundEvaluatorSelect_query$key>(
     graphql`
       fragment PlaygroundEvaluatorSelect_query on Query {
-        ...AddEvaluatorMenu_codeEvaluatorTemplates
-        ...AddEvaluatorMenu_llmEvaluatorTemplates
+        ...AddDatasetEvaluatorMenu_codeEvaluatorTemplates
+        ...AddDatasetEvaluatorMenu_llmEvaluatorTemplates
       }
     `,
     query
@@ -173,7 +173,7 @@ export function PlaygroundEvaluatorSelect(
               <Separator />
             </>
           )}
-          <AddEvaluatorMenuContents
+          <AddDatasetEvaluatorMenuContents
             query={data}
             onCreateEvaluator={() =>
               setCreateLLMEvaluatorDialogInitialState(true)

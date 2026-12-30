@@ -211,7 +211,7 @@ export async function readExperimentResults({
                   output
                   latencyMs
                   error
-                  annotations {
+                  annotations(first: 1000) {
                     edges {
                       node {
                         name

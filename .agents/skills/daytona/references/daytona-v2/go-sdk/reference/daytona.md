@@ -106,24 +106,63 @@ A registry reference such as "python:3.12" is not a create source: import it
 once with client.Images().Pull and create from the returned image's name or
 ID (an unknown image returns ErrImageNotFound). Whitespace-only images return
 ErrBadRequest, as do invalid UTF-8 image identifiers.
-Once accepted, a wait that times out, fails a read, or ends in a terminal
-state returns the last observed handle with a nil error; check State() or
-Info() before using it. If the server accepted the request, the returned
-*Sandbox is non-nil even when err is non-nil: delete it or keep it. Caller cancellation
-or deadline expiry remains reachable through errors.Is. A lost POST response
+
+HTTP 503 (any code) and 429 (except LIMIT_EXCEEDED) refusals are retried
+within Wait, whose default is 60 seconds. Refused attempts and retry pauses
+reduce readiness; the accepted request's duration does not.
+NoWait disables retries; WaitForever removes the SDK deadline. Retries reuse
+the same body and idempotency key. A server retry hint (including zero) sets
+the pause; without one, it is 1 second doubling to 10 seconds. A retry that
+cannot fit after the full pause returns the last refusal unchanged. Admitted
+requests keep the request timeout they would have without retries and the
+caller context, even if they outlast Wait;
+ambiguous transport failures are never retried automatically.
+
+Waiting for capacity is normal: the API may accept the create as queued
+(HTTP 202) and place it when capacity frees up, within CreateTimeout, whose
+server default is the organization's default queue timeout when one is set,
+otherwise one day (86400 seconds; Info().CreateTimeoutAt is the deadline,
+when the API reports it). No queue position or estimate is reported. A short CreateTimeout
+(for example 10 to 30 seconds) is the fail-fast choice for callers that fail
+over to another region. A create never placed in time returns
+*QueueTimeoutError (errors.Is ErrTimeout and ErrConflict; errors.As also
+finds its *SandboxTerminalStateError, reason queue_timed_out); one that was
+placed but did not boot in time returns *SandboxTerminalStateError with
+reason boot_timed_out. A retry with the same idempotency key within one hour
+of that failure returns the same failed sandbox and the same error: retry
+elsewhere with a new key, or delete it first. Delete cancels a queued create.
+LIMIT_EXCEEDED (429) is never retried; today it reports the running quota
+(LimitName names it). Once above-quota work queues, it is returned only when
+the queued backlog is also full (LimitName "max_queued_vms"), so do not rely
+on it firing at the running quota.
+
+Once accepted, error, destroying or destroyed returns *SandboxTerminalStateError
+with Operation "create", SandboxID, the raw status and any server reason, as
+does a failed create other than the queue's timeout.
+A terminal create response fails immediately, even with NoWait or a spent hold.
+A sandbox not found during the wait reports destroyed with no raw status.
+A wait that times out or otherwise fails a read returns the last observed
+handle with a nil error; check State() or Info() before using it. If the server
+accepted the request, the returned *Sandbox is non-nil even when err is non-nil:
+delete it or keep it. Caller cancellation or deadline expiry remains reachable
+through errors.Is. A lost POST response
 returns SandboxCreateConnectionError or SandboxCreateRequestTimeoutError,
 carrying the idempotency key to reuse with identical options, including when
 the caller's context interrupted the POST.
 SandboxCreateConnectionError can also report a failure before the POST was
 sent, such as bearer exchange failure or client closure. Retrying with the
 carried key and identical options is safe in either case.
+A name derives a stable idempotency key: repeating it returns the same sandbox,
+even after failure, until that sandbox is deleted. Use the non-nil handle or
+SandboxTerminalStateError.SandboxID to recover it with Get or delete it.
 
 The handle holds what the create response reports (ID, name, state, image,
 reservation and, when reported, the lifecycle policy) plus what the request
 fixed (class, region, an img_ ID you passed) until something reads the
 sandbox. A create returns with no wait and no read when the response already
-reports the sandbox started, with NoWait, or when the server's hold
-(wait_cap_seconds) used up a finite wait. Otherwise it waits as every wait
+reports the sandbox started, with NoWait, or when refused attempts, retry
+pauses and the server hold (wait_cap_seconds) used up a finite wait.
+Otherwise it waits as every wait
 does (the README's "How waits work"): a target state the events stream
 reports ends it with no further request, except that a macOS sandbox seen
 reaching started is read once more for its boot mode and reservation; a
@@ -138,9 +177,9 @@ while no socket can decide (a wait read in batches has no final check).
 A plain read it makes (a confirming read made alone) refreshes every detail
 field; a batched read (confirming reads made together included) updates
 only the fields its item carries, so detail fields it omits stay
-unknown. A wait that ends with an SDK error (a terminal state, a spent
-budget or a failed read) returns the handle rather than the error. The
-fallback batch rounds retry a transient failure within the budget; the
+unknown. A spent budget or a failed read other than a missing sandbox returns
+the handle with a nil error; a terminal state returns the handle and its error.
+The fallback batch rounds retry a transient failure within the budget; the
 confirming reads and the final check's read do not. The caller's
 cancellation or context deadline is returned.
 Call Refresh before reading Info().Resources, Info().Labels or other detail
@@ -196,7 +235,7 @@ defer func() {
 }()
 ctx := context.Background()
 sandbox, err := client.Create(ctx, "", &daytona.CreateOptions{
-	Resources: &daytona.Resources{CPU: 2, MemoryGiB: 4, DiskGiB: 8},
+	Resources: &daytona.Resources{CPU: 2, MemoryMiB: 4096, DiskMiB: 8192},
 	LifecyclePolicy: &daytona.LifecyclePolicyOptions{
 		Timeout: time.Hour, OnTimeout: daytona.LifecycleActionDelete,
 		IdleExpiry: 5 * time.Minute, OnIdleTimeout: daytona.LifecycleActionDelete,
@@ -233,7 +272,25 @@ sent. A nil builder or invalid option returns ErrBadRequest without a request.
 Region and CPUArch select both build and sandbox placement.
 
 BuildTimeout has its own readiness budget; it never consumes the sandbox's
-Wait budget. A failed build returns ImageBuildFailedError, including its image
+Wait budget. For a Dockerfile build, a positive CreateTimeout covers builder
+queueing and sandbox capacity waiting, excluding the build's reported run time
+(with no LastBuild reported, the whole image wait counts). Its clock starts after build
+submission and the initial lookup. While the image is pending, it also bounds
+readiness polls (queued counts as pending). Once any other state is observed, including an unknown
+state, only BuildTimeout bounds readiness, even if a later report is pending.
+At readiness, elapsed time less LastBuild.Duration (zero when absent), clamped to zero,
+is deducted from CreateTimeout, rounding the remainder down to whole seconds.
+That remaining budget replaces the positive CreateTimeout for sandbox create;
+the sandbox's Wait budget is unchanged.
+Spending the budget while pending or finding less than one second left at
+readiness returns ImageBuildTimeoutError with ImageID and creates no sandbox.
+An explicit zero CreateTimeout returns ErrBadRequest before build submission,
+for any builder. An omitted
+CreateTimeout leaves the server default for the sandbox step only;
+WaitForever (-1 on the wire) selects its server maximum for that step only.
+For a bare registry import, only BuildTimeout bounds the image wait; the full
+create timeout applies to the sandbox step.
+A failed build returns ImageBuildFailedError, including its image
 ID; an exhausted build budget returns ImageBuildTimeoutError, which names
 the still-building image and matches ErrRequestTimeout. Neither creates a
 sandbox. A suspended organization (ErrOrgSuspended) or a project at its
@@ -241,12 +298,20 @@ monthly budget (ErrProjectBudgetExceeded) refuses a new Dockerfile build; a
 bare registry builder is an import, not refused there, and only the sandbox
 create can refuse it. Caller context cancellation applies to both stages.
 
-After image readiness, errors and returned handles behave exactly as Create:
+A Dockerfile build may wait for a builder (queued); one the server gives up
+on returns ImageBuildTimeoutError with Reason "queue_timed_out", and no
+sandbox is created.
+
+After image readiness, errors and returned handles behave exactly as Create
+(including queueing and *QueueTimeoutError):
 an accepted create returns its last observed handle even when its wait fails.
 Keep or delete every non-nil handle, including on caller cancellation; a lost
 create response carries the idempotency key in its uncertain-request error.
 The image is not deleted automatically; a returned sandbox's Info().Image
 identifies it. Delete sandboxes before deleting their images.
+Only the sandbox submission retries capacity refusals as on Create, sharing
+its Wait with submission and readiness; NoWait disables those retries. The
+build has its separate BuildTimeout budget and is not resubmitted.
 
 **Example**:
 
@@ -298,10 +363,94 @@ func (c *Client) CreateFromSnapshot(
 
 CreateFromSnapshot restores a Linux sandbox from a snapshot name or ID.
 Snapshot cannot be blank or invalid UTF-8. Wait and uncertain-request errors behave as on Create;
-resource sizing is carried by the snapshot.
-Once accepted, a wait that times out, fails a read, or ends in a terminal
-state returns a nil error; check the returned sandbox's State() or Info().
-Caller cancellation and deadline expiry remain errors.
+resource sizing is carried by the snapshot. Queueing, CreateTimeout and
+*QueueTimeoutError behave as on Create.
+Terminal states and a missing sandbox return *SandboxTerminalStateError and
+the accepted handle, as on Create. Other read failures and a spent wait budget
+return the handle with a nil error. Caller cancellation and deadline expiry remain errors.
+Capacity refusals retry as on Create, with the same body and key;
+refused attempts and retry pauses reduce readiness. NoWait disables retries.
+
+#### Client.CreateGPU
+
+```go
+func (c *Client) CreateGPU(ctx context.Context, image string, opts *CreateGPUOptions) (*Sandbox, error)
+```
+
+CreateGPU creates a GPU sandbox (POST /sandboxes/gpu) from a registered
+image name or img_ ID. Image cannot be blank or invalid UTF-8. Only the
+GPU type names' encoding is checked locally (valid UTF-8); the API
+validates the GPU types and count and returns ErrBadRequest with the valid
+values.
+
+GPUTypeGB10 takes a whole NVIDIA DGX Spark. The API currently refuses with
+ErrBadRequest a GB10 create whose GPUCount is not 1, whose GPUType lists
+GB10 beside another type, whose image was not imported from a registry, or
+that sets Env, Secrets, SecretAttachments, User, Ports or Volumes. A Spark
+runs one sandbox at a time: when every Spark in the region holds one, the
+create returns ErrServiceUnavailable, which is retryable.
+
+The returned handle's Info().Class stays empty until a read of the sandbox
+reports it (Refresh, or a read made by the wait): the class can depend on the
+type the API picked (a GB10 sandbox is expected to report
+SandboxClassLinux). A
+waiting Fork reads it first, as it does for any handle whose class is not
+known.
+
+Creating GPU sandboxes requires GPU access enabled for the organization;
+otherwise the API returns ErrFeatureNotEnabled. While its GPU access is
+under review the API returns ErrGPUAccessUnderReview, and without a paid
+balance that covers GPU usage ErrInsufficientBalance. The wait, the returned
+handle and uncertain-request errors behave as on Create, and so do
+queueing, CreateTimeout (default the organization's default queue timeout
+when one is set, otherwise one day) and *QueueTimeoutError.
+Capacity refusals retry as on Create, with the same body and key;
+refused attempts and retry pauses reduce readiness. NoWait disables retries.
+
+**Example**:
+
+```go
+client, err := daytona.New()
+if err != nil {
+	log.Print(err)
+	return
+}
+defer func() {
+	if closeErr := client.Close(); closeErr != nil {
+		log.Print(closeErr)
+	}
+}()
+ctx := context.Background()
+// A whole DGX Spark, from an image imported from a registry.
+sandbox, err := client.CreateGPU(ctx, "img_abc", &daytona.CreateGPUOptions{
+	GPUType: []daytona.GPUType{daytona.GPUTypeGB10},
+})
+if sandbox != nil {
+	defer deleteSandbox(ctx, sandbox)
+}
+if err != nil {
+	log.Print(err)
+	return
+}
+result, err := sandbox.Exec(ctx, "nvidia-smi", nil)
+if err != nil {
+	log.Print(err)
+	return
+}
+log.Print(result.Stdout)
+// A read reports the class and the GPU type the sandbox was placed on.
+if refreshErr := sandbox.Refresh(ctx); refreshErr != nil {
+	log.Print(refreshErr)
+	return
+}
+log.Print(sandbox.Info().Class, " ", sandbox.Info().GPUType)
+
+func deleteSandbox(ctx context.Context, sandbox *daytona.Sandbox) {
+	if err := sandbox.Delete(context.WithoutCancel(ctx), nil); err != nil {
+		log.Print(err)
+	}
+}
+```
 
 #### Client.CreateMacOS
 
@@ -312,9 +461,14 @@ func (c *Client) CreateMacOS(ctx context.Context, image string, opts *CreateMacO
 CreateMacOS creates a macOS sandbox from an image name or ID. Image cannot be
 blank or invalid UTF-8. Wait and uncertain-request errors behave as on Create. macOS CPU and
 sizing minima are checked locally; reservation availability is decided by the API.
-Once accepted, a wait that times out, fails a read, or ends in a terminal
-state returns a nil error; check the returned sandbox's State() or Info().
-Caller cancellation and deadline expiry remain errors.
+Queueing, CreateTimeout (default the organization's default queue timeout
+when one is set, otherwise one day) and *QueueTimeoutError behave as on
+Create.
+Terminal states and a missing sandbox return *SandboxTerminalStateError and
+the accepted handle, as on Create. Other read failures and a spent wait budget
+return the handle with a nil error. Caller cancellation and deadline expiry remain errors.
+Capacity refusals retry as on Create, with the same body and key;
+refused attempts and retry pauses reduce readiness. NoWait disables retries.
 
 #### Client.CurrentAPIKey
 
@@ -465,7 +619,9 @@ func (c *Client) ListAll(ctx context.Context, opts *ListSandboxesOptions) iter.S
 ```
 
 ListAll traverses pages until exhaustion, a repeated cursor, an error, or
-caller cancellation. Breaking iteration makes no further requests.
+caller cancellation. Breaking iteration makes no further requests. The
+total scales with the organization's running quota plus up to ten times
+that in queued sandboxes, plus a day of creates that timed out in the queue.
 
 #### Client.ListAuditActions
 
@@ -580,7 +736,10 @@ func (c *Client) Resume(ctx context.Context, id string, opts *LifecycleWaitOptio
 ```
 
 Resume resumes the paused sandbox identified by id, preserving memory and
-processes and waiting up to 60 seconds by default. See Sandbox.Resume.
+processes and waiting up to 60 seconds by default. See Sandbox.Resume,
+including its wait for capacity (QueueTimeout).
+Capacity retries share Timeout with readiness as on Sandbox.Resume;
+NoWait disables them, WaitForever is unbounded.
 
 #### Client.Search
 
@@ -602,7 +761,9 @@ func (c *Client) SearchAll(ctx context.Context, opts *SearchSandboxesOptions) it
 ```
 
 SearchAll traverses Search results lazily. The options are snapshotted at the
-call; an error is yielded once and terminates iteration.
+call; an error is yielded once and terminates iteration. As with ListAll,
+the total scales with the running quota plus up to ten times that in queued
+sandboxes, plus a day of creates that timed out in the queue.
 
 #### Client.Secrets
 
@@ -628,7 +789,9 @@ func (c *Client) Start(ctx context.Context, id string, opts *LifecycleWaitOption
 
 Start requests a cold boot of the sandbox identified by id, discarding saved
 memory and processes. It submits start without a preflight read and returns
-API refusals unchanged. NoWait returns once accepted. See Sandbox.Start.
+API refusals unchanged once retries end. Capacity retries share Timeout with
+readiness as on Sandbox.Start; NoWait disables them, WaitForever is unbounded.
+The start may wait for capacity (QueueTimeout) as on Sandbox.Start.
 
 #### Client.Stop
 
@@ -637,6 +800,7 @@ func (c *Client) Stop(ctx context.Context, id string, opts *LifecycleWaitOptions
 ```
 
 Stop stops the sandbox identified by id, waiting up to 60 seconds by default.
+It cancels a pending start; see Sandbox.Stop.
 
 #### Client.String
 
@@ -717,6 +881,9 @@ type CreateFromSnapshotOptions struct {
 	Wait time.Duration
 	// CreateTimeout is the server provisioning budget; nil uses its default,
 	// zero is explicit, and WaitForever selects the server maximum.
+	// The server default is the organization's default queue timeout when one
+	// is set, otherwise one day: a create waits that long for capacity
+	// before it fails with *QueueTimeoutError. A short budget fails fast.
 	CreateTimeout *time.Duration
 	// IdempotencyKey identifies a retry; empty derives a named or random key.
 	IdempotencyKey string
@@ -747,12 +914,18 @@ type CreateMacOSOptions struct {
 	Wait time.Duration
 	// CreateTimeout is the server provisioning budget; nil uses its default,
 	// zero is explicit, and WaitForever selects the server maximum.
+	// The server default is the organization's default queue timeout when one
+	// is set, otherwise one day: a create waits that long for capacity
+	// before it fails with *QueueTimeoutError. A short budget fails fast.
 	CreateTimeout *time.Duration
 	// IdempotencyKey identifies a retry; empty derives a named or random key.
 	IdempotencyKey string
 	// Volumes attaches disk volumes; the API refuses these with Persistent true.
 	Volumes []VolumeMount
 	// Env sets environment variables; nil omits it and an empty map sends {}.
+	// Any code in the sandbox can read them: pass credentials for HTTPS APIs as
+	// Secrets instead, which reach only HTTPS requests to each secret's allowed
+	// domains and never enter the sandbox.
 	Env map[string]string
 	// Secrets attaches project secret names; nil omits it and an empty slice sends [].
 	// It cannot accompany SecretAttachments.
@@ -768,6 +941,24 @@ type CreateMacOSOptions struct {
 	Reservation string
 	// AutoRenew applies only when Reservation is "new"; nil uses the account default.
 	AutoRenew *bool
+	// Model is the ID of the Mac model to buy (MacModels().List; case and
+	// surrounding spaces are ignored), only when Reservation is "new". Empty
+	// omits it, which buys the cheapest available model that fits (Go's zero
+	// value; Python and TypeScript refuse a blank model, which the API refuses
+	// as not a model ID). A non-empty blank one is ErrBadRequest. The API
+	// returns
+	// ErrBadRequest when the sandbox cannot fit it and ErrNoMacAvailable when
+	// it is unavailable.
+	Model string
+	// CACertificates lists CA certificates to trust for TLS in the sandbox,
+	// each one PEM-encoded X.509 certificate, at most 4. Processes the
+	// sandbox's daemon starts trust them through the usual CA bundle
+	// environment variables (SSL_CERT_FILE, REQUESTS_CA_BUNDLE,
+	// NODE_EXTRA_CA_CERTS and others), and the platform's egress proxy trusts
+	// them for this sandbox's upstream connections; apps that use the macOS
+	// system trust store do not. Nil omits it and an empty slice sends [].
+	// The API validates the certificates.
+	CACertificates []string
 	// NetworkPolicy configures egress policy; nil leaves the policy unspecified.
 	NetworkPolicy *NetworkPolicySpec
 	// ClearNetworkPolicy sends explicit null. It cannot accompany NetworkPolicy.
@@ -793,10 +984,13 @@ type CreateOptions struct {
 	// Region selects this create's region; blank or "local" uses the default.
 	Region string
 	// Wait defaults to 60 seconds; NoWait returns at acceptance, WaitForever is unbounded.
-	// Positive durations must be whole seconds, matching the server hold.
+	// Refused attempts and retry pauses reduce readiness; positive values must be whole seconds.
 	Wait time.Duration
 	// CreateTimeout is the server provisioning budget; nil uses its default,
 	// zero is sent explicitly, and WaitForever selects the server maximum.
+	// The server default is the organization's default queue timeout when one
+	// is set, otherwise one day: a create waits that long for capacity
+	// before it fails with *QueueTimeoutError. A short budget fails fast.
 	CreateTimeout *time.Duration
 	// IdempotencyKey identifies a retry with identical options. Empty derives
 	// a key from Name or generates a random UUID. The key is sent as the
@@ -805,8 +999,11 @@ type CreateOptions struct {
 	// Volumes attaches volumes. Mount-path restrictions are enforced by the API.
 	Volumes []VolumeMount
 	// Env sets environment variables; nil omits it and an empty map sends {}.
+	// Any code in the sandbox can read them: pass credentials for HTTPS APIs as
+	// Secrets instead, which reach only HTTPS requests to each secret's allowed
+	// domains and never enter the sandbox.
 	Env map[string]string
-	// Resources requests CPU cores and GiB capacity; zero axes use defaults.
+	// Resources requests CPU cores and MiB capacity; zero axes use defaults.
 	Resources *Resources
 	// CPUArch selects "amd64" or "arm64"; empty uses the platform default.
 	CPUArch CPUArch
@@ -826,8 +1023,23 @@ type CreateOptions struct {
 	// Volumes are accepted, but attached volumes prevent Pause and Fork.
 	// Persistent Linux defaults to pausing after a 300-second lifetime.
 	Persistent *bool
+	// KVM creates the sandbox with nested virtualization: it boots with
+	// /dev/kvm, so it can run virtual machines of its own (an Android
+	// emulator, a nested hypervisor). Nil uses the server default (false).
+	// The organization must have kvm sandboxes enabled; otherwise the create
+	// returns ErrFeatureNotEnabled (403 FEATURE_NOT_ENABLED). A kvm sandbox
+	// cannot be persistent and cannot have volumes, project secrets, a
+	// desktop or a network policy; the API refuses such a create with
+	// ErrBadRequest. SandboxInfo.KVM reports the setting.
+	KVM *bool
 	// User selects the default operating-system user.
 	User string
+	// Desktop provisions a Linux desktop; nil omits it and a zero DesktopConfig
+	// asks for the server's default, XFCE at 1280x720. Availability depends
+	// on the deployment: see DesktopConfig. Resources.CPUMax / MemoryMaxMiB
+	// (or their defaults) must be at least 1 core and 2048 MiB for XFCE, 2 cores
+	// and 8192 MiB for GNOME; lower limits return ErrBadRequest.
+	Desktop *DesktopConfig
 	// NetworkPolicy configures egress policy; nil leaves the policy unspecified.
 	NetworkPolicy *NetworkPolicySpec
 	// ClearNetworkPolicy sends explicit null. It cannot accompany NetworkPolicy.
@@ -934,6 +1146,16 @@ On creation an armed idle expiry and its action must be supplied together.
 type LifecycleWaitOptions struct {
 	// Timeout is the completion budget, not the ordinary HTTP request timeout.
 	Timeout time.Duration
+	// QueueTimeout is how long the server lets a Start, Resume or Restart
+	// wait for capacity before it sends the sandbox back to rest (stopped, or
+	// paused for a resume) and the wait returns *QueueTimeoutError. Nil omits
+	// it: the server default is one day, capped by the deployment. WaitForever
+	// selects the deployment's maximum; otherwise use whole seconds (1 to
+	// 86400; 0 is sent and refused by the server). It is sent only when set,
+	// is never derived from Timeout, and a short one (for example 10 to 30
+	// seconds) is the fail-fast choice for callers that fail over to another
+	// region. Stop, Pause and Delete refuse it with ErrBadRequest.
+	QueueTimeout *time.Duration
 }
 ```
 
@@ -962,17 +1184,21 @@ Filters belong to SearchSandboxesOptions, not ListSandboxesOptions.
 type MacOSResources struct {
 	// CPU is physical cores, at least 4 and at most 2147483647 when set.
 	CPU int
-	// MemoryGiB is memory in GiB, at least 4 when set.
-	MemoryGiB float64
-	// DiskGiB is disk capacity in GiB, at least 80 when set. For a captured
+	// MemoryMiB is memory in MiB, at least 4096 when set.
+	MemoryMiB int64
+	// DiskMiB is disk capacity in MiB, at least 81920 when set. For a captured
 	// image, zero uses its disk size; the API rejects a smaller explicit size.
+	DiskMiB int64
+	// Deprecated: GiB; use MemoryMiB.
+	MemoryGiB float64
+	// Deprecated: GiB; use DiskMiB.
 	DiskGiB float64
 }
 ```
 
 MacOSResources sizes a macOS sandbox. Zero axes use the Mac model's defaults,
 except disk for a captured image, which defaults to the image's disk size.
-Memory and disk must convert exactly to whole MiB, at most 2147483647 MiB.
+Memory and disk are integer MiB, at most 2147483647.
 
 ## MemberLimits
 
@@ -1001,6 +1227,9 @@ type NetworkPolicy struct {
 	AllowDomains []string
 	// OutboundProxy is nil when egress is not proxied.
 	OutboundProxy *OutboundProxy
+	// PassthroughDomains are the allowed domains relayed without TLS
+	// termination; empty when every allowed domain is terminated.
+	PassthroughDomains []string
 }
 ```
 
@@ -1046,8 +1275,15 @@ type NetworkPolicySpec struct {
 	// A non-null domain list cannot be combined with BlockAll=false.
 	AllowDomains *[]string
 	// OutboundProxy sends web egress through an HTTP or HTTPS forward proxy;
-	// nil leaves egress unproxied. Linux only: macOS sandboxes refuse it.
+	// nil leaves egress unproxied.
 	OutboundProxy *OutboundProxySpec
+	// PassthroughDomains lists entries of AllowDomains whose TCP 443
+	// connections are relayed by SNI without TLS termination: HTTP is not
+	// inspected there, and secrets are never substituted on them. Nil or empty
+	// omits the field, so every allowed domain is terminated. The API checks
+	// that each entry is in AllowDomains and overlaps no attached secret's
+	// allowed domains.
+	PassthroughDomains []string
 }
 ```
 
@@ -1356,19 +1592,28 @@ type Resources struct {
 	CPU float64
 	// CPUMax is the CPU limit in cores.
 	CPUMax *float64
-	// MemoryGiB is reserved memory in GiB.
+	// MemoryMiB is reserved memory in MiB, 1..2147483647 when set.
+	MemoryMiB int64
+	// MemoryMaxMiB is the memory limit in MiB, 1..2147483647 when set.
+	MemoryMaxMiB *int64
+	// DiskMiB is writable disk capacity in MiB, 1..2147483647 when set.
+	DiskMiB int64
+	// DiskMaxMiB is the disk limit in MiB, 1..2147483647 when set.
+	DiskMaxMiB *int64
+	// Deprecated: GiB; use MemoryMiB.
 	MemoryGiB float64
-	// MemoryMaxGiB is the memory limit in GiB.
+	// Deprecated: GiB; use MemoryMaxMiB.
 	MemoryMaxGiB *float64
-	// DiskGiB is writable disk capacity in GiB.
+	// Deprecated: GiB; use DiskMiB.
 	DiskGiB float64
-	// DiskMaxGiB is the disk limit in GiB.
+	// Deprecated: GiB; use DiskMaxMiB.
 	DiskMaxGiB *float64
 }
 ```
 
-Resources describes sandbox capacity. CPU and CPUMax are cores; memory and
-disk fields are GiB. Optional maxima are nil when unreported.
+Resources describes sandbox capacity. CPU and CPUMax are cores; use the MiB
+fields for memory and disk. Zero axes use create defaults; optional maxima
+are nil when unset or unreported.
 
 ## SandboxEventsConfig
 
@@ -1392,8 +1637,15 @@ The events hub is independent of ordinary request timeouts.
 
 ```go
 type SandboxLimits struct {
-	// Concurrent counts concurrently running sandboxes.
+	// Concurrent counts sandboxes holding a concurrent slot: running ones and
+	// admitted ones still starting, including sandboxes whose status is
+	// queued or pending (admitted work, unlike the work Queued counts).
 	Concurrent UsageLimit
+	// Queued counts work waiting for admission without holding a concurrent
+	// slot (creates and wakes waiting for capacity); it is never also in
+	// Concurrent, so the two are never summed. Limit is nil while queued work
+	// has no limit of its own. Nil when the server does not report it.
+	Queued *UsageLimit
 	// Total counts all sandboxes.
 	//
 	// Deprecated: the limit is not returned, so Limit is always nil; Usage is
@@ -1499,7 +1751,9 @@ const (
 ```go
 type UsageLimit struct {
 	// Limit is the maximum count; nil means unlimited, except on the
-	// deprecated sandbox total and storage counts, whose limit is not returned.
+	// deprecated sandbox total and storage counts, whose limit is not returned,
+	// and on queued sandboxes, where nil means queued work has no limit of its
+	// own yet.
 	Limit *int64
 	// Usage is the current count.
 	Usage int64

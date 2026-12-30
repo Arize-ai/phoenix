@@ -946,6 +946,7 @@ describe("processAttributeToolCalls", () => {
     TOGETHER: ["TOGETHER", testSpanToolCall, expectedTestOpenAIToolCall],
     ZAI: ["ZAI", testSpanToolCall, expectedTestOpenAIToolCall],
     META: ["META", testSpanToolCall, expectedTestOpenAIToolCall],
+    OPENROUTER: ["OPENROUTER", testSpanToolCall, expectedTestOpenAIToolCall],
   };
   test.for(Object.values(ProviderToToolCallTestMap))(
     "should return %s tools, if they are valid",
@@ -1627,6 +1628,7 @@ describe("getToolsFromAttributes", () => {
     TOGETHER: ["TOGETHER", testSpanOpenAITool, testSpanOpenAIToolCanonical],
     ZAI: ["ZAI", testSpanOpenAITool, testSpanOpenAIToolCanonical],
     META: ["META", testSpanOpenAITool, testSpanOpenAIToolCanonical],
+    OPENROUTER: ["OPENROUTER", testSpanOpenAITool, testSpanOpenAIToolCanonical],
   };
 
   test.for(Object.values(ProviderToToolTestMap))(

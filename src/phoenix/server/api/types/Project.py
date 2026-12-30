@@ -51,6 +51,7 @@ from phoenix.db.trace_aggregates import (
 from phoenix.db.types.annotation_configs import as_output_configs
 from phoenix.server.api.annotation_metrics import build_entity_weighted_annotation_metrics_stmt
 from phoenix.server.api.context import Context
+from phoenix.server.api.dataloaders.evaluator_by_id import PolymorphicEvaluator
 from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.input_types.ProjectEvaluatorFilter import ProjectEvaluatorFilter
@@ -146,7 +147,6 @@ from phoenix.trace.dsl.filter import (
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PAGE_SIZE = 30
 _NEWEST_SPANS_LOOKS = (500, 5000)
 # The most traces of a project read in start time order for one page of its spans.
 _NEWEST_TRACES_WALK = 5000
@@ -695,21 +695,17 @@ class Project(Node):
             time_bin_config=time_bin_config or None,
         )
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def evaluators(
         self,
         info: Info[Context, None],
-        first: Optional[int] = DEFAULT_PAGE_SIZE,
-        last: Optional[int] = None,
+        first: int,
         after: Optional[str] = None,
-        before: Optional[str] = None,
         filter: Optional[ProjectEvaluatorFilter] = UNSET,
     ) -> Connection[ProjectEvaluator]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         stmt = (
             select(models.ProjectEvaluator)
@@ -990,9 +986,7 @@ class Project(Node):
         info: Info[Context, None],
         first: int,
         time_range: Optional[TimeRange] = UNSET,
-        last: Optional[int] = UNSET,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         sort: Optional[SpanSort] = UNSET,
         filter_condition: Optional[str] = UNSET,
         trace_filter_condition: Optional[str] = UNSET,
@@ -1973,14 +1967,12 @@ class Project(Node):
                 chunk_size *= 2
         return trace_filter_vocabulary_terms(annotation_names, root_span_attribute_paths)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def annotation_configs(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = None,
+        first: int,
         after: Optional[str] = None,
-        before: Optional[str] = None,
         names: Annotated[
             Optional[list[str]],
             strawberry.argument(
@@ -1992,8 +1984,6 @@ class Project(Node):
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         if names:
             stmt = (
@@ -2057,63 +2047,13 @@ class Project(Node):
         time_bin_config: Optional[TimeBinConfig] = UNSET,
         filter_condition: Optional[str] = UNSET,
     ) -> "SpanCountTimeSeries":
-        if time_range.start is None:
-            raise BadRequest("Start time is required")
-
-        dialect = info.context.db.dialect
-        time_bins = TimeBucketSpec.from_config(time_bin_config)
-        bucket = time_bins.truncate(dialect, models.Span.start_time)
-        stmt = (
-            select(
-                bucket,
-                func.count(models.Span.id).label("total_count"),
-                func.sum(case((models.Span.status_code == "OK", 1), else_=0)).label("ok_count"),
-                func.sum(case((models.Span.status_code == "ERROR", 1), else_=0)).label(
-                    "error_count"
-                ),
-                func.sum(case((models.Span.status_code == "UNSET", 1), else_=0)).label(
-                    "unset_count"
-                ),
-            )
-            .join_from(models.Span, models.Trace)
-            .where(models.Trace.project_rowid == self.id)
-            .group_by(bucket)
-            .order_by(bucket)
+        return await get_span_count_time_series(
+            db=info.context.db,
+            time_range=time_range,
+            time_bin_config=time_bin_config,
+            project_rowid=self.id,
+            filter_condition=filter_condition or None,
         )
-        if time_range.start:
-            stmt = stmt.where(time_range.start <= models.Span.start_time)
-        if time_range.end:
-            stmt = stmt.where(models.Span.start_time < time_range.end)
-        if filter_condition:
-            span_filter = SpanFilter(condition=filter_condition)
-            stmt = span_filter(stmt)
-
-        data = {}
-        async with info.context.db.read() as session:
-            async for t, total_count, ok_count, error_count, unset_count in await session.stream(
-                stmt
-            ):
-                timestamp = _as_datetime(t)
-                data[timestamp] = SpanCountTimeSeriesDataPoint(
-                    timestamp=timestamp,
-                    ok_count=ok_count,
-                    error_count=error_count,
-                    unset_count=unset_count,
-                    total_count=total_count,
-                )
-
-        data_timestamps: list[datetime] = [data_point.timestamp for data_point in data.values()]
-        min_time = min([*data_timestamps, time_range.start])
-        max_time = max(
-            [
-                *data_timestamps,
-                *([time_range.end] if time_range.end else [datetime.now(timezone.utc)]),
-            ],
-        )
-        for timestamp in time_bins.timestamps(min_time, max_time):
-            if timestamp not in data:
-                data[timestamp] = SpanCountTimeSeriesDataPoint(timestamp=timestamp)
-        return SpanCountTimeSeries(data=sorted(data.values(), key=lambda x: x.timestamp))
 
     @strawberry.field
     async def trace_count_time_series(
@@ -2980,6 +2920,80 @@ class SpanCountTimeSeries:
     data: list[SpanCountTimeSeriesDataPoint]
 
 
+async def get_span_count_time_series(
+    *,
+    db: DbSessionFactory,
+    time_range: TimeRange,
+    time_bin_config: Optional[TimeBinConfig],
+    project_rowid: Optional[int],
+    filter_condition: Optional[str] = None,
+) -> SpanCountTimeSeries:
+    """Count spans by status in each time bin, with a zero-count point for every empty bin.
+
+    Args:
+        db: The database session factory.
+        time_range: The bins cover this range; its start is required.
+        time_bin_config: The bin size and UTC offset; defaults to hourly UTC bins.
+        project_rowid: Count only this project's spans. When None, count the spans of every
+            project that is not deleted.
+        filter_condition: Count only spans matching this span filter condition.
+    """
+    if time_range.start is None:
+        raise BadRequest("Start time is required")
+
+    time_bins = TimeBucketSpec.from_config(time_bin_config)
+    bucket = time_bins.truncate(db.dialect, models.Span.start_time)
+    stmt = (
+        select(
+            bucket,
+            func.count(models.Span.id).label("total_count"),
+            func.sum(case((models.Span.status_code == "OK", 1), else_=0)).label("ok_count"),
+            func.sum(case((models.Span.status_code == "ERROR", 1), else_=0)).label("error_count"),
+            func.sum(case((models.Span.status_code == "UNSET", 1), else_=0)).label("unset_count"),
+        )
+        .join_from(models.Span, models.Trace)
+        .group_by(bucket)
+        .order_by(bucket)
+    )
+    if project_rowid is None:
+        stmt = stmt.join(models.Project, models.Trace.project_rowid == models.Project.id).where(
+            models.Project.deleted_at.is_(None)
+        )
+    else:
+        stmt = stmt.where(models.Trace.project_rowid == project_rowid)
+    stmt = stmt.where(time_range.start <= models.Span.start_time)
+    if time_range.end:
+        stmt = stmt.where(models.Span.start_time < time_range.end)
+    if filter_condition:
+        span_filter = SpanFilter(condition=filter_condition)
+        stmt = span_filter(stmt)
+
+    data = {}
+    async with db.read() as session:
+        async for t, total_count, ok_count, error_count, unset_count in await session.stream(stmt):
+            timestamp = _as_datetime(t)
+            data[timestamp] = SpanCountTimeSeriesDataPoint(
+                timestamp=timestamp,
+                ok_count=ok_count,
+                error_count=error_count,
+                unset_count=unset_count,
+                total_count=total_count,
+            )
+
+    data_timestamps: list[datetime] = [data_point.timestamp for data_point in data.values()]
+    min_time = min([*data_timestamps, time_range.start])
+    max_time = max(
+        [
+            *data_timestamps,
+            *([time_range.end] if time_range.end else [datetime.now(timezone.utc)]),
+        ],
+    )
+    for timestamp in time_bins.timestamps(min_time, max_time):
+        if timestamp not in data:
+            data[timestamp] = SpanCountTimeSeriesDataPoint(timestamp=timestamp)
+    return SpanCountTimeSeries(data=sorted(data.values(), key=lambda x: x.timestamp))
+
+
 @strawberry.type
 class TraceCountTimeSeries(TimeSeries):
     """A time series of trace count"""
@@ -3323,17 +3337,24 @@ async def project_evaluator_connection(
         stmt = stmt.where(
             sqlalchemy_cast(models.ProjectEvaluator.name, String).in_(candidate_names)
         )
+    stmt_with_evaluator = stmt.add_columns(PolymorphicEvaluator).outerjoin(
+        PolymorphicEvaluator,
+        models.ProjectEvaluator.evaluator_id == PolymorphicEvaluator.id,
+    )
     async with info.context.db.read() as session:
-        records = list(await session.scalars(stmt))
-    if annotation_names:
-        records = [record for record in records if record.evaluator_id is not None]
-        evaluators = await info.context.data_loaders.evaluator_by_id.load_many(
-            [record.evaluator_id for record in records if record.evaluator_id is not None]
+        rows: list[tuple[models.ProjectEvaluator, Optional[models.Evaluator]]] = list(
+            (await session.execute(stmt_with_evaluator)).tuples()
         )
+    # Primed so row fields don't re-read an evaluator that a concurrent delete may remove.
+    evaluator_by_id = info.context.data_loaders.evaluator_by_id
+    for _, evaluator in rows:
+        if evaluator is not None:
+            evaluator_by_id.prime(evaluator.id, evaluator)
+    if annotation_names:
         requested_names = set(annotation_names)
-        records = [
-            record
-            for record, evaluator in zip(records, evaluators)
+        rows = [
+            (record, evaluator)
+            for record, evaluator in rows
             if evaluator is not None
             and requested_names.intersection(
                 result_annotation_names(
@@ -3343,7 +3364,7 @@ async def project_evaluator_connection(
             )
         ]
     return connection_from_list(
-        data=[ProjectEvaluator(id=record.id, db_record=record) for record in records],
+        data=[ProjectEvaluator(id=record.id, db_record=record) for record, _ in rows],
         args=args,
     )
 

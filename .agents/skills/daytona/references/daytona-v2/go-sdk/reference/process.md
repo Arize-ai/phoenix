@@ -685,7 +685,9 @@ type CreateSessionOptions struct {
 	// Cwd sets the initial directory.
 	Cwd string
 	// Env adds environment variables to the shell. Nil omits env;
-	// an empty non-nil map sends {}.
+	// an empty non-nil map sends {}. Every command in the session and everything
+	// it starts can read them: pass credentials for HTTPS APIs as project secrets
+	// attached to the sandbox instead.
 	Env map[string]string
 	// Shell selects a POSIX shell (bash/sh/dash/zsh/ksh).
 	Shell string
@@ -707,6 +709,8 @@ type ExecOptions struct {
 	// sandbox's working directory.
 	Cwd string
 	// Env adds environment variables. Nil omits env; an empty non-nil map sends {}.
+	// The process and everything it starts can read them: pass credentials for
+	// HTTPS APIs as project secrets attached to the sandbox instead.
 	Env map[string]string
 	// User overrides the OS user.
 	User string
@@ -903,7 +907,9 @@ type PTYOptions struct {
 	Cwd string
 	// Env adds environment variables. Nil omits env and an empty non-nil map
 	// sends {}, before PTY defaults are applied: both still add
-	// TERM=xterm-256color unless explicitly set.
+	// TERM=xterm-256color unless explicitly set. The PTY's process and everything
+	// it starts can read them: pass credentials for HTTPS APIs as project secrets
+	// attached to the sandbox instead.
 	Env map[string]string
 	// Name is an optional live alias.
 	Name string
@@ -1267,6 +1273,8 @@ type ProcessStartOptions struct {
 	// working directory.
 	Cwd string
 	// Env adds environment variables. Nil omits env; an empty non-nil map sends {}.
+	// The process and everything it starts can read them: pass credentials for
+	// HTTPS APIs as project secrets attached to the sandbox instead.
 	Env map[string]string
 	// User overrides the OS user.
 	User string

@@ -1,5 +1,8 @@
 import argparse
+import importlib.util
 import json
+import re
+import tomllib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from subprocess import CalledProcessError
@@ -10,6 +13,7 @@ from unittest.mock import Mock, call
 import github_app
 import pytest
 import review
+import yaml
 from anthropic._response import BinaryAPIResponse
 
 HEAD_SHA = "1" * 40
@@ -59,6 +63,7 @@ def github_and_session(monkeypatch: pytest.MonkeyPatch, ready_pr: dict[str, Any]
         "write_github_outputs",
         "set_verdict_label",
         "comment_on_pr",
+        "read_changed_paths",
     ):
         monkeypatch.setattr(review, name, getattr(calls, name))
     monkeypatch.setattr(review.anthropic, "Anthropic", Mock())
@@ -155,6 +160,445 @@ def test_explicit_review_rescreens_a_pr_with_a_verdict(
     github_and_session.start_session.assert_called_once()
     github_and_session.comment_on_pr.assert_not_called()
     assert github_and_session.write_github_outputs.call_args.kwargs["started"] == "true"
+
+
+FACTORY_LOGIN = "arize-phoenix-factory[bot]"
+# File lists of real release and GitOps PRs.
+CHANGESETS_RELEASE = (  # #18555
+    "changeset-release/main",
+    [
+        "js/.changeset/dataset-get-globalid.md",
+        "js/.changeset/px-experiment-export.md",
+        "js/packages/phoenix-cli/CHANGELOG.md",
+        "js/packages/phoenix-cli/package.json",
+    ],
+)
+PHOENIX_RELEASE = (  # #18556
+    "release-please--branches--main--components--arize-phoenix",
+    [".release-please-manifest.json", "CHANGELOG.md", "src/phoenix/version.py"],
+)
+CLIENT_RELEASE = (  # #18212
+    "release-please--branches--main--components--arize-phoenix-client",
+    [
+        ".release-please-manifest.json",
+        "packages/phoenix-client/CHANGELOG.md",
+        "packages/phoenix-client/pyproject.toml",
+        "uv.lock",
+    ],
+)
+SQLEAN_RELEASE = (  # #17817
+    "release-please--branches--main--components--arize-phoenix-sqlean",
+    [
+        ".release-please-manifest.json",
+        "packages/phoenix-sqlean/CHANGELOG.md",
+        "packages/phoenix-sqlean/setup.py",
+    ],
+)
+# sync-lockfile-release-pr.yml also locks the docs examples since #18966: their workspace, and
+# since #18975 each example the workspace excludes.
+CLIENT_RELEASE_WITH_DOCS_LOCK = (
+    CLIENT_RELEASE[0],
+    [*CLIENT_RELEASE[1], "examples/docs/uv.lock", "examples/docs/crewai/python/uv.lock"],
+)
+GITOPS_BUMP = (  # #18549
+    "update-phoenix-version-22.2.0",
+    ["helm/Chart.yaml", "helm/README.md", "helm/values.yaml", "kustomize/base/phoenix.yaml"],
+)
+
+
+@pytest.fixture
+def factory_chore(
+    github_and_session: Mock, ready_pr: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> Mock:
+    """A same-repo PR the factory app opened; tests set its branch and files."""
+    monkeypatch.setenv("FACTORY_GITHUB_LOGIN", FACTORY_LOGIN)
+    monkeypatch.setenv("PR_AUTHOR", FACTORY_LOGIN)
+    ready_pr["isCrossRepository"] = False
+    ready_pr["baseRefName"] = "main"
+    return github_and_session
+
+
+def use_chore(calls: Mock, pr: dict[str, Any], chore: tuple[str, list[str]]) -> None:
+    pr["headRefName"], calls.read_changed_paths.return_value = chore[0], list(chore[1])
+
+
+def assert_skipped(calls: Mock) -> None:
+    calls.scan_admission.assert_not_called()
+    calls.run_gh.assert_not_called()
+    calls.start_session.assert_not_called()
+    calls.write_github_outputs.assert_called_once_with(started="false")
+
+
+def assert_reviewed(calls: Mock) -> None:
+    calls.scan_admission.assert_called_once()
+    calls.start_session.assert_called_once()
+    assert calls.write_github_outputs.call_args.kwargs["started"] == "true"
+
+
+@pytest.mark.parametrize(
+    "chore",
+    [
+        CHANGESETS_RELEASE,
+        PHOENIX_RELEASE,
+        CLIENT_RELEASE,
+        CLIENT_RELEASE_WITH_DOCS_LOCK,
+        SQLEAN_RELEASE,
+        GITOPS_BUMP,
+    ],
+)
+def test_automatic_review_skips_generated_chores(
+    factory_chore: Mock,
+    ready_pr: dict[str, Any],
+    chore: tuple[str, list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    use_chore(factory_chore, ready_pr, chore)
+
+    review.run_start(args=start_args())
+
+    assert_skipped(factory_chore)
+    factory_chore.comment_on_pr.assert_not_called()
+    assert "Skipped the automatic review" in summary.read_text()
+
+
+@pytest.mark.parametrize(
+    "chore",
+    [
+        # One file outside the generator's list.
+        (CHANGESETS_RELEASE[0], [*CHANGESETS_RELEASE[1], "js/packages/phoenix-cli/src/cli.ts"]),
+        (PHOENIX_RELEASE[0], [*PHOENIX_RELEASE[1], "src/phoenix/server/app.py"]),
+        (CLIENT_RELEASE[0], [*CLIENT_RELEASE[1], "examples/docs/pyproject.toml"]),
+        (GITOPS_BUMP[0], [*GITOPS_BUMP[1], "helm/templates/deployment.yaml"]),
+        # Another generator's files.
+        (CHANGESETS_RELEASE[0], GITOPS_BUMP[1]),
+        (GITOPS_BUMP[0], ["uv.lock"]),
+        # A branch no generator uses, and no files at all.
+        ("update-sitemap", ["sitemap.xml"]),
+        (CHANGESETS_RELEASE[0], []),
+    ],
+)
+def test_automatic_review_reviews_chores_with_other_changes(
+    factory_chore: Mock, ready_pr: dict[str, Any], chore: tuple[str, list[str]]
+) -> None:
+    use_chore(factory_chore, ready_pr, chore)
+
+    review.run_start(args=start_args())
+
+    assert_reviewed(factory_chore)
+
+
+@pytest.mark.parametrize(
+    ("env", "pr_change"),
+    [
+        ({"PR_AUTHOR": "mikeldking"}, {}),
+        ({"PR_AUTHOR": ""}, {}),
+        ({"FACTORY_GITHUB_LOGIN": ""}, {}),
+        ({}, {"isCrossRepository": True}),
+        ({}, {"baseRefName": "release-22.x"}),
+    ],
+)
+def test_automatic_review_reviews_release_branches_from_anyone_else(
+    factory_chore: Mock,
+    ready_pr: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    env: dict[str, str],
+    pr_change: dict[str, Any],
+) -> None:
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    use_chore(factory_chore, ready_pr, CHANGESETS_RELEASE)
+    ready_pr.update(pr_change)
+
+    review.run_start(args=start_args())
+
+    factory_chore.read_changed_paths.assert_not_called()
+    assert_reviewed(factory_chore)
+
+
+def test_automatic_review_reviews_a_dependabot_lockfile_bump(
+    factory_chore: Mock, ready_pr: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PR_AUTHOR", "dependabot[bot]")
+    use_chore(factory_chore, ready_pr, ("dependabot/uv/filelock-4.3.0", ["uv.lock"]))  # #18514
+
+    review.run_start(args=start_args())
+
+    assert_reviewed(factory_chore)
+
+
+def test_automatic_review_reviews_a_chore_with_too_many_files_to_list(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    branch, paths = CHANGESETS_RELEASE
+    changesets = [f"js/.changeset/change-{n}.md" for n in range(review.MAX_GENERATED_CHORE_PATHS)]
+    use_chore(factory_chore, ready_pr, (branch, [*paths, *changesets]))
+
+    review.run_start(args=start_args())
+
+    assert_reviewed(factory_chore)
+
+
+def test_generated_chore_check_fails_open_when_listing_fails(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    use_chore(factory_chore, ready_pr, GITOPS_BUMP)
+    factory_chore.read_changed_paths.side_effect = CalledProcessError(1, ["gh", "api"])
+
+    review.run_start(args=start_args())
+
+    assert_reviewed(factory_chore)
+
+
+def test_generated_chore_check_fails_open_on_an_unexpected_pr(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    use_chore(factory_chore, ready_pr, GITOPS_BUMP)
+    del ready_pr["headRefName"]
+
+    review.run_start(args=start_args())
+
+    assert_reviewed(factory_chore)
+
+
+def test_generated_chore_check_reviews_a_head_that_moved_while_listing(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    use_chore(factory_chore, ready_pr, GITOPS_BUMP)
+    moved = {**ready_pr, "headRefOid": "2" * 40}
+    factory_chore.read_pr.side_effect = [ready_pr, moved, moved]
+
+    review.run_start(args=start_args())
+
+    # Not skipped: admission runs, and the existing re-read then drops the moved head.
+    factory_chore.read_changed_paths.assert_called_once()
+    factory_chore.scan_admission.assert_called_once()
+    factory_chore.start_session.assert_not_called()
+
+
+# sync-lockfile-release-pr.yml pushes this ~20 s after a release-please PR opens, so the run
+# for the `opened` event reads a newer head (#18955: event 4313b95b, run saw be21f63d).
+LOCKFILE_SYNC_SHA = "3" * 40
+
+
+def assert_head_changed_comment(calls: Mock) -> None:
+    calls.comment_on_pr.assert_called_once()
+    assert "the head changed" in calls.comment_on_pr.call_args.kwargs["body"]
+    calls.scan_admission.assert_not_called()
+    calls.start_session.assert_not_called()
+    calls.write_github_outputs.assert_called_once_with(started="false")
+
+
+@pytest.mark.parametrize("chore", [CLIENT_RELEASE, CLIENT_RELEASE_WITH_DOCS_LOCK])
+def test_automatic_review_skips_a_release_whose_head_moved_to_its_lockfile_sync(
+    factory_chore: Mock, ready_pr: dict[str, Any], chore: tuple[str, list[str]]
+) -> None:
+    use_chore(factory_chore, ready_pr, chore)
+    ready_pr["headRefOid"] = LOCKFILE_SYNC_SHA
+
+    review.run_start(args=start_args())
+
+    assert_skipped(factory_chore)
+    factory_chore.comment_on_pr.assert_not_called()
+
+
+def test_automatic_review_judges_a_moved_head_by_its_own_files(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    branch, paths = CLIENT_RELEASE
+    use_chore(factory_chore, ready_pr, (branch, [*paths, "src/phoenix/server/app.py"]))
+    ready_pr["headRefOid"] = LOCKFILE_SYNC_SHA
+
+    review.run_start(args=start_args())
+
+    # The moved head's files were checked, and one isn't generated, so the run goes on to
+    # the usual head-changed handling rather than skipping.
+    factory_chore.read_changed_paths.assert_called_once()
+    assert_head_changed_comment(factory_chore)
+
+
+def test_generated_chore_check_reviews_a_moved_head_that_moves_again_while_listing(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    use_chore(factory_chore, ready_pr, CLIENT_RELEASE)
+    ready_pr["headRefOid"] = LOCKFILE_SYNC_SHA
+    factory_chore.read_pr.side_effect = [ready_pr, {**ready_pr, "headRefOid": "4" * 40}]
+
+    review.run_start(args=start_args())
+
+    factory_chore.read_changed_paths.assert_called_once()
+    assert_head_changed_comment(factory_chore)
+
+
+def test_explicit_review_of_a_generated_chore_runs(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    use_chore(factory_chore, ready_pr, CHANGESETS_RELEASE)
+
+    review.run_start(args=start_args(automatic=False))
+
+    factory_chore.read_changed_paths.assert_not_called()
+    factory_chore.scan_admission.assert_called_once()
+    factory_chore.start_session.assert_called_once()
+
+
+# GENERATED_CHORES against the workflows that open those PRs, so a renamed branch or a new
+# package shows up here rather than as reviews of release PRs or, worse, skips of others.
+REPO_ROOT = Path(review.__file__).resolve().parent.parent
+CHORES = {chore.name: chore for chore in review.GENERATED_CHORES}
+
+
+def read_workflow(name: str) -> dict[Any, Any]:
+    return yaml.safe_load((REPO_ROOT / ".github" / "workflows" / name).read_text())
+
+
+def find_step(steps: list[dict[str, Any]], uses: str) -> dict[str, Any]:
+    (step,) = [step for step in steps if step.get("uses", "").startswith(f"{uses}@")]
+    return step
+
+
+def branch_filter(pattern: str) -> re.Pattern[str]:
+    """A GitHub Actions branch filter: `**` matches anything, `*` anything but `/`."""
+    parts = re.split(r"(\*\*|\*)", pattern)
+    return re.compile(
+        "".join(
+            ".*" if part == "**" else "[^/]*" if part == "*" else re.escape(part) for part in parts
+        )
+    )
+
+
+def release_please_packages() -> dict[str, dict[str, Any]]:
+    config = json.loads((REPO_ROOT / "release-please-config.json").read_text())
+    # One PR per package; otherwise release-please opens a single release-please--branches--main.
+    assert config["separate-pull-requests"] is True
+    return config["packages"]
+
+
+def test_release_please_chore_matches_release_yml() -> None:
+    workflow = read_workflow("release.yml")
+    # PyYAML reads the `on` key as True.
+    assert workflow[True]["push"]["branches"] == ["main"]
+    step = find_step(workflow["jobs"]["release"]["steps"], "googleapis/release-please-action")
+    # No config-file, manifest-file or target-branch: the defaults below apply.
+    assert set(step["with"]) == {"token"}
+    chore = CHORES["release-please release"]
+    assert chore.paths.fullmatch(".release-please-manifest.json")
+    for path, package in release_please_packages().items():
+        assert package["release-type"] == "python"
+        branch = f"release-please--branches--main--components--{package['package-name']}"
+        assert chore.branch.fullmatch(branch)
+        prefix = "" if path == "." else f"{path}/"
+        # The file that holds each package's version, so the PR changes it: a static
+        # `version` in pyproject.toml, hatch's version file, or an `extra-files` entry.
+        pyproject_path = REPO_ROOT / prefix / "pyproject.toml"
+        project = tomllib.loads(pyproject_path.read_text()) if pyproject_path.exists() else {}
+        version_files = list(package.get("extra-files", []))
+        if "version" in project.get("project", {}):
+            version_files.append("pyproject.toml")
+        elif "version" in project.get("project", {}).get("dynamic", []):
+            version_files.append(project["tool"]["hatch"]["version"]["path"])
+        assert version_files, f"{path} has no version file release-please updates"
+        for name in ["CHANGELOG.md", *version_files]:
+            assert chore.paths.fullmatch(f"{prefix}{name}"), f"{prefix}{name}"
+
+
+def test_release_please_chore_allows_what_sync_lockfile_pushes() -> None:
+    workflow = read_workflow("sync-lockfile-release-pr.yml")
+    filters = [branch_filter(pattern) for pattern in workflow[True]["push"]["branches"]]
+    for package in release_please_packages().values():
+        branch = f"release-please--branches--main--components--{package['package-name']}"
+        assert any(pattern.fullmatch(branch) for pattern in filters), branch
+    (commit,) = [
+        step
+        for step in workflow["jobs"]["sync-lockfile"]["steps"]
+        if "git add" in step.get("run", "")
+    ]
+    (added,) = re.findall(r"^\s*git add (.+)$", commit["run"], flags=re.MULTILINE)
+    assert added.split() == ["uv.lock", "examples/docs"]
+    # The workflow stages all of examples/docs, but its only step that writes there locks the
+    # docs workspace and each example the workspace excludes, so those locks are what it pushes.
+    (lock,) = [
+        step
+        for step in workflow["jobs"]["sync-lockfile"]["steps"]
+        if step.get("name") == "Update lockfiles"
+    ]
+    assert lock["run"].split("\n")[:2] == [
+        "uv lock",
+        "uv run --script scripts/docs_examples.py lock",
+    ]
+    docs = REPO_ROOT / "examples" / "docs"
+    workspace = tomllib.loads((docs / "pyproject.toml").read_text())["tool"]["uv"]["workspace"]
+    assert workspace["exclude"]
+    pushed = ["uv.lock", "examples/docs/uv.lock"]
+    pushed += [f"examples/docs/{project}/uv.lock" for project in workspace["exclude"]]
+    for path in pushed:
+        assert (REPO_ROOT / path).is_file(), path
+        assert CHORES["release-please release"].paths.fullmatch(path), path
+    assert not CHORES["release-please release"].paths.fullmatch("examples/docs/pyproject.toml")
+
+
+def test_changesets_chore_matches_typescript_packages_publish_yml() -> None:
+    workflow = read_workflow("typescript-packages-publish.yml")
+    assert workflow[True]["push"]["branches"] == ["main"]
+    step = find_step(workflow["jobs"]["version"]["steps"], "changesets/action")
+    # With no `branch` input, changesets/action pushes changeset-release/<the pushed branch>.
+    assert "branch" not in step["with"]
+    assert step["with"]["cwd"] == "js"
+    js_dir = REPO_ROOT / "js"
+    scripts = json.loads((js_dir / "package.json").read_text())["scripts"]
+    assert step["with"]["version-script"] == "pnpm ci:version"
+    assert scripts["ci:version"] == "pnpm changeset version"
+    chore = CHORES["Changesets release"]
+    assert chore.branch.fullmatch("changeset-release/main")
+    assert chore.paths.fullmatch("js/.changeset/some-change.md")
+    # `changeset version` bumps every public workspace package it isn't told to ignore.
+    config = json.loads((js_dir / ".changeset" / "config.json").read_text())
+    workspace = yaml.safe_load((js_dir / "pnpm-workspace.yaml").read_text())
+    versioned = []
+    for pattern in workspace["packages"]:
+        for manifest_path in sorted(js_dir.glob(f"{pattern}/package.json")):
+            manifest = json.loads(manifest_path.read_text())
+            if not manifest.get("private") and manifest["name"] not in config["ignore"]:
+                versioned.append(manifest_path.parent.relative_to(REPO_ROOT).as_posix())
+    assert versioned
+    for directory in versioned:
+        for name in ("package.json", "CHANGELOG.md"):
+            assert chore.paths.fullmatch(f"{directory}/{name}"), f"{directory}/{name}"
+
+
+def test_gitops_chore_matches_docker_build_release_yml() -> None:
+    job = read_workflow("docker-build-release.yml")["jobs"]["update-self-deployment"]
+    pull_request = find_step(job["steps"], "peter-evans/create-pull-request")["with"]
+    assert pull_request["base"] == "main"
+    version = "${{ needs.version.outputs.version }}"
+    assert version in pull_request["branch"]
+    chore = CHORES["GitOps version bump"]
+    for release in ("23.2.0", "24.0.0rc1"):
+        assert chore.branch.fullmatch(pull_request["branch"].replace(version, release))
+    runs = [step["run"].strip() for step in job["steps"] if "run" in step]
+    scripts = [match for run in runs for match in re.findall(r"python (scripts/\S+\.py)", run)]
+    assert sorted(scripts) == ["scripts/update_helm.py", "scripts/update_kustomize.py"]
+    written = []
+    for script in scripts:
+        spec = importlib.util.spec_from_file_location(Path(script).stem, REPO_ROOT / script)
+        assert spec and spec.loader
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        written += [
+            value.relative_to(REPO_ROOT).as_posix()
+            for name, value in vars(module).items()
+            if name.endswith("_PATH") and isinstance(value, Path)
+        ]
+    assert sorted(written) == ["helm/Chart.yaml", "helm/values.yaml", "kustomize/base/phoenix.yaml"]
+    # helm-docs writes README.md next to each chart it finds, and helm/ holds one chart.
+    assert "helm-docs --chart-search-root=helm" in runs
+    assert [
+        p.relative_to(REPO_ROOT).as_posix() for p in (REPO_ROOT / "helm").rglob("Chart.yaml")
+    ] == ["helm/Chart.yaml"]
+    for path in [*written, "helm/README.md"]:
+        assert chore.paths.fullmatch(path), path
 
 
 def test_review_only_mounts_read_credentials(

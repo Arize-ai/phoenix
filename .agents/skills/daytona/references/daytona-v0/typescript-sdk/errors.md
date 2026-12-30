@@ -51,7 +51,6 @@
 
 
 
-
 ## DaytonaA11yUnavailableError
 
 The accessibility service is unavailable (code `A11Y_UNAVAILABLE`).
@@ -72,7 +71,6 @@ The accessibility service is unavailable (code `A11Y_UNAVAILABLE`).
     - _Inherited from_: `DaytonaServiceUnavailableError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaServiceUnavailableError.statusCode`
-
 
 **Extends:**
 
@@ -130,9 +128,12 @@ new DaytonaA11yUnavailableError(
 ##### Inherited from
 
 `DaytonaServiceUnavailableError`.`constructor`
+
 ## DaytonaAuthenticationError
 
 A Daytona service did not accept the request's credentials (HTTP 401).
+
+Usually the API key or token is missing, invalid or expired.
 
 **Properties**:
 
@@ -150,9 +151,6 @@ A Daytona service did not accept the request's credentials (HTTP 401).
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
-
-Usually the API key or token is missing, invalid or expired.
 
 **Extends:**
 
@@ -214,9 +212,8 @@ new DaytonaAuthenticationError(
 ##### Inherited from
 
 `DaytonaError`.`constructor`
-## ~~DaytonaAuthorizationError~~
 
-### Deprecated
+## ~~DaytonaAuthorizationError~~
 
 **Properties**:
 
@@ -235,6 +232,7 @@ new DaytonaAuthenticationError(
 - ~~`statusCode?`~~ _number_
     - _Inherited from_: `DaytonaForbiddenError.statusCode`
 
+### Deprecated
 
 Use DaytonaForbiddenError instead.
 
@@ -294,6 +292,7 @@ new DaytonaAuthorizationError(
 ##### Inherited from
 
 `DaytonaForbiddenError`.`constructor`
+
 ## DaytonaBadGatewayError
 
 An upstream gateway returned an invalid response (HTTP 502).
@@ -314,7 +313,6 @@ An upstream gateway returned an invalid response (HTTP 502).
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
 
 **Extends:**
 
@@ -376,6 +374,7 @@ new DaytonaBadGatewayError(
 ##### Inherited from
 
 `DaytonaError`.`constructor`
+
 ## DaytonaBadRequestError
 
 The request was malformed or invalid (HTTP 400).
@@ -396,7 +395,6 @@ The request was malformed or invalid (HTTP 400).
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
 
 **Extends:**
 
@@ -460,6 +458,7 @@ new DaytonaBadRequestError(
 ##### Inherited from
 
 `DaytonaError`.`constructor`
+
 ## DaytonaCommandAlreadyCompletedError
 
 The session command already finished (code `COMMAND_ALREADY_COMPLETED`).
@@ -480,7 +479,6 @@ The session command already finished (code `COMMAND_ALREADY_COMPLETED`).
     - _Inherited from_: `DaytonaGoneError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaGoneError.statusCode`
-
 
 **Extends:**
 
@@ -538,6 +536,7 @@ new DaytonaCommandAlreadyCompletedError(
 ##### Inherited from
 
 `DaytonaGoneError`.`constructor`
+
 ## DaytonaConflictError
 
 The request conflicts with the current state of the resource (HTTP 409).
@@ -558,7 +557,6 @@ The request conflicts with the current state of the resource (HTTP 409).
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
 
 **Extends:**
 
@@ -624,6 +622,7 @@ new DaytonaConflictError(
 ##### Inherited from
 
 `DaytonaError`.`constructor`
+
 ## DaytonaConnectionError
 
 Network connection failure (can't connect or mid-request drop).
@@ -644,7 +643,6 @@ Network connection failure (can't connect or mid-request drop).
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
 
 **Extends:**
 
@@ -706,6 +704,7 @@ new DaytonaConnectionError(
 ##### Inherited from
 
 `DaytonaError`.`constructor`
+
 ## DaytonaConnectionTimeoutError
 
 Transport-layer timeout (connect / read). Subclass of DaytonaConnectionError.
@@ -726,7 +725,6 @@ Transport-layer timeout (connect / read). Subclass of DaytonaConnectionError.
     - _Inherited from_: `DaytonaConnectionError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaConnectionError.statusCode`
-
 
 **Extends:**
 
@@ -784,6 +782,7 @@ new DaytonaConnectionTimeoutError(
 ##### Inherited from
 
 `DaytonaConnectionError`.`constructor`
+
 ## DaytonaError
 
 Base error for Daytona SDK. `statusCode` and `code` are populated only
@@ -799,7 +798,6 @@ unless the caller (or the translation layer) sets it.
 - `operationId?` _string_ - Accepted membership operation to inspect if polling fails.
 - `source?` _string_
 - `statusCode?` _number_
-
 
 **Extends:**
 
@@ -872,6 +870,7 @@ new DaytonaError(
 ##### Overrides
 
 `Error.constructor`
+
 ## DaytonaFileAccessDeniedError
 
 Access to the sandbox file was denied (code `FILE_ACCESS_DENIED`).
@@ -892,7 +891,6 @@ Access to the sandbox file was denied (code `FILE_ACCESS_DENIED`).
     - _Inherited from_: `DaytonaForbiddenError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaForbiddenError.statusCode`
-
 
 **Extends:**
 
@@ -950,6 +948,7 @@ new DaytonaFileAccessDeniedError(
 ##### Inherited from
 
 `DaytonaForbiddenError`.`constructor`
+
 ## DaytonaFileNotFoundError
 
 The file does not exist in the sandbox (code `FILE_NOT_FOUND`).
@@ -970,7 +969,6 @@ The file does not exist in the sandbox (code `FILE_NOT_FOUND`).
     - _Inherited from_: `DaytonaNotFoundError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaNotFoundError.statusCode`
-
 
 **Extends:**
 
@@ -1028,6 +1026,7 @@ new DaytonaFileNotFoundError(
 ##### Inherited from
 
 `DaytonaNotFoundError`.`constructor`
+
 ## DaytonaFileReadFailedError
 
 The daemon could not read the sandbox file (code `FILE_READ_FAILED`).
@@ -1048,7 +1047,6 @@ The daemon could not read the sandbox file (code `FILE_READ_FAILED`).
     - _Inherited from_: `DaytonaInternalServerError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaInternalServerError.statusCode`
-
 
 **Extends:**
 
@@ -1106,6 +1104,7 @@ new DaytonaFileReadFailedError(
 ##### Inherited from
 
 `DaytonaInternalServerError`.`constructor`
+
 ## DaytonaForbiddenError
 
 The authenticated caller lacks permission for the operation (HTTP 403).
@@ -1126,7 +1125,6 @@ The authenticated caller lacks permission for the operation (HTTP 403).
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
 
 **Extends:**
 
@@ -1189,6 +1187,7 @@ new DaytonaForbiddenError(
 ##### Inherited from
 
 `DaytonaError`.`constructor`
+
 ## DaytonaGitAuthFailedError
 
 Git authentication against the remote failed (code `GIT_AUTH_FAILED`).
@@ -1209,7 +1208,6 @@ Git authentication against the remote failed (code `GIT_AUTH_FAILED`).
     - _Inherited from_: `DaytonaAuthenticationError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaAuthenticationError.statusCode`
-
 
 **Extends:**
 
@@ -1267,6 +1265,7 @@ new DaytonaGitAuthFailedError(
 ##### Inherited from
 
 `DaytonaAuthenticationError`.`constructor`
+
 ## DaytonaGitBranchExistsError
 
 The git branch already exists (code `GIT_BRANCH_EXISTS`).
@@ -1287,7 +1286,6 @@ The git branch already exists (code `GIT_BRANCH_EXISTS`).
     - _Inherited from_: `DaytonaConflictError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaConflictError.statusCode`
-
 
 **Extends:**
 
@@ -1345,6 +1343,7 @@ new DaytonaGitBranchExistsError(
 ##### Inherited from
 
 `DaytonaConflictError`.`constructor`
+
 ## DaytonaGitBranchNotFoundError
 
 The git branch does not exist (code `GIT_BRANCH_NOT_FOUND`).
@@ -1365,7 +1364,6 @@ The git branch does not exist (code `GIT_BRANCH_NOT_FOUND`).
     - _Inherited from_: `DaytonaNotFoundError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaNotFoundError.statusCode`
-
 
 **Extends:**
 
@@ -1423,6 +1421,7 @@ new DaytonaGitBranchNotFoundError(
 ##### Inherited from
 
 `DaytonaNotFoundError`.`constructor`
+
 ## DaytonaGitDirtyWorktreeError
 
 The operation requires a clean worktree (code `GIT_DIRTY_WORKTREE`).
@@ -1443,7 +1442,6 @@ The operation requires a clean worktree (code `GIT_DIRTY_WORKTREE`).
     - _Inherited from_: `DaytonaConflictError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaConflictError.statusCode`
-
 
 **Extends:**
 
@@ -1501,6 +1499,7 @@ new DaytonaGitDirtyWorktreeError(
 ##### Inherited from
 
 `DaytonaConflictError`.`constructor`
+
 ## DaytonaGitMergeConflictError
 
 A git merge produced conflicts (code `GIT_MERGE_CONFLICT`).
@@ -1521,7 +1520,6 @@ A git merge produced conflicts (code `GIT_MERGE_CONFLICT`).
     - _Inherited from_: `DaytonaConflictError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaConflictError.statusCode`
-
 
 **Extends:**
 
@@ -1579,6 +1577,7 @@ new DaytonaGitMergeConflictError(
 ##### Inherited from
 
 `DaytonaConflictError`.`constructor`
+
 ## DaytonaGitPushRejectedError
 
 The git push was rejected by the remote (code `GIT_PUSH_REJECTED`).
@@ -1599,7 +1598,6 @@ The git push was rejected by the remote (code `GIT_PUSH_REJECTED`).
     - _Inherited from_: `DaytonaConflictError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaConflictError.statusCode`
-
 
 **Extends:**
 
@@ -1657,6 +1655,7 @@ new DaytonaGitPushRejectedError(
 ##### Inherited from
 
 `DaytonaConflictError`.`constructor`
+
 ## DaytonaGitRemoteRejectedError
 
 The git remote rejected the operation — hooks, branch protection or quota (code `GIT_REMOTE_REJECTED`).
@@ -1677,7 +1676,6 @@ The git remote rejected the operation — hooks, branch protection or quota (cod
     - _Inherited from_: `DaytonaUnprocessableEntityError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaUnprocessableEntityError.statusCode`
-
 
 **Extends:**
 
@@ -1735,6 +1733,7 @@ new DaytonaGitRemoteRejectedError(
 ##### Inherited from
 
 `DaytonaUnprocessableEntityError`.`constructor`
+
 ## DaytonaGitRepoNotFoundError
 
 The git remote repository was not found (code `GIT_REPO_NOT_FOUND`).
@@ -1755,7 +1754,6 @@ The git remote repository was not found (code `GIT_REPO_NOT_FOUND`).
     - _Inherited from_: `DaytonaNotFoundError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaNotFoundError.statusCode`
-
 
 **Extends:**
 
@@ -1813,6 +1811,7 @@ new DaytonaGitRepoNotFoundError(
 ##### Inherited from
 
 `DaytonaNotFoundError`.`constructor`
+
 ## DaytonaGitTransportFailedError
 
 The git remote was unreachable — DNS, TLS, connection or timeout failure (code `GIT_TRANSPORT_FAILED`).
@@ -1833,7 +1832,6 @@ The git remote was unreachable — DNS, TLS, connection or timeout failure (code
     - _Inherited from_: `DaytonaBadGatewayError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaBadGatewayError.statusCode`
-
 
 **Extends:**
 
@@ -1891,6 +1889,7 @@ new DaytonaGitTransportFailedError(
 ##### Inherited from
 
 `DaytonaBadGatewayError`.`constructor`
+
 ## DaytonaGoneError
 
 The resource existed but is permanently gone (HTTP 410).
@@ -1911,7 +1910,6 @@ The resource existed but is permanently gone (HTTP 410).
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
 
 **Extends:**
 
@@ -1974,6 +1972,7 @@ new DaytonaGoneError(
 ##### Inherited from
 
 `DaytonaError`.`constructor`
+
 ## DaytonaInternalServerError
 
 A Daytona service failed unexpectedly (HTTP 500).
@@ -1994,7 +1993,6 @@ A Daytona service failed unexpectedly (HTTP 500).
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
 
 **Extends:**
 
@@ -2056,11 +2054,16 @@ new DaytonaInternalServerError(
 ##### Inherited from
 
 `DaytonaError`.`constructor`
+
 ## DaytonaInvalidArgumentError
 
 The SDK rejected the caller's arguments locally, before any request was
 sent. `statusCode`, `code` and `source` are always `undefined` — no Daytona
 service was contacted, so there is no HTTP status to report.
+
+Distinct from DaytonaBadRequestError (a service returned HTTP 400)
+and DaytonaUnprocessableEntityError (a service returned HTTP 422).
+This one always means: fix the arguments at the call site.
 
 **Properties**:
 
@@ -2078,11 +2081,6 @@ service was contacted, so there is no HTTP status to report.
     - _Inherited from_: `DaytonaValidationError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaValidationError.statusCode`
-
-
-Distinct from DaytonaBadRequestError (a service returned HTTP 400)
-and DaytonaUnprocessableEntityError (a service returned HTTP 422).
-This one always means: fix the arguments at the call site.
 
 **Example:**
 
@@ -2152,6 +2150,7 @@ new DaytonaInvalidArgumentError(
 ##### Inherited from
 
 `DaytonaValidationError`.`constructor`
+
 ## DaytonaInvalidFilePathError
 
 The supplied file path was rejected by the daemon (code `INVALID_FILE_PATH`).
@@ -2172,7 +2171,6 @@ The supplied file path was rejected by the daemon (code `INVALID_FILE_PATH`).
     - _Inherited from_: `DaytonaBadRequestError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaBadRequestError.statusCode`
-
 
 **Extends:**
 
@@ -2230,6 +2228,7 @@ new DaytonaInvalidFilePathError(
 ##### Inherited from
 
 `DaytonaBadRequestError`.`constructor`
+
 ## DaytonaLspServerNotInitializedError
 
 The LSP server must be initialized first (code `LSP_SERVER_NOT_INITIALIZED`).
@@ -2250,7 +2249,6 @@ The LSP server must be initialized first (code `LSP_SERVER_NOT_INITIALIZED`).
     - _Inherited from_: `DaytonaBadRequestError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaBadRequestError.statusCode`
-
 
 **Extends:**
 
@@ -2308,6 +2306,7 @@ new DaytonaLspServerNotInitializedError(
 ##### Inherited from
 
 `DaytonaBadRequestError`.`constructor`
+
 ## DaytonaNotFoundError
 
 The requested resource does not exist (HTTP 404).
@@ -2328,7 +2327,6 @@ The requested resource does not exist (HTTP 404).
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
 
 **Extends:**
 
@@ -2393,6 +2391,7 @@ new DaytonaNotFoundError(
 ##### Inherited from
 
 `DaytonaError`.`constructor`
+
 ## DaytonaProcessExecutionTimeoutError
 
 Command execution exceeded its timeout (code `PROCESS_EXECUTION_TIMEOUT`).
@@ -2421,7 +2420,6 @@ Command execution exceeded its timeout (code `PROCESS_EXECUTION_TIMEOUT`).
     - _Inherited from_: `DaytonaTimeoutError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaTimeoutError.statusCode`
-
 
 **Extends:**
 
@@ -2500,6 +2498,7 @@ static hasInstance: boolean;
 ##### Inherited from
 
 `DaytonaTimeoutError`.[`[hasInstance]`](#hasinstance-2)
+
 ## DaytonaProcessNotFoundError
 
 The sandbox process does not exist (code `PROCESS_NOT_FOUND`).
@@ -2520,7 +2519,6 @@ The sandbox process does not exist (code `PROCESS_NOT_FOUND`).
     - _Inherited from_: `DaytonaNotFoundError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaNotFoundError.statusCode`
-
 
 **Extends:**
 
@@ -2578,6 +2576,7 @@ new DaytonaProcessNotFoundError(
 ##### Inherited from
 
 `DaytonaNotFoundError`.`constructor`
+
 ## DaytonaQueueTimeoutError
 
 Raised when a sandbox was destroyed by the API because it waited longer than its queue timeout for a runner.
@@ -2606,7 +2605,6 @@ Raised when a sandbox was destroyed by the API because it waited longer than its
     - _Inherited from_: `DaytonaTimeoutError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaTimeoutError.statusCode`
-
 
 **Extends:**
 
@@ -2685,6 +2683,7 @@ static hasInstance: boolean;
 ##### Inherited from
 
 `DaytonaTimeoutError`.[`[hasInstance]`](#hasinstance-2)
+
 ## DaytonaRateLimitError
 
 The caller exceeded a rate limit (HTTP 429).
@@ -2705,7 +2704,6 @@ The caller exceeded a rate limit (HTTP 429).
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
 
 **Extends:**
 
@@ -2763,6 +2761,7 @@ new DaytonaRateLimitError(
 ##### Inherited from
 
 `DaytonaError`.`constructor`
+
 ## DaytonaRecordingFfmpegNotFoundError
 
 ffmpeg is not available for recording (code `RECORDING_FFMPEG_NOT_FOUND`).
@@ -2783,7 +2782,6 @@ ffmpeg is not available for recording (code `RECORDING_FFMPEG_NOT_FOUND`).
     - _Inherited from_: `DaytonaServiceUnavailableError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaServiceUnavailableError.statusCode`
-
 
 **Extends:**
 
@@ -2841,6 +2839,7 @@ new DaytonaRecordingFfmpegNotFoundError(
 ##### Inherited from
 
 `DaytonaServiceUnavailableError`.`constructor`
+
 ## DaytonaRecordingStillActiveError
 
 A screen recording is still active (code `RECORDING_STILL_ACTIVE`).
@@ -2861,7 +2860,6 @@ A screen recording is still active (code `RECORDING_STILL_ACTIVE`).
     - _Inherited from_: `DaytonaConflictError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaConflictError.statusCode`
-
 
 **Extends:**
 
@@ -2919,6 +2917,7 @@ new DaytonaRecordingStillActiveError(
 ##### Inherited from
 
 `DaytonaConflictError`.`constructor`
+
 ## DaytonaServiceUnavailableError
 
 The service is temporarily unable to handle the request (HTTP 503).
@@ -2939,7 +2938,6 @@ The service is temporarily unable to handle the request (HTTP 503).
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
 
 **Extends:**
 
@@ -3002,6 +3000,7 @@ new DaytonaServiceUnavailableError(
 ##### Inherited from
 
 `DaytonaError`.`constructor`
+
 ## DaytonaSessionEndedError
 
 The session has already ended (code `SESSION_ENDED`).
@@ -3022,7 +3021,6 @@ The session has already ended (code `SESSION_ENDED`).
     - _Inherited from_: `DaytonaGoneError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaGoneError.statusCode`
-
 
 **Extends:**
 
@@ -3080,6 +3078,7 @@ new DaytonaSessionEndedError(
 ##### Inherited from
 
 `DaytonaGoneError`.`constructor`
+
 ## DaytonaSpotEvictedError
 
 Raised when a sandbox was destroyed by spot preemption.
@@ -3100,7 +3099,6 @@ Raised when a sandbox was destroyed by spot preemption.
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
 
 **Extends:**
 
@@ -3158,9 +3156,17 @@ new DaytonaSpotEvictedError(
 ##### Inherited from
 
 `DaytonaError`.`constructor`
+
 ## DaytonaTimeoutError
 
 The operation timed out (HTTP 408, or 504 when a gateway timed out).
+
+Also matches DaytonaConnectionTimeoutError via `instanceof`, even
+though that class sits under DaytonaConnectionError in the prototype
+chain. Transport timeouts were raised as `DaytonaTimeoutError` before
+`DaytonaConnectionTimeoutError` existed, so this keeps pre-existing
+`catch (err) { if (err instanceof DaytonaTimeoutError) ... }` blocks working
+— the same compatibility the Python SDK gets from inheriting both classes.
 
 **Properties**:
 
@@ -3185,14 +3191,6 @@ The operation timed out (HTTP 408, or 504 when a gateway timed out).
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
-
-Also matches DaytonaConnectionTimeoutError via `instanceof`, even
-though that class sits under DaytonaConnectionError in the prototype
-chain. Transport timeouts were raised as `DaytonaTimeoutError` before
-`DaytonaConnectionTimeoutError` existed, so this keeps pre-existing
-`catch (err) { if (err instanceof DaytonaTimeoutError) ... }` blocks working
-— the same compatibility the Python SDK gets from inheriting both classes.
 
 **Extends:**
 
@@ -3272,6 +3270,7 @@ static hasInstance: boolean;
 **Returns**:
 
 - `boolean`
+
 ## DaytonaUnprocessableEntityError
 
 The request was well-formed but semantically invalid (HTTP 422).
@@ -3292,7 +3291,6 @@ The request was well-formed but semantically invalid (HTTP 422).
     - _Inherited from_: `DaytonaError.source`
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
-
 
 **Extends:**
 
@@ -3354,6 +3352,7 @@ new DaytonaUnprocessableEntityError(
 ##### Inherited from
 
 `DaytonaError`.`constructor`
+
 ## ~~DaytonaValidationError~~
 
 Legacy umbrella for validation failures. Kept so existing
@@ -3376,7 +3375,6 @@ matching both server-returned HTTP 400s and locally rejected arguments.
     - _Inherited from_: `DaytonaBadRequestError.source`
 - ~~`statusCode?`~~ _number_
     - _Inherited from_: `DaytonaBadRequestError.statusCode`
-
 
 ### Deprecated
 
@@ -3448,6 +3446,7 @@ new DaytonaValidationError(
 ##### Inherited from
 
 `DaytonaBadRequestError`.`constructor`
+
 ## createAxiosDaytonaError()
 
 ```ts
@@ -3469,7 +3468,6 @@ the most specific subclass via `createDaytonaError`.
 - `DaytonaError`
 
 ***
-
 
 ## createDaytonaError()
 

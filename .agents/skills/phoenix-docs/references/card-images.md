@@ -4,7 +4,7 @@ Art for `<Card img>` and page banners comes from one generator, `scripts/cards.p
 
 ## Where cards live
 
-Every card and banner is one table in `assets/cards/cards.toml` and one file in GCS. The two mirror each other:
+Every card and banner is one table in `assets/cards/cards.toml` and two files in GCS, one for each docs theme. The table and the files mirror each other:
 
 | Manifest table | GCS path under `docs-cards/` | Shows |
 | --- | --- | --- |
@@ -13,9 +13,15 @@ Every card and banner is one table in `assets/cards/cards.toml` and one file in 
 | `[topics.<motif>]` | `topics/<motif>.avif` | One drawing of a Phoenix product area |
 | `[banners.<page>]` | `banners/<page>.avif` | The banner that opens one page |
 
-The full URL prefix is `https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/`. `<logo>` and `<badge>` are file stems in `assets/cards/logos/`. `<page>` is the page's path under `docs/phoenix/` in kebab-case: `settings/sandboxes.mdx` is `banners/settings-sandboxes.avif`. The path follows from the art or the page, so anyone can predict a URL: the OpenAI evals card is `integrations/openai-evals.avif`. `cards.py` rejects a table whose key does not match its art, and tables stay in alphabetical order.
+The table gives the image for the dark theme, which pages link. The image for the light theme is next to it, with `.light` before the extension: `integrations/openai.light.avif`. The full URL prefix is `https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/`. `<logo>` and `<badge>` are file stems in `assets/cards/logos/`. `<page>` is the page's path under `docs/phoenix/` in kebab-case: `settings/sandboxes.mdx` is `banners/settings-sandboxes.avif`. The path follows from the art or the page, so anyone can predict a URL: the OpenAI evals card is `integrations/openai-evals.avif`. `cards.py` rejects a table whose key does not match its art, and tables stay in alphabetical order.
 
 Paths never change. When a card's art changes, its file is replaced in place and pages pick up the new art within an hour (`Cache-Control: public, max-age=3600`).
+
+## Themes
+
+A page links only the dark image. `docs/card-themes.css` has one rule per card: on the light theme, it draws the light image in place of the dark one, with CSS `content` on the `<img>`. So `<Card img>`, banners and any other `<img>` that links a card switch with no change to the MDX. `cards.py css` writes the file from the manifest. Do not edit it by hand, and do not link a `.light.avif` from MDX.
+
+`[themes]` in `cards.toml` says which palette art uses on each theme. Cards are drawn in `graphite` and use `paper` on the light theme, so their ground matches the card body in both themes.
 
 ## Rules for grids
 
@@ -38,9 +44,10 @@ Do not re-render or re-push cards to refresh them. Do not edit `scripts/card_des
 
 1. If the logo is new, vendor it: `cards.py logo <name> <source>`. Sources are `lobehub:<icon>`, `simple:<icon>`, `devicon:<path>`, `platform:<Icon>` (an icon from the Phoenix app), a URL or a local file. Take the mark from the brand's own site or repository when the icon sets are out of date, and compare it with the site before you use it.
 2. Add the table to `cards.toml`, in alphabetical order.
-3. Run `cards.py render <path> --sheet`. Check the card at 158 px and 334 px in both docs themes.
-4. Run `cards.py push <path>`. A new path is safe to upload from a branch: no live page uses it yet.
-5. Put `cards.py url <path>` in the `<Card img>`, and commit the manifest, the logo and the MDX together.
+3. Run `cards.py render <path> --sheet`. The sheet shows the dark images on the dark theme and the light images on the light theme. Check the card at 158 px and 334 px in both.
+4. Run `cards.py push <path>`. It uploads both images. A new path is safe to upload from a branch: no live page uses it yet.
+5. Run `cards.py css`.
+6. Put `cards.py url <path>` in the `<Card img>`, and commit the manifest, the logo, `docs/card-themes.css` and the MDX together.
 
 ## Add a banner
 
@@ -48,7 +55,7 @@ A banner is the image that opens a page, right after the frontmatter. Give one t
 
 1. Add `[banners.<page>]` to `cards.toml` with a `title` and exactly one kind of art: `motif`, `logo` or `marks` (two to six logo stems). The title is the page name as the brand writes it. It becomes the image's alt text and is never drawn: the page heading already shows it. List the page's old opening image in `replaces`.
 2. Run `cards.py render banners/<page> --sheet`. Check the banner at 689 px and 350 px in both docs themes. The caption names the palette the page key picked. To pin another, set `palette` in the table.
-3. Run `cards.py push banners/<page>`.
+3. Run `cards.py push banners/<page>`, then `cards.py css`.
 4. Run `cards.py relink`. It swaps the opening image for `![<title>](<url>)` and drops the old sizing and `<Frame>`. A page with no opening image gets that line by hand.
 
 ## Change a published card
@@ -72,4 +79,4 @@ A new logo, a new palette or a change to one must hold up in every palette. Run 
 
 ## Check for drift
 
-Run `cards.py status --check` before you merge. It fails if the MDX uses a card or banner that is missing or changed in GCS, uses an unknown one, has duplicate `img` attributes, or matches two `replaces` entries. It also lists legacy images that are not managed yet, and GCS objects under `docs-cards/` that belong to no card.
+Run `cards.py status --check` before you merge. It fails if the MDX uses a card or banner whose image for either theme is missing or changed in GCS, if `docs/card-themes.css` is out of date, if the MDX uses an unknown card, has duplicate `img` attributes, or matches two `replaces` entries. It also lists legacy images that are not managed yet, and GCS objects under `docs-cards/` that belong to no card.

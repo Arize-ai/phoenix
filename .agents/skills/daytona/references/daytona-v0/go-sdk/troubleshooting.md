@@ -8,7 +8,6 @@
 
 
 
-
 Building on Daytona means creating sandboxes, moving them through their lifecycle, and running code and services inside them. Those operations share a common surface: Daytona Dashboard, SDKs, CLI, and API, all backed by the sandbox model, organization, and resources.
 
 When something does not behave as expected, the returned error and the sandbox record identify the cause. From there you retry the call, adjust the request, recover the sandbox, or create a new one. Account and organization issues often look like missing resources or permission failures before any sandbox call runs.
@@ -362,7 +361,7 @@ _ = sandbox
 **Solution:**
 
 1. Create or rotate a key in [API Keys ↗](https://app.daytona.io/dashboard/keys) for the organization you intend to use
-2. Set **`DAYTONA_API_KEY`** (or the SDK config equivalent) to that key
+2. Set **`DAYTONA_API_KEY`** (or the SDK config equivalent) on the trusted host running your application or CLI. Do not copy it into a sandbox's environment or files, or into commands executed there
 3. Confirm the key has the [permissions](../platform/api-keys.md#permissions--scopes) required for the call
 4. For wrong-organization or membership issues in the Dashboard, see [account](#account)
 5. For SSO or account sign-in problems in the Dashboard, contact [support@daytona.io](mailto:support@daytona.io)

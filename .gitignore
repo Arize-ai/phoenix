@@ -47,7 +47,6 @@ pyrightconfig.json
 .cursorrules
 
 # Demo data
-tutorials/internal/demo_llama_index/*.json
 examples/agent_framework_comparison/utils/saved_traces/*.parquet
 .env
 .env.phoenix
@@ -55,9 +54,6 @@ examples/agent_framework_comparison/utils/saved_traces/*.parquet
 # python environments
 .conda
 .venv
-
-# Deno Notebook Environment
-js/examples/notebooks/**/deno.lock
 
 # Vignettes are exploratory/demo code, not part of the SBOM
 internal_docs/vignettes/**/pnpm-lock.yaml

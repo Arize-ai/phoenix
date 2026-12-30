@@ -35,6 +35,10 @@ export function createEvaluatorTaskStoreState(
       includeExplanation: evaluator.includeExplanation,
     },
     outputConfigs: evaluator.outputConfigs,
+    evaluatorMappingSource: {
+      ...DEFAULT_LLM_EVALUATOR_STORE_VALUES.evaluatorMappingSource,
+      isPlaceholder: true,
+    },
   };
 }
 

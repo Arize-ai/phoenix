@@ -3,15 +3,17 @@ title: "Prompt Playground"
 ---
 
 <Frame caption="">
-  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Running the latest and production versions of the docs-assistant prompt over the docs-assistant-qa dataset in the Phoenix playground, with correctness and faithfulness scores for each" width="100%">
-    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt-engineering/overview-prompts/playground-dataset.mp4" type="video/mp4" />
-    Running the latest and production versions of the docs-assistant prompt over the docs-assistant-qa dataset in the Phoenix playground
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Running two versions of the docs-assistant prompt over the docs-assistant-qa dataset in the Phoenix playground workspace, then collapsing a prompt panel to focus on the experiment table" style={{ width: "100%", aspectRatio: "16 / 10" }}>
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt-engineering/overview-prompts/playground-dataset-2026-12.mp4" type="video/mp4" />
+    Running two versions of the docs-assistant prompt over the docs-assistant-qa dataset in the Phoenix playground workspace
   </video>
 </Frame>
 
 The Prompt Playground is where you iterate on prompts and test them quickly. It supports [various AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers) (OpenAI, Anthropic, Gemini, Azure) and custom model endpoints. Use it as a prompt IDE to build, experiment with, and evaluate prompts and models for your task.
 
 * **Speed**: Quickly test variations in the [prompt](/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts#prompt), model, invocation parameters, [tools](/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts#tools), and output format.
+
+* **Flexible Workspace**: Arrange prompts, decisions, evaluators, inputs, output, and experiments in draggable, splittable tabs with [layout presets](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground#workspace-and-layout) (**Side by Side**, **Compare**, **Stacked**, **Focus**), floating windows, and collapsible panels.
 
 * **Reproducibility**: Phoenix [records all playground runs as traces and experiments](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground#playground-traces). You can then annotate and evaluate them.
 

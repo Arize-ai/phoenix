@@ -1,8 +1,6 @@
 import { css } from "@emotion/react";
-import type { Ref } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { graphql, readInlineData, useLazyLoadQuery } from "react-relay";
-import type { PanelImperativeHandle } from "react-resizable-panels";
 
 import type { AgentContext } from "@phoenix/agent/context/agentContextTypes";
 import { useAdvertiseAgentContext } from "@phoenix/agent/context/useAdvertiseAgentContext";
@@ -17,7 +15,6 @@ import {
 } from "@phoenix/agent/uiOperations/operations/datasetEvaluators";
 import { Flex } from "@phoenix/components";
 import type { EvaluatorItem } from "@phoenix/components/evaluators/EvaluatorSelectMenuItem";
-import { TitledPanel } from "@phoenix/components/react-resizable-panels";
 import { useAgentStore } from "@phoenix/contexts/AgentContext";
 import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 import type { EvaluatorInputMappingInput } from "@phoenix/pages/playground/__generated__/PlaygroundDatasetExamplesTableSubscription.graphql";
@@ -37,12 +34,6 @@ import { PlaygroundDatasetExamplesTableProvider } from "./PlaygroundDatasetExamp
 import { PlaygroundDatasetExamplesTablePreferencesProvider } from "./PlaygroundDatasetExamplesTablePreferences";
 import { PlaygroundExperimentToolbar } from "./PlaygroundExperimentToolbar";
 
-/**
- * Panel config for the experiment (io) section. Shared with the Suspense
- * fallback in Playground.tsx so the two stay in sync.
- */
-export const IO_PANEL_PROPS = { id: "io", minSize: "15%" } as const;
-
 // Stable empties for evaluator pages, where dataset evaluators play no part:
 // an evaluator task is the judge, so nothing scores it and no annotation
 // rows are laid out under its cells.
@@ -57,8 +48,6 @@ export function PlaygroundDatasetSection({
   onCodeEvaluatorFormOpenChange,
   isLlmEvaluatorFormOpen,
   onLlmEvaluatorFormOpenChange,
-  panelRef,
-  onPanelCollapseChange,
 }: {
   datasetId: string;
   splitIds?: string[];
@@ -66,8 +55,6 @@ export function PlaygroundDatasetSection({
   onCodeEvaluatorFormOpenChange: (isOpen: boolean) => void;
   isLlmEvaluatorFormOpen: boolean;
   onLlmEvaluatorFormOpenChange: (isOpen: boolean) => void;
-  panelRef?: Ref<PanelImperativeHandle | null>;
-  onPanelCollapseChange?: (collapsed: boolean) => void;
 }) {
   const data = useLazyLoadQuery<PlaygroundDatasetSectionQuery>(
     graphql`
@@ -278,12 +265,8 @@ export function PlaygroundDatasetSection({
 
   return (
     <PlaygroundDatasetExamplesTablePreferencesProvider>
-      <TitledPanel
-        ref={panelRef}
-        resizable
-        headingLevel={2}
-        title="Experiment"
-        extra={
+      <div css={datasetSectionWrapCSS}>
+        <div css={experimentToolbarBarCSS}>
           <PlaygroundExperimentToolbar
             datasetId={datasetId}
             hasExampleMetadata={hasExampleMetadata}
@@ -305,12 +288,14 @@ export function PlaygroundDatasetSection({
             onEditingEvaluatorChange={setEditingEvaluator}
             editStore={editStore}
           />
-        }
-        panelProps={IO_PANEL_PROPS}
-        onCollapseChange={onPanelCollapseChange}
-      >
+        </div>
         {/* Positioned: the table's floating edit toolbar anchors to it. */}
-        <Flex direction={"column"} height={"100%"} css={sectionBodyCSS}>
+        <Flex
+          direction="column"
+          flex="1 1 auto"
+          minHeight={0}
+          css={sectionBodyCSS}
+        >
           <PlaygroundDatasetExamplesTableProvider key={key}>
             <PlaygroundDatasetExamplesTable
               datasetId={datasetId}
@@ -330,10 +315,30 @@ export function PlaygroundDatasetSection({
             />
           </PlaygroundDatasetExamplesTableProvider>
         </Flex>
-      </TitledPanel>
+      </div>
     </PlaygroundDatasetExamplesTablePreferencesProvider>
   );
 }
+
+const datasetSectionWrapCSS = css`
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+`;
+
+const experimentToolbarBarCSS = css`
+  display: flex;
+  align-items: center;
+  justify-content: safe flex-end;
+  flex: none;
+  overflow-x: auto;
+  padding: var(--global-dimension-size-100) var(--global-dimension-size-200);
+  border-bottom: var(--global-border-size-thin) solid
+    var(--global-border-color-default);
+  background-color: var(--global-background-color-default);
+`;
 
 const sectionBodyCSS = css`
   position: relative;

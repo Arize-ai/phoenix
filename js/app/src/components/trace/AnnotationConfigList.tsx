@@ -52,7 +52,7 @@ export function AnnotationConfigList(props: {
             ...AnnotationConfigListProjectAnnotationConfigFragment
           }
         }
-        allAnnotationConfigs: annotationConfigs {
+        allAnnotationConfigs: annotationConfigs(first: 1000) {
           edges {
             node {
               ... on Node {
@@ -88,7 +88,7 @@ export function AnnotationConfigList(props: {
         fragment AnnotationConfigListProjectAnnotationConfigFragment on Project {
           # Keeps annotation colors in the trace tree and tables current after config changes
           ...ProjectAnnotationConfigsByNameFragment
-          annotationConfigs {
+          annotationConfigs(first: 1000) {
             edges {
               node {
                 ... on Node {

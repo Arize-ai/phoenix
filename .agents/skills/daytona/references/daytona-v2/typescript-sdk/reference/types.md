@@ -5,6 +5,8 @@
 **Properties**:
 
 - `cpu?` _number_
+- `memoryMib?` _number_ - Memory in integer MiB, from 4096 to 2147483647.
+- `diskMib?` _number_ - Disk in integer MiB, from 81920 to 2147483647 (including macOS).
 - `memory?` _number_
 - `disk?` _number_
 
@@ -18,7 +20,7 @@ The HTTP or HTTPS forward proxy a network policy sends web egress through.
 `username:password`, sent to the proxy as basic proxy authorization; it
 needs an `https` URL, and the secret's `allowedDomains` must include the
 proxy host (`['*']` for an IP address host). Omitted, `null` or `''` uses
-the proxy without credentials. macOS sandboxes refuse an outbound proxy.
+the proxy without credentials.
 
 **Properties**:
 

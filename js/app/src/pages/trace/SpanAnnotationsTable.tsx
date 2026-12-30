@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { graphql, useFragment, useLazyLoadQuery } from "react-relay";
 
 import { Alert, Flex } from "@phoenix/components";
+import { EvaluatorTraceLinkButton } from "@phoenix/components/annotation/EvaluatorTraceLinkButton";
 import { JSONText } from "@phoenix/components/code/JSONText";
 import {
   PreformattedTextCell,
@@ -130,12 +131,19 @@ function AnnotationsTable({
       {
         header: "",
         id: ACTIONS_COLUMN_ID,
-        // just wide enough for the button plus the cell's own padding
-        size: 44,
+        // two 30px buttons, the gap between them, the cell's 16px padding on
+        // each side, and its 1px border
+        size: 97,
         enableSorting: false,
         enableResizing: false,
         cell: ({ row }) => (
-          <Flex direction="row" justifyContent="center">
+          <Flex direction="row" justifyContent="end" gap="size-50">
+            {row.original.evaluatorTraceId ? (
+              <EvaluatorTraceLinkButton
+                evaluatorTraceId={row.original.evaluatorTraceId}
+                showTooltip
+              />
+            ) : null}
             <SpanAnnotationDeleteButton
               annotationId={row.original.id}
               spanNodeId={spanNodeId}
@@ -215,6 +223,7 @@ export function SpanAnnotationsTable({
             username
             profilePictureUrl
           }
+          evaluatorTraceId
         }
       }
     `,

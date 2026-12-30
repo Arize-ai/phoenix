@@ -411,7 +411,7 @@ function SpanAnnotationsList(props: {
         project: node(id: $projectId) {
           id
           ... on Project {
-            annotationConfigs {
+            annotationConfigs(first: 1000) {
               configs: edges {
                 config: node {
                   __typename

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any, Optional
+from urllib.parse import urlsplit
 
 import strawberry
 from pydantic import ValidationError
@@ -247,12 +248,33 @@ class SandboxConfigVariantInput:
         raise BadRequest("config: exactly one provider variant must be set")
 
 
+def _reject_embedded_credentials(address: Optional[str]) -> None:
+    """Refuse a URL or bare domain that carries a username or password.
+
+    This is defensive: E2B and Daytona authenticate with API keys, so a real
+    address is not expected to carry credentials. Every signed-in user can read
+    a provider's deployment, so one that did would expose them. The check covers
+    new values only, so a provider saved before it existed keeps working.
+    """
+    if not address:
+        return
+    parsed_address = urlsplit(
+        address if "://" in address or address.startswith("//") else f"//{address}"
+    )
+    if parsed_address.username is not None or parsed_address.password is not None:
+        raise BadRequest(
+            "A sandbox URL or domain cannot contain a username or password. "
+            "Save credentials as secrets instead."
+        )
+
+
 @strawberry.input
 class DaytonaDeploymentInput:
     api_url: Optional[str] = None
     target: Optional[str] = None
 
     def to_orm(self) -> DaytonaDeployment:
+        _reject_embedded_credentials(self.api_url)
         return DaytonaDeployment.model_validate({"api_url": self.api_url, "target": self.target})
 
 
@@ -262,6 +284,8 @@ class E2BDeploymentInput:
     api_url: Optional[str] = None
 
     def to_orm(self) -> E2BDeployment:
+        _reject_embedded_credentials(self.domain)
+        _reject_embedded_credentials(self.api_url)
         return E2BDeployment.model_validate({"domain": self.domain, "api_url": self.api_url})
 
 

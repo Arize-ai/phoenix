@@ -13,7 +13,10 @@ import {
 import type { OpenaiToolChoice } from "../../schemas/llm/openai/toolChoiceSchemas";
 import { phoenixResponseFormatToOpenAI } from "../../schemas/llm/phoenixPrompt/converters";
 import { isPromptToolRaw } from "../../types/prompts";
-import { formatPromptMessages } from "../../utils/formatPromptMessages";
+import {
+  PromptTemplateFormatError,
+  formatPromptMessages,
+} from "../../utils/formatPromptMessages";
 import type { toSDKParamsBase, Variables } from "./types";
 
 // We must re-export these types so that they are included in the phoenix-client distribution
@@ -155,6 +158,9 @@ export const toOpenAI = <PromptVariables extends Variables = Variables>({
 
     return completionParams;
   } catch (e) {
+    if (e instanceof PromptTemplateFormatError) {
+      throw e;
+    }
     // eslint-disable-next-line no-console
     console.warn(`Failed to convert prompt to OpenAI params`);
     // eslint-disable-next-line no-console

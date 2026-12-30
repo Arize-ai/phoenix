@@ -3,6 +3,7 @@ import { Suspense, useMemo } from "react";
 
 import { Flex, View } from "@phoenix/components";
 import { materializeEvaluatorContext } from "@phoenix/components/evaluators/evaluatorContext";
+import { useEvaluatorModelTypeSwitch } from "@phoenix/components/evaluators/EvaluatorModelTypeSwitchContext";
 import { InstancePromptMenu } from "@phoenix/components/playground/InstancePromptMenu";
 import { PlaygroundInstanceModelControls } from "@phoenix/components/playground/model";
 import {
@@ -22,6 +23,7 @@ const promptMenuContainerCSS = css`
 export const EvaluatorChatTemplate = () => {
   const instances = usePlaygroundContext((state) => state.instances);
   const instanceId = instances[0].id;
+  const switchModelType = useEvaluatorModelTypeSwitch();
   const evaluatorMappingSource = useEvaluatorStore(
     (state) => state.evaluatorMappingSource
   );
@@ -72,6 +74,8 @@ export const EvaluatorChatTemplate = () => {
           <PlaygroundInstanceModelControls
             instanceId={instanceId}
             routing="configured"
+            modelTypes={switchModelType ? "CHAT_OR_DECISION" : "CHAT"}
+            onModelTypeChange={switchModelType ?? undefined}
           />
         </Flex>
       </Flex>

@@ -2,11 +2,11 @@
 
 Sensitive values stored apart from the sandboxes that use them.
 
-Secrets are sensitive values, such as API keys and passwords, that are stored apart from the sandboxes whose code uses them. They let code in a sandbox authenticate to external services without writing a credential into its source, its image, or its environment.
+Secrets are sensitive values, such as API keys and passwords, that are stored apart from the sandboxes whose code uses them. They let code in a sandbox authenticate to external services without writing a credential into its code or its image.
 
-Daytona keeps the plaintext of a secret outside the sandbox, which holds an opaque placeholder in its place. A secret is an encrypted credential of one project, and its real value appears only in outbound HTTPS requests to the hosts it allows.
+Daytona keeps the plaintext of a secret outside the sandbox, which holds an opaque placeholder in its place. A secret is an encrypted credential of one project, and its real value reaches only the services that the secret allows.
 
-Use secrets to give a sandbox an LLM API key or a database password that the code in it must never read. Attach them when you create the sandbox, or to a running sandbox later. A secret is replaced only in the requests that the code sends, so the code itself places the placeholder where the service expects the credential.
+Use secrets for model-provider keys and other supported outbound HTTPS credentials instead of copying their values into sandbox files or environment variables. Limit the allowed hosts and provider permissions. Sandbox code can still use the credential on an approved host.
 
 ## Contents
 
@@ -25,48 +25,53 @@ Use secrets to give a sandbox an LLM API key or a database password that the cod
 
 ## Use cases
 
-Secrets let sandbox code use a credential for an HTTPS service it cannot read.
+Secrets let sandbox code authenticate to an HTTPS service without receiving the credential as an ordinary environment variable.
 
-- **Model provider keys for agents.** An agent calls a model API with a key it cannot read. The proxy substitutes the key only for the provider's host, so the agent cannot send it anywhere else. The proxy puts the placeholder back in the provider's responses, so a provider that echoes the key returns only the placeholder.
+- **Model provider keys for agents.** An agent calls a model API using a placeholder instead of the plaintext key. Substitution occurs only for allowed hosts. Response scrubbing covers the forms described below.
 
-- **Third-party HTTPS APIs.** Tokens for source control, payment, or other APIs are substituted in each request. The plaintext stays out of files, environment variables, process arguments, and logs. The proxy replaces placeholders in the request line, every header, and the body, so the token can sit wherever the API expects.
+- **Third-party HTTPS APIs.** A sandbox calls source-control or payment APIs with a placeholder credential. The proxy substitutes it in eligible HTTPS request lines, header values, and bodies, subject to the limits below.
 
-- **Untrusted code.** Code from users or agents uses a credential, and the host allowlist limits where the value can go. A request to any other host carries only the placeholder. The proxy dials the destination itself and validates its certificate, so code that spoofs DNS, SNI, or the Host header cannot redirect the value.
+- **Untrusted code.** Code from users or agents uses a credential, and the host allowlist limits where the value can go. A request to any other host carries only the placeholder.
 
-- **Credentials outside images and snapshots.** The sandbox holds only a placeholder, so source code, images, and snapshots carry no plaintext. A snapshot restore attaches the source's secrets again, with the exceptions in use a secret in a sandbox. Forks attach the source's secrets too, under the same placeholders.
+- **Credentials outside images and snapshots.** The sandbox holds only a placeholder, so source code, images, and snapshots carry no plaintext.
 
-- **Shared credentials without shared values.** A member with the secrets read permission attaches a secret to a sandbox but never sees its value. The API does not return a value after creation. The member also needs the sandbox write permission, which an organization role or an API key can grant.
+- **Shared credentials without shared values.** A member needs both the secrets read permission and the sandbox write permission to attach a secret. The API returns metadata, never the stored value.
 
 ## Substitution scope
 
 Substitution scope is the part of the outbound traffic of a sandbox in which the placeholder of a secret is replaced with its real value. Any request outside the scope leaves the sandbox with the placeholder in place of the real value of the secret.
 
-The substitution scope of a secret in a sandbox is the whole HTTPS request, from the request line and query string through every header to the body. A substituted value reaches only the real destination host, even when the sandbox spoofs its DNS, SNI, or Host header.
+The substitution scope of a secret in a sandbox is the whole of each HTTPS request that the sandbox sends to an allowed host. A substituted value reaches only the real destination host, whatever the code in the sandbox claims about the destination.
 
-Send the placeholder over HTTPS wherever the destination service expects the credential, in a header or in the body. For a service that expects a username and password, follow [HTTP Basic Auth](#http-basic-auth). Send the placeholder unmodified, because substitution is a literal replacement and an encoded placeholder no longer matches.
+Send the placeholder over HTTPS wherever the destination service expects the credential, in a header or in the body. For a service that expects a username and password, follow [HTTP Basic Auth](#http-basic-auth). The code then authenticates as if it held the real value.
 
 | **Case**                             | **Behavior**                                                                                                                                                  |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Request parts**                    | Placeholders are replaced in the request line and query string, in every header, and in the body. Substitution is a literal replacement, so send the placeholder unmodified. |
 | **Cleartext HTTP**                   | A plain `http://` destination cannot be authenticated, so the placeholder is forwarded intact, even to an allowed host.                                       |
-| **Bodies over 1 MiB**                | The body streams through, and placeholders past the first 1 MiB are not replaced.                                                                             |
-| **Transformed placeholders**         | A placeholder that a tool encodes before sending, such as a Basic Auth helper that Base64-encodes credentials, is not replaced, as [HTTP Basic Auth](#http-basic-auth) describes. |
+| **Bodies over 1 MiB**                | The entire request body passes through without substitution, including placeholders within its first 1 MiB. Request-line and header substitution still apply. |
+| **Transformed placeholders**         | A placeholder that a tool encodes before sending is not replaced. The exception is the Base64 credentials of a Basic `Authorization` or `Proxy-Authorization` header, which the proxy decodes before it replaces placeholders, as in [HTTP Basic Auth](#http-basic-auth). |
 | **Hosts outside the allowlist**      | Once a sandbox has a secret attached, its traffic on ports 80 and 443 to every host passes through the proxy, not only traffic to the allowed hosts of its secrets. Interception starts with the first attached secret, stops when the last one is detached, and cannot be limited to the allowed hosts. A [network policy](./network-limits.md) with a domain allow list routes the same traffic through the proxy without secrets. |
+| **Requests to an allowed host**     | The allowlist limits where the value goes, not what the code sends to an allowed host. The code can put the placeholder in any header, including one that the host logs, and can send other credentials to that host. |
 | **Other ports**                      | Traffic on any port other than 80 and 443, such as 8443, does not pass through the proxy and carries the placeholder as-is.                                    |
-| **Responses**                        | Responses from an allowed host carry the placeholder in place of the real value, and of its Base64 and hex forms, in the status line, headers, body, and trailers. A response body in a content encoding other than gzip returns `502`. |
+| **Responses**                        | For allowed hosts, the proxy replaces literal values and recognized URL-encoded or JSON-escaped forms with placeholders in HTTP status, headers, bodies, and trailers. Recognized Base64 and hex forms are redacted. Body matching of these encodings requires a value of at least 16 bytes. Unsupported body content encodings return `502`. |
+| **Response scrubbing limits**        | Scrubbing does not cover arbitrary transformations or values split across separate responses. Git smart HTTP response bodies pass through unscrubbed when the request carried no substituted secret. An allowed service can still disclose a credential in a form the scrubber does not recognize. |
 | **HTTP/2**                           | The proxy speaks HTTP/1.1 and does not offer `h2` during ALPN, so a client that offers HTTP/1.1 and HTTP/2 negotiates HTTP/1.1, and a client that offers only HTTP/2, such as a gRPC client, fails the handshake. Set such a client to HTTP/1.1, or run it in a sandbox that has neither secrets nor a domain allow list. |
 | **Certificate-pinned clients**       | A client that pins a different certificate or public key rejects the leaf of the proxy, so the handshake fails and the request does not reach the destination. Run such a client in a sandbox that has neither secrets nor a domain allow list. |
 | **Encrypted Client Hello**           | A client that uses Encrypted Client Hello is not supported, and its request does not reach the destination.                                                   |
 | **HTTP/3**                           | A sandbox with secrets blocks UDP port 443, so HTTP/3 clients fall back to TLS over TCP and are substituted normally. A client that requires HTTP/3 works only in a sandbox that has neither secrets nor a domain allow list. |
 | **Another host on a TLS connection** | A request for a host other than the SNI host of its TLS connection returns `403`.                                                                             |
 | **Headers the code does not send**   | The proxy replaces placeholders only in the request the code sends and never adds a header, so the code sets the header that carries the secret. |
+| **WebSockets**                       | Substitution and response scrubbing cover the HTTP upgrade handshake, not the WebSocket frames that follow it. |
+| **Local signing and other protocols** | Native database protocols, SSH, and local HMAC or JWT signing cannot use placeholder substitution. Keep credentials for these operations on a trusted backend. |
 
 ## Certificate trust
 
 Certificate trust is the set of certificate authorities that the TLS clients in a sandbox accept when they verify the certificate of a server. A client that does not trust the authority behind a certificate fails its TLS handshake with that server.
 
-The certificate trust of a sandbox with secrets includes the certificate authority of its outbound proxy, so its TLS clients see a certificate from that authority for each HTTPS destination. The authority is in place before the entrypoint starts, and common clients trust it without configuration.
+The certificate trust of a sandbox with secrets includes the certificate authority of its outbound proxy, so its TLS clients see a certificate from that authority for each HTTPS destination. Clients that read the trust store of the sandbox accept those certificates without any change.
 
-Point a TLS client that reads only its own trust store at the CA bundle below, or its handshake with the proxy fails. Never disable certificate verification to work around it. Secrets add only the proxy authority, so install any other authority that your clients need in the image.
+Rely on the certificate trust of the sandbox in every TLS client that sends a secret, and keep certificate verification on. For a client that reads only its own trust store, use the files and variables below. Each request then reaches its service over a verified connection.
 
 | **File**                     | **Contents**                                       |
 | ---------------------------- | -------------------------------------------------- |
@@ -88,15 +93,16 @@ A host allowlist is the set of hosts that a credential may be sent to. A request
 
 The host allowlist of a secret is part of every secret, and it applies in each sandbox that the secret is attached to. It decides only whether the placeholder is replaced and blocks no traffic, so a request to any other host still leaves the sandbox.
 
-List only the hosts that a secret requires when you [create a secret](#create-a-secret) or [update a secret](#update-a-secret). To restrict which hosts a sandbox can reach at all, set a [network policy](./network-limits.md) instead. A wildcard that allows every host also allows a host that code in the sandbox controls.
+List only the hosts that a secret requires when you [create a secret](#create-a-secret) or [update a secret](#update-a-secret). To restrict which hosts a sandbox can reach at all, set a [network policy](./network-limits.md) instead. A credential then reaches only the services that need it.
 
 | **Rule**                | **Description**                                                                                                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Hosts only**          | Use hostnames of up to 253 characters made of letters, digits, dots, and hyphens, with at least two labels, such as `example.com`; entries with a scheme, path, port, whitespace, a leading dot, or an empty label, single-label hosts such as `localhost`, and IP addresses are rejected with `400`. |
 | **Wildcards supported** | Prefix a host with `*.` to allow its subdomains. The base domain itself does not match, and the part after `*.` cannot be a public suffix such as `com` or `co.uk`.                 |
 | **Any host alone**      | `*` must be the only entry. A list that combines `*` with other entries is rejected with `400`.                                                                                     |
-| **Case-insensitive**    | Entries are stored in lowercase, duplicates are removed, and host matching ignores letter case.                                                                                       |
-| **Scope tightly**       | List only the hosts the secret requires.                                                                                                                                              |
+| **Normalization**       | Entries are stored in lowercase, one trailing dot is removed, and duplicates are removed in input order. Host matching ignores letter case and one trailing dot. |
+| **Scope tightly**       | List only the hosts the secret requires. A wildcard that allows every host also allows a host that code in the sandbox controls.                                                                                                                                             |
+| **Provider permissions** | An allowed host does not restrict API operations or charges. Set the provider's credential scopes and spending limits separately. |
 
 | **Valid example**  | **Value**                                                     |
 | ------------------ | ------------------------------------------------------------- |
@@ -135,11 +141,11 @@ func main() {
 	}
 	defer client.Close()
 
-	_, err = client.Secrets().Set(ctx, "MY_API_KEY", "secret-value", &daytona.SetSecretOptions{
-		Description:    new("Example API key"),
-		AllowedDomains: []string{"api.example.com"},
-		IfNotExists:    true,
-	})
+	_, err = client.Secrets().Set(ctx, "MY_API_KEY", "secret-value", &daytona.SetSecretOptions{ // [!code highlight] [!code word:Secrets().Set:1]
+		Description:    new("Example API key"), // [!code highlight]
+		AllowedDomains: []string{"api.example.com"}, // [!code highlight]
+		IfNotExists:    true, // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -148,15 +154,20 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the secret name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** a letter or underscore, followed by letters, digits, and underscores |
+| `name` | Sets the secret name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** a letter or underscore, followed by letters, digits, underscores, and hyphens |
 | `value` | Sets the secret value.<br />**Required**<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
 | `AllowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `[]string{"*"}` for any verified host |
 | `Description` | Sets the description.<br />**Default:** the stored description<br />**Maximum:** 1 KiB<br />**Value:** `new("")` for no description |
 | `IfNotExists` | Makes the write create-only.<br />**Default:** `false` |
 
+> **Notes:**
+>
+> - **Compatibility:** A key that signs requests instead of being sent in them, such as an AWS secret access key, cannot work as a value, because the client signs with the placeholder. Store an AWS access key pair as an `aws` secret through the [API](#create-a-secret), or mount an S3 bucket as an [external bucket volume](./volumes.md#external-bucket-volumes).
+> - **Effects:** The response holds the metadata of the secret and never its value, and no later request returns the value.
+
 ## Use a secret in a sandbox
 
-Use a secret in a sandbox to let its code authenticate with the credential without holding the value. Attaching a secret to a sandbox makes the credential available to the code that runs in it.
+Use a secret in a sandbox to let its code authenticate with a placeholder instead of the stored value. Each attachment names a secret in the same project and can select the environment variable that holds its placeholder.
 
 | **Case**                                         | **Attached secrets**                                                                                                     |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
@@ -191,9 +202,9 @@ func main() {
 	}
 	defer client.Close()
 
-	_, err = client.Create(ctx, "", &daytona.CreateOptions{
-		Secrets: []string{"MY_API_KEY"},
-	})
+	_, err = client.Create(ctx, "", &daytona.CreateOptions{ // [!code highlight]
+		Secrets: []string{"MY_API_KEY"}, // [!code highlight] [!code word:Secrets:1]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -202,7 +213,12 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Secrets` | Attaches project secrets by name at sandbox create. |
+| `SecretAttachments` | Attaches project secrets at sandbox create, each with the environment variable it is injected under.<br />**Maximum:** 64 secrets<br />**Format:** SandboxSecretAttachment values with a Name and an optional Env, which uses Name when it is empty<br />**Only with:** no Secrets, and an Env for each Name that holds a hyphen, or that starts with RLP_ or DAYTONA_, other than DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, and DAYTONA_DOCKER_START |
+| `Secrets` | Attaches project secrets by name at sandbox create.<br />**Maximum:** 64 secrets<br />**Only with:** no SecretAttachments, and names without a hyphen that do not start with RLP_ or DAYTONA_, other than DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, and DAYTONA_DOCKER_START |
+
+> **Notes:**
+>
+> - **Effects:** Each secret appears in the sandbox as an environment variable that holds a placeholder, named after the secret unless the request names another variable, so the code sends that variable unmodified where the service expects the credential.
 
 ## Get sandbox secrets
 
@@ -234,13 +250,17 @@ func main() {
 		log.Fatal(err)
 	}
 
-	info, err := sandbox.GetSecrets(ctx)
+	info, err := sandbox.GetSecrets(ctx) // [!code highlight] [!code word:GetSecrets:1]
 	if err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println(info.Secrets, info.Status, info.ETag)
 }
 ```
+
+> **Notes:**
+>
+> - **Effects:** The result holds the revision tag that the next update of the sandbox secrets requires. Its status stays `pending` until the sandbox applies the latest change.
 
 ## Update secrets in a sandbox
 
@@ -272,27 +292,27 @@ func main() {
 		log.Fatal(err)
 	}
 
-	current, err := sandbox.GetSecrets(ctx)
+	current, err := sandbox.GetSecrets(ctx) // [!code highlight] [!code word:GetSecrets:1]
 	if err != nil {
 		log.Fatal(err)
 	}
-	updated, err := sandbox.ReplaceSecrets(ctx,
-		[]string{"MY_API_KEY", "GITHUB_TOKEN"},
-		&daytona.IfMatchOptions{IfMatch: current.ETag},
-	)
+	updated, err := sandbox.ReplaceSecrets(ctx, // [!code highlight] [!code word:ReplaceSecrets:1]
+		[]string{"MY_API_KEY", "GITHUB_TOKEN"}, // [!code highlight]
+		&daytona.IfMatchOptions{IfMatch: current.ETag}, // [!code highlight]
+	) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println(updated.Status) // pending until the sandbox applies the change
 
 	// Replace the secrets and set the environment variable each one is injected under
-	aliased, err := sandbox.ReplaceSecretAttachments(ctx,
-		[]daytona.SandboxSecretAttachment{
-			{Name: "MY_API_KEY"},
-			{Name: "GITHUB_TOKEN", Env: "GH_TOKEN"},
-		},
-		&daytona.IfMatchOptions{IfMatch: updated.ETag},
-	)
+	aliased, err := sandbox.ReplaceSecretAttachments(ctx, // [!code highlight] [!code word:ReplaceSecretAttachments:1]
+		[]daytona.SandboxSecretAttachment{ // [!code highlight]
+			{Name: "MY_API_KEY"}, // [!code highlight]
+			{Name: "GITHUB_TOKEN", Env: "GH_TOKEN"}, // [!code highlight]
+		}, // [!code highlight]
+		&daytona.IfMatchOptions{IfMatch: updated.ETag}, // [!code highlight]
+	) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -302,9 +322,14 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `secrets` | Sets the full list of project secret names attached to the sandbox.<br />**Required**<br />**Format:** names without duplicates<br />**Value:** `nil` for no secrets |
+| `secrets` | Sets the full list of project secret names attached to the sandbox.<br />**Required**<br />**Maximum:** 64 secrets<br />**Format:** names without duplicates<br />**Value:** `nil` for no secrets<br />**Only with:** names that are already attached, or names without a hyphen that do not start with RLP_ or DAYTONA_, other than DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, and DAYTONA_DOCKER_START |
 | `IfMatch` | Sets the revision tag from the last read.<br />**Required**<br />**Format:** the ETag of the last GetSecrets() or ReplaceSecrets() result |
-| `attachments` | Sets every secret that ReplaceSecretAttachments leaves attached, each with the environment variable it is injected under.<br />**Required**<br />**Format:** SandboxSecretAttachment values with a Name and an optional Env, which keeps an existing alias or uses Name when it is empty |
+| `attachments` | Sets every secret that ReplaceSecretAttachments leaves attached, each with the environment variable it is injected under.<br />**Required**<br />**Format:** SandboxSecretAttachment values with a Name and an optional Env, which keeps an existing alias or uses Name when it is empty, and only the current alias for a secret that is already attached<br />**Only with:** an Env for each newly attached Name that holds a hyphen, or that starts with RLP_ or DAYTONA_, other than DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, and DAYTONA_DOCKER_START |
+
+> **Notes:**
+>
+> - **Effects:** The sandbox applies the change in the background, so wait until the status is `applied` before you rely on it. Running processes keep their environment, and only processes started afterward see a newly attached secret.
+> - **Recovery:** If the revision tag is stale, get the sandbox secrets again and retry with the new tag.
 
 ## Verify substitution
 
@@ -331,24 +356,24 @@ func main() {
 	}
 	defer client.Close()
 
-	_, err = client.Secrets().Set(ctx, "GITHUB_TOKEN", "ghp_your_real_token", &daytona.SetSecretOptions{
-		AllowedDomains: []string{"api.github.com"},
-	})
+	_, err = client.Secrets().Set(ctx, "GITHUB_TOKEN", "ghp_your_real_token", &daytona.SetSecretOptions{ // [!code highlight] [!code word:Secrets().Set:1]
+		AllowedDomains: []string{"api.github.com"}, // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	sandbox, err := client.Create(ctx, "", &daytona.CreateOptions{
-		Secrets: []string{"GITHUB_TOKEN"},
-	})
+	sandbox, err := client.Create(ctx, "", &daytona.CreateOptions{ // [!code highlight]
+		Secrets: []string{"GITHUB_TOKEN"}, // [!code highlight] [!code word:Secrets:1]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	response, err := sandbox.Process().Run(ctx,
-		`curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/user`,
-		nil,
-	)
+	response, err := sandbox.Process().Run(ctx, // [!code highlight] [!code word:Process().Run:1]
+		`curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/user`, // [!code highlight]
+		nil, // [!code highlight]
+	) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -358,12 +383,16 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `AllowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required** |
-| `Secrets` | Attaches project secrets by name at sandbox create. |
+| `AllowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `[]string{"*"}` for any verified host |
+| `Secrets` | Attaches project secrets by name at sandbox create.<br />**Maximum:** 64 secrets<br />**Only with:** no SecretAttachments, and names without a hyphen that do not start with RLP_ or DAYTONA_, other than DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, and DAYTONA_DOCKER_START |
+
+> **Notes:**
+>
+> - **Effects:** The service response holds the placeholder in place of the value, so the status code, not the body, shows whether substitution worked.
 
 ## HTTP Basic Auth
 
-HTTP Basic Auth is an authentication scheme in which a request from a sandbox carries a Base64-encoded username and password in its Authorization header. The server decodes the header to read the credential, so only HTTPS keeps it private.
+HTTP Basic Auth carries a Base64-encoded username and password in an Authorization header. Daytona decodes Basic credentials in Authorization and Proxy-Authorization, substitutes allowed placeholders, and re-encodes them. The examples store an entire pre-encoded credential as another supported option.
 
 **main.go:**
 
@@ -387,26 +416,26 @@ func main() {
 	}
 	defer client.Close()
 
-	payload := base64.StdEncoding.EncodeToString([]byte("username:password"))
+	payload := base64.StdEncoding.EncodeToString([]byte("username:password")) // [!code highlight] [!code word:EncodeToString:1]
 
-	_, err = client.Secrets().Set(ctx, "BASIC_AUTH", payload, &daytona.SetSecretOptions{
-		AllowedDomains: []string{"api.example.com"},
-	})
+	_, err = client.Secrets().Set(ctx, "BASIC_AUTH", payload, &daytona.SetSecretOptions{ // [!code highlight] [!code word:Secrets().Set:1]
+		AllowedDomains: []string{"api.example.com"}, // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	sandbox, err := client.Create(ctx, "", &daytona.CreateOptions{
-		Secrets: []string{"BASIC_AUTH"},
-	})
+	sandbox, err := client.Create(ctx, "", &daytona.CreateOptions{ // [!code highlight]
+		Secrets: []string{"BASIC_AUTH"}, // [!code highlight] [!code word:Secrets:1]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	response, err := sandbox.Process().Run(ctx,
-		`curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Basic $BASIC_AUTH" https://api.example.com/protected`,
-		nil,
-	)
+	response, err := sandbox.Process().Run(ctx, // [!code highlight] [!code word:Process().Run:1]
+		`curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Basic $BASIC_AUTH" https://api.example.com/protected`, // [!code highlight]
+		nil, // [!code highlight]
+	) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -440,26 +469,26 @@ func main() {
 	}
 	defer client.Close()
 
-	payload := base64.StdEncoding.EncodeToString([]byte("x-access-token:YOUR_GITHUB_TOKEN"))
+	payload := base64.StdEncoding.EncodeToString([]byte("x-access-token:YOUR_GITHUB_TOKEN")) // [!code highlight] [!code word:EncodeToString:1]
 
-	_, err = client.Secrets().Set(ctx, "GIT_AUTH", payload, &daytona.SetSecretOptions{
-		AllowedDomains: []string{"github.com"},
-	})
+	_, err = client.Secrets().Set(ctx, "GIT_AUTH", payload, &daytona.SetSecretOptions{ // [!code highlight] [!code word:Secrets().Set:1]
+		AllowedDomains: []string{"github.com"}, // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	sandbox, err := client.Create(ctx, "", &daytona.CreateOptions{
-		Secrets: []string{"GIT_AUTH"},
-	})
+	sandbox, err := client.Create(ctx, "", &daytona.CreateOptions{ // [!code highlight]
+		Secrets: []string{"GIT_AUTH"}, // [!code highlight] [!code word:Secrets:1]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	response, err := sandbox.Process().Run(ctx,
-		`git -c http.extraHeader="Authorization: Basic $GIT_AUTH" clone https://github.com/your-org/private-repo.git`,
-		nil,
-	)
+	response, err := sandbox.Process().Run(ctx, // [!code highlight] [!code word:Process().Run:1]
+		`git -c http.extraHeader="Authorization: Basic $GIT_AUTH" clone https://github.com/your-org/private-repo.git`, // [!code highlight]
+		nil, // [!code highlight]
+	) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -496,7 +525,7 @@ func main() {
 	}
 	defer client.Close()
 
-	secrets, err := client.Secrets().List(ctx, nil)
+	secrets, err := client.Secrets().List(ctx, nil) // [!code highlight] [!code word:Secrets().List:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -508,8 +537,12 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Cursor` | Continues from a previous page. |
+| `Cursor` | Continues from a previous page.<br />**Format:** the NextCursor of the previous page |
 | `Limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+
+> **Notes:**
+>
+> - **Effects:** Results can lag briefly behind a change, so get a secret by name when you need its current state.
 
 ##### Iterate over all secrets
 
@@ -536,7 +569,7 @@ func main() {
 	}
 	defer client.Close()
 
-	for secret, err := range client.Secrets().ListAll(ctx, nil) {
+	for secret, err := range client.Secrets().ListAll(ctx, nil) { // [!code highlight] [!code word:Secrets().ListAll:1]
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -545,9 +578,16 @@ func main() {
 }
 ```
 
+> **Notes:**
+>
+> - **Effects:** Results can lag briefly behind a change, so get a secret by name when you need its current state.
+
 ### Search secrets
 
 Search secrets to find the ones that match a text query or a set of filters. A search matches stored resources against the query and filters and returns them sorted, one page at a time.
+
+1. Go to [Daytona Secrets ↗](https://app.daytona.com/dashboard/secrets)
+2. Enter the query in the search field
 
 **main.go:**
 
@@ -570,11 +610,11 @@ func main() {
 	}
 	defer client.Close()
 
-	page, err := client.Secrets().Search(ctx, &daytona.SearchSecretsOptions{
-		Q:     "openai",
-		Sort:  daytona.SecretSearchSortUpdatedAt,
-		Order: daytona.SortOrderDescending,
-	})
+	page, err := client.Secrets().Search(ctx, &daytona.SearchSecretsOptions{ // [!code highlight] [!code word:Secrets().Search:1]
+		Q:     "openai", // [!code highlight]
+		Sort:  daytona.SecretSearchSortUpdatedAt, // [!code highlight]
+		Order: daytona.SortOrderDescending, // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -594,6 +634,10 @@ func main() {
 | `Order` | Sets the sort order.<br />**Default:** `daytona.SortOrderAscending`<br />**Value:** `daytona.SortOrderAscending` or `daytona.SortOrderDescending` |
 | `Q` | Matches free text against any part of the name or the description, ignoring letter case. |
 | `Sort` | Sets the sort field.<br />**Default:** `daytona.SecretSearchSortName`<br />**Value:** `daytona.SecretSearchSortName`, `daytona.SecretSearchSortCreatedAt`, or `daytona.SecretSearchSortUpdatedAt` |
+
+> **Notes:**
+>
+> - **Effects:** Results can lag briefly behind a change, so get a secret by name when you need its current state.
 
 ### Get a secret
 
@@ -622,7 +666,7 @@ func main() {
 	}
 	defer client.Close()
 
-	_, err = client.Secrets().Get(ctx, "MY_API_KEY")
+	_, err = client.Secrets().Get(ctx, "MY_API_KEY") // [!code highlight] [!code word:Secrets().Get:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -664,9 +708,9 @@ func main() {
 	}
 	defer client.Close()
 
-	_, err = client.Secrets().Set(ctx, "MY_API_KEY", "new-secret-value", &daytona.SetSecretOptions{
-		AllowedDomains: []string{"api.example.com", "*.example.com"},
-	})
+	_, err = client.Secrets().Set(ctx, "MY_API_KEY", "new-secret-value", &daytona.SetSecretOptions{ // [!code highlight] [!code word:Secrets().Set:1]
+		AllowedDomains: []string{"api.example.com", "*.example.com"}, // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -679,6 +723,10 @@ func main() {
 | `AllowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `[]string{"*"}` for any verified host |
 | `Description` | Sets the description.<br />**Default:** the stored description<br />**Maximum:** 1 KiB<br />**Value:** `new("")` for no description |
 
+> **Notes:**
+>
+> - **Effects:** Running sandboxes that have the secret attached use the new value and hosts without a restart. A running sandbox that uses the secret for its [proxy credentials](./network-limits.md#proxy-with-credentials) keeps the previous value until its next start, resume, or network policy update.
+
 ##### Update part of a secret
 
 Update part of a secret to change only some of its fields and keep the rest. A partial update sends only the fields it changes, and the stored values of the other fields stay as they are.
@@ -686,7 +734,7 @@ Update part of a secret to change only some of its fields and keep the rest. A p
 **API:**
 
 ```bash
-# Without value, every host must already be allowed by the stored hosts
+# Without value or aws, every host must already be allowed by the stored hosts
 curl 'https://api.daytona.com/secrets/MY_API_KEY' \
   --request PATCH \
   --header 'Authorization: Bearer YOUR_API_KEY' \
@@ -701,7 +749,11 @@ curl 'https://api.daytona.com/secrets/MY_API_KEY' \
 | --- | --- |
 | `allowed_domains` | Sets the hosts that the secret may be sent to.<br />**Default:** the stored hosts<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `["*"]` for any verified host |
 | `description` | Sets the description.<br />**Default:** the stored description<br />**Maximum:** 1 KiB<br />**Value:** `null` for no description |
-| `value` | Sets the new secret value.<br />**Default:** the stored value<br />**Maximum:** 64 KiB |
+| `value` | Sets the new secret value.<br />**Default:** the stored value<br />**Maximum:** 64 KiB<br />**Only with:** a `value` secret |
+
+> **Notes:**
+>
+> - **Effects:** Running sandboxes that have the secret attached use the new value and hosts without a restart. A running sandbox that uses the secret for its [proxy credentials](./network-limits.md#proxy-with-credentials) keeps the previous value until its next start, resume, or network policy update.
 
 ### Delete a secret
 
@@ -731,7 +783,7 @@ func main() {
 	}
 	defer client.Close()
 
-	err = client.Secrets().Delete(ctx, "MY_API_KEY")
+	err = client.Secrets().Delete(ctx, "MY_API_KEY") // [!code highlight] [!code word:Secrets().Delete:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -741,6 +793,11 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Sets the secret to delete by name.<br />**Required** |
+
+> **Notes:**
+>
+> - **Prerequisites:** The secret must be detached from every sandbox and bucket volume.
+> - **Recovery:** If the request is refused just after the last sandbox that used the secret is deleted, retry it after a minute.
 
 ## Permissions
 

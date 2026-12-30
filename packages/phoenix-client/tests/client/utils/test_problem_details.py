@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from phoenix.client.exceptions import PhoenixAPIError
-from phoenix.client.utils.problem_details import raise_for_problem
+from phoenix.client.utils._problem_details import raise_for_problem
 
 
 def _response(

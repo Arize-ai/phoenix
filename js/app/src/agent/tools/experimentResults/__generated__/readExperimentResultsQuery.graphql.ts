@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<2aef30d9fee261b885f243750b17f24f>>
+ * @generated SignedSource<<82383155408f834228d189e06241cf51>>
  * @lightSyntaxTransform
  */
 
@@ -266,28 +266,35 @@ v16 = {
   "name": "error",
   "storageKey": null
 },
-v17 = {
+v17 = [
+  {
+    "kind": "Literal",
+    "name": "first",
+    "value": 1000
+  }
+],
+v18 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "label",
   "storageKey": null
 },
-v18 = {
+v19 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "score",
   "storageKey": null
 },
-v19 = {
+v20 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "explanation",
   "storageKey": null
 },
-v20 = {
+v21 = {
   "alias": null,
   "args": null,
   "concreteType": "DatasetExample",
@@ -335,9 +342,9 @@ v20 = {
           "plural": true,
           "selections": [
             (v11/*:: as any*/),
-            (v17/*:: as any*/),
             (v18/*:: as any*/),
-            (v19/*:: as any*/)
+            (v19/*:: as any*/),
+            (v20/*:: as any*/)
           ],
           "storageKey": null
         }
@@ -428,7 +435,7 @@ return {
                           (v16/*:: as any*/),
                           {
                             "alias": null,
-                            "args": null,
+                            "args": (v17/*:: as any*/),
                             "concreteType": "ExperimentRunAnnotationConnection",
                             "kind": "LinkedField",
                             "name": "annotations",
@@ -451,9 +458,9 @@ return {
                                     "plural": false,
                                     "selections": [
                                       (v4/*:: as any*/),
-                                      (v17/*:: as any*/),
                                       (v18/*:: as any*/),
-                                      (v19/*:: as any*/)
+                                      (v19/*:: as any*/),
+                                      (v20/*:: as any*/)
                                     ],
                                     "storageKey": null
                                   }
@@ -461,9 +468,9 @@ return {
                                 "storageKey": null
                               }
                             ],
-                            "storageKey": null
+                            "storageKey": "annotations(first:1000)"
                           },
-                          (v20/*:: as any*/)
+                          (v21/*:: as any*/)
                         ],
                         "storageKey": null
                       }
@@ -573,7 +580,7 @@ return {
                           (v16/*:: as any*/),
                           {
                             "alias": null,
-                            "args": null,
+                            "args": (v17/*:: as any*/),
                             "concreteType": "ExperimentRunAnnotationConnection",
                             "kind": "LinkedField",
                             "name": "annotations",
@@ -596,9 +603,9 @@ return {
                                     "plural": false,
                                     "selections": [
                                       (v4/*:: as any*/),
-                                      (v17/*:: as any*/),
                                       (v18/*:: as any*/),
                                       (v19/*:: as any*/),
+                                      (v20/*:: as any*/),
                                       (v3/*:: as any*/)
                                     ],
                                     "storageKey": null
@@ -607,9 +614,9 @@ return {
                                 "storageKey": null
                               }
                             ],
-                            "storageKey": null
+                            "storageKey": "annotations(first:1000)"
                           },
-                          (v20/*:: as any*/)
+                          (v21/*:: as any*/)
                         ],
                         "storageKey": null
                       }
@@ -629,16 +636,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "3b16f6d8d98a59b866f4b48c5ce909bf",
+    "cacheID": "e2825cc3bfdbb54852f0a829e9913e5d",
     "id": null,
     "metadata": {},
     "name": "readExperimentResultsQuery",
     "operationKind": "query",
-    "text": "query readExperimentResultsQuery(\n  $experimentId: ID!\n  $first: Int!\n) {\n  experiment: node(id: $experimentId) {\n    __typename\n    ... on Experiment {\n      id\n      name\n      runCount\n      expectedRunCount\n      errorRate\n      averageRunLatencyMs\n      job {\n        status\n        taskConfig {\n          __typename\n          ... on Node {\n            __isNode: __typename\n            id\n          }\n        }\n        id\n      }\n      costSummary {\n        total {\n          cost\n          tokens\n        }\n      }\n      annotationSummaries {\n        annotationName\n        meanScore\n        count\n        errorCount\n      }\n      runs(first: $first) {\n        edges {\n          node {\n            id\n            output\n            latencyMs\n            error\n            annotations {\n              edges {\n                node {\n                  name\n                  label\n                  score\n                  explanation\n                  id\n                }\n              }\n            }\n            example {\n              id\n              revision {\n                revisionId\n                input\n                output\n                metadata\n                expectedOutputs {\n                  annotationName\n                  label\n                  score\n                  explanation\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query readExperimentResultsQuery(\n  $experimentId: ID!\n  $first: Int!\n) {\n  experiment: node(id: $experimentId) {\n    __typename\n    ... on Experiment {\n      id\n      name\n      runCount\n      expectedRunCount\n      errorRate\n      averageRunLatencyMs\n      job {\n        status\n        taskConfig {\n          __typename\n          ... on Node {\n            __isNode: __typename\n            id\n          }\n        }\n        id\n      }\n      costSummary {\n        total {\n          cost\n          tokens\n        }\n      }\n      annotationSummaries {\n        annotationName\n        meanScore\n        count\n        errorCount\n      }\n      runs(first: $first) {\n        edges {\n          node {\n            id\n            output\n            latencyMs\n            error\n            annotations(first: 1000) {\n              edges {\n                node {\n                  name\n                  label\n                  score\n                  explanation\n                  id\n                }\n              }\n            }\n            example {\n              id\n              revision {\n                revisionId\n                input\n                output\n                metadata\n                expectedOutputs {\n                  annotationName\n                  label\n                  score\n                  explanation\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "bfa1796028fc5bcf3d43fd5b17881227";
+(node as any).hash = "c4be2743b2d97d6403ee14a3e119fba5";
 
 export default node;

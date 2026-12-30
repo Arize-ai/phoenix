@@ -1,8 +1,8 @@
 import { EditorState, type TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 
-import type { ProjectEvaluatorRecordKind } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import { getSampleTraceEvaluationContext } from "@phoenix/pages/project/evaluators/sampleTraceEvaluationContext";
+import type { ProjectEvaluatorRecordKind } from "@phoenix/types";
 import { parsePathSegments } from "@phoenix/utils/objectUtils";
 
 import type { EvaluatorPathCompletion } from "../evaluatorPathCompletions";

@@ -180,7 +180,7 @@ const projectEvaluatorGalleryModalQuery = graphql`
           id
           name
           description
-          projects {
+          projects(first: 50) {
             edges {
               project: node {
                 id
@@ -188,7 +188,7 @@ const projectEvaluatorGalleryModalQuery = graphql`
               }
             }
           }
-          datasets {
+          datasets(first: 50) {
             edges {
               dataset: node {
                 id

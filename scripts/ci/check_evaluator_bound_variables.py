@@ -1,6 +1,6 @@
 """Standalone CI check: the evaluator editor's bound-variable lists match the server.
 
-js/app/src/pages/project/evaluators/evaluatorBoundVariables.ts repeats the names
+js/app/src/components/evaluators/evaluatorBoundVariables.ts repeats the names
 in phoenix.server.online_eval.bound_variables so the evaluator editor can order
 and describe them without asking the server. The frontend's per-record-kind lookup
 tables decide what gets checked, so a name, or a whole record kind, added on one side
@@ -17,14 +17,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MIRROR = (
-    REPO_ROOT
-    / "js"
-    / "app"
-    / "src"
-    / "pages"
-    / "project"
-    / "evaluators"
-    / "evaluatorBoundVariables.ts"
+    REPO_ROOT / "js" / "app" / "src" / "components" / "evaluators" / "evaluatorBoundVariables.ts"
 )
 
 # Each record kind a lookup table routes is paired with the `<RECORD_KIND>_<suffix>` server

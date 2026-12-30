@@ -58,6 +58,53 @@ def test_rendering_case(case: dict[str, Any]) -> None:
     assert questions == _QUESTIONS.validate_python(case["questions"])
 
 
+class TestRenderLimits:
+    def test_f_string_width_above_limit_is_rejected(self) -> None:
+        state = TextState(type="text", template="{name:>{width}}")
+        with pytest.raises(ValueError, match="width or precision above 1,000") as error:
+            render_decision(
+                PromptTemplateFormat.F_STRING, state, [], {"name": "a", "width": 100_000_000}
+            )
+        assert "100000000" not in str(error.value)
+
+    def test_mustache_nested_sections_stop_at_limit(self) -> None:
+        # Three nested passes over 300 items would render 27 million characters.
+        state = TextState(type="text", template="{{#items}}" * 3 + "x" + "{{/items}}" * 3)
+        with pytest.raises(ValueError, match="maximum length of 10,000,000 characters"):
+            render_decision(PromptTemplateFormat.MUSTACHE, state, [], {"items": list(range(300))})
+
+    @pytest.mark.parametrize(
+        "template_format, tag",
+        [
+            pytest.param(PromptTemplateFormat.MUSTACHE, "{{text}}", id="mustache"),
+            pytest.param(PromptTemplateFormat.F_STRING, "{text}", id="f-string"),
+        ],
+    )
+    def test_limit_spans_the_state_and_every_question(
+        self, template_format: PromptTemplateFormat, tag: str
+    ) -> None:
+        state = TextState(type="text", template=tag * 6)
+        questions = _QUESTIONS.validate_python(
+            [{"type": "predicate", "name": "ok", "instructions": tag * 6}]
+        )
+        with pytest.raises(ValueError, match="maximum length of 10,000,000 characters"):
+            render_decision(template_format, state, questions, {"text": "a" * 1_000_000})
+
+    @pytest.mark.parametrize(
+        "template_format, tag",
+        [
+            pytest.param(PromptTemplateFormat.MUSTACHE, "{{text}}", id="mustache"),
+            pytest.param(PromptTemplateFormat.F_STRING, "{text}", id="f-string"),
+        ],
+    )
+    def test_limit_counts_the_values_whole_tags_place_in_a_json_state(
+        self, template_format: PromptTemplateFormat, tag: str
+    ) -> None:
+        state = JsonState(type="json", template={f"key_{index}": tag for index in range(11)})
+        with pytest.raises(ValueError, match="maximum length of 10,000,000 characters"):
+            render_decision(template_format, state, [], {"text": "a" * 1_000_000})
+
+
 class TestValidateTemplate:
     @pytest.mark.parametrize(
         "state, message",
@@ -96,6 +143,16 @@ class TestValidateTemplate:
         assert validate_template(
             PromptTemplateFormat.MUSTACHE, TextState(type="text", template="{{a}} {{b.c}}"), []
         ) == ["a", "b"]
+
+
+def test_mustache_partial_does_not_read_files_from_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "partial.mustache").write_text("contents of a file on the server")
+    monkeypatch.chdir(tmp_path)
+    state = TextState(type="text", template=f"A{{{{> partial}}}}B{{{{> {tmp_path / 'partial'}}}}}C")
+    rendered = render_decision(PromptTemplateFormat.MUSTACHE, state, [], {})
+    assert rendered.state == "ABC"
 
 
 def test_variables_are_named_as_prompts_name_them() -> None:

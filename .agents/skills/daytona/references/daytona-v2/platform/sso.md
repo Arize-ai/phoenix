@@ -4,7 +4,7 @@ Configure single sign-on and directory sync for your organization through the Ad
 
 SSO (single sign-on) is the sign-in of the members of an organization through the identity provider of their company. It lets the company decide in one place who can sign in to the organization, and directory sync (SCIM) keeps the members in step with its directory.
 
-Daytona represents each identity provider connected to an organization as an SSO connection, with its status and the email domains whose members it signs in. The single sign-on and directory sync configuration belongs to the organization, and an organization shared with Daytona v0 shares it too.
+Daytona represents each identity provider connected to an organization as an SSO connection, tied to the email domains whose members it signs in. The single sign-on and directory sync configuration belongs to the organization as a whole, not to one of its projects.
 
 Use SSO to sign in the members of an organization with their company accounts, and directory sync to add and remove members as the directory changes. Set up both in the Admin Portal, which opens from the SSO page of the dashboard.
 
@@ -42,6 +42,11 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/sso/setup-links' \
 | --- | --- |
 | `intent` | Sets the setup area that the Admin Portal opens.<br />**Required**<br />**Value:** `sso` for single sign-on or `dsync` for directory sync |
 
+> **Notes:**
+>
+> - **Limits:** The setup link expires five minutes after it is created.
+> - **Effects:** The Admin Portal returns you to the SSO page of the dashboard when you finish the setup.
+
 ## List SSO connections
 
 List SSO connections to see the identity providers connected to an organization. An SSO connection links an organization to one identity provider, which signs in its members.
@@ -55,8 +60,12 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/sso/connections?limit=100' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `cursor` | Continues from a previous page. |
+| `cursor` | Continues from a previous page.<br />**Format:** the next_cursor of the previous page |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+
+> **Notes:**
+>
+> - **Effects:** The response holds no connections until the setup in the Admin Portal is complete.
 
 ## Permissions
 

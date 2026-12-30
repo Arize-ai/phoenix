@@ -94,7 +94,7 @@ These need Phoenix server 23.0.0 or later.
 
 ### Add a project evaluator with the REST API
 
-1. For an LLM evaluator, create the prompt: `POST /v1/prompts`. The prompt must have a tool for each output of the evaluator. The tool has the name of the output and a `label` parameter that lists the labels. For an example, see the [CLI reference](/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli#px-project-evaluator).
+1. For an LLM evaluator, create the prompt: `POST /v1/prompts`. The prompt must have a tool for each output of the evaluator. The tool has the name of the output and a `label` parameter that lists the labels. Do not set the tool choice to `none`. If an output has no tool that the model can call, Phoenix refuses the evaluator with a 422 error that names the output. For an example, see the [CLI reference](/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli#px-project-evaluator).
 2. Create the evaluator: `POST /v1/evaluators`.
 3. Add the evaluator to the project: `POST /v1/projects/{project}/evaluators`.
 

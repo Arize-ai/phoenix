@@ -14,7 +14,7 @@
     "start": "NODE_NO_WARNINGS=1 node dist/index.js"
   },
   "dependencies": {
-    "@arizeai/openinference-instrumentation-openai": "^4.4.6",
+    "@arizeai/openinference-instrumentation-openai": "^4.7.3",
     "@arizeai/openinference-semantic-conventions": "^2.17.0",
     "@arizeai/phoenix-client": "workspace:*",
     "@arizeai/phoenix-evals": "workspace:*",
@@ -22,7 +22,7 @@
     "@clack/prompts": "^1.9.0",
     "autoevals": "^0.3.0",
     "dotenv": "^17.4.2",
-    "openai": "^6.49.0",
+    "openai": "^7.74.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

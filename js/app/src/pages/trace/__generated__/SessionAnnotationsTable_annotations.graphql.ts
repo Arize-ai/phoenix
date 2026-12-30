@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<d593ecf175f31ec873ac965ed4c60451>>
+ * @generated SignedSource<<aa0926fed7d50ea49b3fae27a86a5657>>
  * @lightSyntaxTransform
  */
 
@@ -16,6 +16,7 @@ export type SessionAnnotationsTable_annotations$data = {
   readonly sessionAnnotations: ReadonlyArray<{
     readonly annotatorKind: AnnotatorKind;
     readonly createdAt: string;
+    readonly evaluatorTraceId: string | null;
     readonly explanation: string | null;
     readonly id: string;
     readonly identifier: string;
@@ -157,6 +158,13 @@ return {
             }
           ],
           "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "evaluatorTraceId",
+          "storageKey": null
         }
       ],
       "storageKey": null
@@ -167,6 +175,6 @@ return {
 };
 })();
 
-(node as any).hash = "762ba178670c9135c68b31c40910cae5";
+(node as any).hash = "f255d18e06043c61fa5dc0bb6b7c78fa";
 
 export default node;

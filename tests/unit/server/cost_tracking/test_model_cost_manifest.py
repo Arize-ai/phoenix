@@ -454,17 +454,18 @@ def test_decision_entries_carry_expected_rates_and_tiers(manifest: dict[str, Any
             "new_rate": pytest.approx(elevated_rate, rel=1e-9),
         }
 
-    for jev_name in (
-        "typesafe/jev-latest",
-        "typesafe/jev-1.14.0",
-        "typesafe/jev-1.13.0",
-        "typesafe/jev-preview",
+    for jev_name, input_rate in (
+        ("typesafe/jev-latest", 4.2e-8),
+        ("typesafe/jev-1.14.0", 4.2e-8),
+        ("typesafe/jev-1.13.0", 4.2e-8),
+        ("typesafe/jev-preview", 2.1e-8),
+        ("typesafe/jev-1.16.0", 2.1e-8),
     ):
         jev = decisions[jev_name]
         assert jev.get("provider") == "typesafe"
         assert jev["token_prices"] == [
             {
-                "base_rate": pytest.approx(4.2e-8, rel=1e-9),
+                "base_rate": pytest.approx(input_rate, rel=1e-9),
                 "is_prompt": True,
                 "token_type": "input",
             },

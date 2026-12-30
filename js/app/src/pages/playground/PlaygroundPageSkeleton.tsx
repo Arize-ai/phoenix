@@ -1,9 +1,9 @@
 import { css } from "@emotion/react";
-import { useDefaultLayout } from "react-resizable-panels";
 
 import { EdgeFade, Skeleton } from "@phoenix/components";
 
-import { PLAYGROUND_PANEL_LAYOUT_ID } from "./playgroundPanelLayout";
+import type { PlaygroundWorkspaceMode } from "./workspace/playgroundWorkspaceModel";
+import { readSavedPresetId } from "./workspace/playgroundWorkspacePersistence";
 
 const playgroundPageSkeletonCSS = css`
   display: flex;
@@ -20,38 +20,43 @@ const playgroundPageSkeletonCSS = css`
   .playground-page-skeleton__panels {
     flex: 1 1 auto;
     display: flex;
-    flex-direction: column;
-    gap: var(--global-dimension-size-200);
+    gap: var(--global-dimension-size-100);
     min-height: 0;
-    padding: 0 var(--global-dimension-size-200) var(--global-dimension-size-200);
+    padding: 0 var(--global-dimension-size-100) var(--global-dimension-size-100);
+  }
+  .playground-page-skeleton__panels[data-orientation="horizontal"] {
+    flex-direction: row;
+  }
+  .playground-page-skeleton__panels[data-orientation="vertical"] {
+    flex-direction: column;
   }
   .playground-page-skeleton__panel {
     flex: 1 1 0;
+    min-width: 0;
     min-height: 0;
   }
 `;
 
 type PlaygroundPageSkeletonProps = {
-  /**
-   * The panels the loaded page mounts, from {@link getPlaygroundPanelIds}.
-   * Must be referentially stable: the saved layout is read by these ids.
-   */
-  panelIds: string[];
+  workspaceMode: PlaygroundWorkspaceMode;
 };
 
 /**
- * A loading placeholder for the playground: the page header, then one box per
- * panel the loaded page mounts, sized from the user's saved panel layout, or
- * split evenly when there is none, as the panel group itself would be.
+ * A loading placeholder for the playground workspace: the page header, then
+ * panes matching the active workspace mode's saved or default preset
+ * (side-by-side columns in manual mode, stacked rows in dataset mode).
  */
 export function PlaygroundPageSkeleton({
-  panelIds,
+  workspaceMode,
 }: PlaygroundPageSkeletonProps) {
-  const { defaultLayout } = useDefaultLayout({
-    id: PLAYGROUND_PANEL_LAYOUT_ID,
-    panelIds,
-    storage: localStorage,
-  });
+  const presetId = readSavedPresetId(workspaceMode);
+  const orientation =
+    presetId === "stacked" ||
+    presetId === "compare" ||
+    (presetId === "custom" && workspaceMode === "dataset")
+      ? "vertical"
+      : "horizontal";
+
   return (
     <div
       role="status"
@@ -72,16 +77,19 @@ export function PlaygroundPageSkeleton({
       <EdgeFade
         edge="bottom"
         className="playground-page-skeleton__panels"
+        data-orientation={orientation}
         aria-hidden
       >
-        {panelIds.map((panelId) => (
-          <Skeleton
-            key={panelId}
-            className="playground-page-skeleton__panel"
-            style={{ flexGrow: defaultLayout?.[panelId] ?? 1 }}
-            borderRadius="medium"
-          />
-        ))}
+        <Skeleton
+          className="playground-page-skeleton__panel"
+          style={{ flexGrow: orientation === "horizontal" ? 58 : 54 }}
+          borderRadius="medium"
+        />
+        <Skeleton
+          className="playground-page-skeleton__panel"
+          style={{ flexGrow: orientation === "horizontal" ? 42 : 46 }}
+          borderRadius="medium"
+        />
       </EdgeFade>
     </div>
   );

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<bf3231200c124eb06fd0cbc49dd3b5e7>>
+ * @generated SignedSource<<39649566cd07734c6866496d02e08e41>>
  * @lightSyntaxTransform
  */
 
@@ -200,6 +200,13 @@ return {
                       }
                     ],
                     "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "evaluatorTraceId",
+                    "storageKey": null
                   }
                 ],
                 "storageKey": null
@@ -214,12 +221,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "d4fc0521e404d000f55ff06d8e7a1fbb",
+    "cacheID": "f92eb5fe32118b925bcf9b3587fb1871",
     "id": null,
     "metadata": {},
     "name": "SessionAnnotationsTableQuery",
     "operationKind": "query",
-    "text": "query SessionAnnotationsTableQuery(\n  $id: ID!\n) {\n  session: node(id: $id) {\n    __typename\n    ...SessionAnnotationsTable_annotations\n    id\n  }\n}\n\nfragment SessionAnnotationsTable_annotations on ProjectSession {\n  id\n  sessionAnnotations {\n    id\n    name\n    label\n    score\n    explanation\n    metadata\n    annotatorKind\n    identifier\n    source\n    createdAt\n    updatedAt\n    user {\n      id\n      username\n      profilePictureUrl\n    }\n  }\n}\n"
+    "text": "query SessionAnnotationsTableQuery(\n  $id: ID!\n) {\n  session: node(id: $id) {\n    __typename\n    ...SessionAnnotationsTable_annotations\n    id\n  }\n}\n\nfragment SessionAnnotationsTable_annotations on ProjectSession {\n  id\n  sessionAnnotations {\n    id\n    name\n    label\n    score\n    explanation\n    metadata\n    annotatorKind\n    identifier\n    source\n    createdAt\n    updatedAt\n    user {\n      id\n      username\n      profilePictureUrl\n    }\n    evaluatorTraceId\n  }\n}\n"
   }
 };
 })();

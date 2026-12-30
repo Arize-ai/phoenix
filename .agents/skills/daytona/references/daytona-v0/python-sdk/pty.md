@@ -15,7 +15,6 @@
 
 
 
-
 Daytona provides powerful pseudo terminal (PTY) capabilities through the `process` module in sandboxes. PTY sessions allow you to create interactive terminal sessions that can execute commands, handle user input, and manage terminal operations.
 
 A PTY (Pseudo Terminal) is a virtual terminal interface that allows programs to interact with a shell as if they were connected to a real terminal. PTY sessions in Daytona enable:
@@ -28,6 +27,8 @@ A PTY (Pseudo Terminal) is a virtual terminal interface that allows programs to 
 ## Create PTY session
 
 Create an interactive terminal session that can execute commands and handle user input.
+
+Use `envs` for non-sensitive terminal settings such as `TERM` and `LANG`. For external API credentials, [attach named Secrets when creating the sandbox](./secrets.md#use-a-secret-in-a-sandbox), before opening the PTY. Commands can read the inherited placeholder and send it in HTTPS request headers to the Secret's allowed hosts. Do not paste raw keys into `sendInput`, `send_input`, or shell commands. Secrets do not authenticate SSH connections or protocols outside the [substitution scope](./secrets.md#substitution-scope).
 
 ```python
 from daytona.v0 import PtySize

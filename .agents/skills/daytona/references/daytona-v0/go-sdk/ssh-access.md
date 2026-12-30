@@ -1,5 +1,4 @@
 
-
 Daytona provides SSH access to your sandboxes using token-based authentication. This allows you to connect from local terminals, IDEs, and development tools without installing additional software.
 
 ## Access from Dashboard
@@ -9,9 +8,9 @@ Create an SSH access token directly from the [Daytona Dashboard ↗](https://app
 1. Go to [Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
 2. Locate the sandbox you want to create an SSH access token for
 3. Click the sandbox options menu (**⋮**)
-4. Select <Button>Create SSH Access</Button>
+4. Select **Create SSH Access**
 5. Set the expiration time (defaults to 60 minutes)
-6. Click <Button>Create</Button>
+6. Click **Create**
 
 Daytona generates a token and displays it in the modal. Copy the token and use it to connect to your sandbox.
 
@@ -28,7 +27,7 @@ When you create a sandbox, Daytona displays the SSH command automatically in the
 ```text
 Sandbox '<sandboxId>' created successfully
 Connect via SSH:         daytona-v0 ssh <sandboxId>
-Open the Web Terminal:   https://22222-<sandboxId>.proxy.daytona.work
+Open the Web Terminal:   https://22222-<sandboxId>.{previewDomain}
 ```
 
 To SSH into an existing sandbox, use the following command:
@@ -72,6 +71,11 @@ JetBrains Gateway provides remote development support for connecting to your san
 ### Expiration
 
 SSH access tokens expire automatically after 60 minutes. You can specify a custom expiration time when creating the token using the `expires_in_minutes` parameter.
+
+### Validate token
+
+Check whether an SSH access token is valid. The result also returns the ID of the sandbox that the token gives access to.
+
 
 ### Revoke token
 

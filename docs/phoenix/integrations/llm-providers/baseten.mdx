@@ -1,13 +1,78 @@
 ---
 title: "Baseten"
-sidebarTitle: "Overview"
-description: "Baseten serves foundation models and custom model deployments through OpenAI-compatible APIs. Use Phoenix tracing to observe every request your app sends to Baseten."
+description: "Trace every request your app sends to Baseten's foundation models and custom model deployments through the OpenAI SDK."
 ---
 
-<Card title="Baseten" href="https://www.baseten.co/" icon="globe" horizontal>
-  [](https://www.baseten.co/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | OpenInference [OpenAI instrumentation](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+Baseten's API is OpenAI-compatible, so the OpenAI instrumentor traces it. You do not need a separate Baseten instrumentor. [Baseten Model APIs](https://docs.baseten.co/inference/model-apis/overview) lists the models and endpoints.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/baseten/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. Set both in the shell that runs your app. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here.
+
+        {/* snippet: examples/docs/baseten/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "baseten-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set your Baseten API key and the model to call:
+
+        ```bash
+        export BASETEN_API_KEY="<your-baseten-api-key>"
+        export BASETEN_MODEL="<your-baseten-model-id>"
+        ```
+
+        Create the OpenAI client after `register`, with `base_url` set to `https://inference.baseten.co/v1`. Use your Baseten API key, not an OpenAI key, or Baseten returns `401`. `BASETEN_MODEL` must be a Baseten model ID or deployment that supports OpenAI-compatible chat completions.
+
+        {/* snippet: examples/docs/baseten/python/app.py#run */}
+        ```python app.py
+        import openai
+
+        client = openai.OpenAI(
+            base_url="https://inference.baseten.co/v1",
+            api_key=os.environ["BASETEN_API_KEY"],
+        )
+
+        response = client.chat.completions.create(
+            model=os.environ["BASETEN_MODEL"],
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Explain one benefit of tracing LLM calls in production.",
+                },
+            ],
+        )
+        print(response.choices[0].message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each request is an LLM span named `ChatCompletion`, with the prompt, response, model name, token counts and latency.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card horizontal title="Baseten Tracing" href="/docs/phoenix/integrations/llm-providers/baseten/baseten-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
 </Columns>

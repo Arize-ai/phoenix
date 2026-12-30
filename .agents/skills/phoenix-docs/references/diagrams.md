@@ -24,7 +24,26 @@ The diagram reads as part of the page, not as a picture placed on it.
 4. **Color has a meaning.** Accent marks the thing to look at or the item that is active. Ink (`--mark`, drawn with `Diagram.marker`) marks a result: evaluated. It is a solid diamond, never a check or green, because a result is not a pass. Amber (`--wait`) is waiting: a delay. Gray is everything else. Use no other colors.
 5. **Four type roles.** `.label` (14 px) names a thing, `.body` (13 px) explains it, `.kicker` (11 px mono capitals) heads a group, and `.chip-text` (10 px mono) labels a chip. No other sizes. Product names, such as span kinds, stay in mono.
 6. **Real vocabulary.** Use the product terms in [terminology.md](terminology.md) and the shapes that the app uses: a tree of span rows with kind chips, an annotation chip, a tag. Use the same numbers and defaults as the page.
-7. **Sized for the column.** The wide layout is 680 px wide and shows at 1:1 in the docs column. The narrow layout is 340 px wide, for phones. Text is never scaled below its role size. Each diagram declares both sizes.
+7. **Sized for the column.** The wide layout is 680 px wide and shows at 1:1 in the docs column. The narrow layout is 340 px wide, for phones. Text is never drawn below its role size at the declared width; the column then scales the whole drawing, as [Screens](#screens) shows. Each diagram declares both sizes.
+
+## Screens
+
+A diagram shows in an iframe that cuts off everything outside its canvas. The docs column changes width with the screen, so the iframe scales the drawing:
+
+| Window | Column | Layout | Scale |
+| --- | --- | --- | --- |
+| 320 to 430 px (phones) | 280 to 390 px | narrow | 0.82 to 1.15 |
+| 480 to 639 px | 440 to 599 px | narrow, capped at 425 px | 1.25 |
+| 640 to 1023 px | 600 to 728 px | wide | 0.88 to 1.07 |
+| 1024 px and wider | 529 to 721 px | wide | 0.78 to 1.06 |
+
+Every diagram must work at every width in this table, in both themes. A diagram that looks right in its stills can still fail on a phone:
+
+- **Nothing leaves the canvas.** Every shape and every frame of the motion stays inside the declared size, strokes included. A row that slides out of a list, an arrow that overshoots, or a box that is 1 px too tall is cut off. Clip a list that scrolls to its own region, and make the declared height hold the tallest frame.
+- **Text keeps a margin from the right and bottom edges.** Text can start at x = 0 to line up with the page, but it must not end at the edge: a wider font fallback on a phone then cuts the last glyph.
+- **The sizes on the tag match the diagram.** A stale `wide` or `narrow` on a `<Diagram>` tag gives the iframe the wrong aspect ratio, so the drawing is letterboxed or cut.
+
+`check` and `screens` test these. Run both before you publish a diagram, and fix every problem that they report.
 
 ## Layout
 
@@ -89,7 +108,7 @@ Use [the AI engineering ring](../assets/diagrams/ai-engineering-ring.html) as a 
 | `assets/diagrams/runtime.js` | `Diagram.start({ duration, build })`, the helpers `el`, `seg`, `ease`, `lerp`, and `clamp`, the loop, and `window.__seek`. Shared by every diagram. |
 | `assets/diagrams/<name>.html` | One diagram. It links `base.css` and `runtime.js`, so it opens from disk while you work. |
 | `scripts/diagrams.mjs` | Builds, reviews, publishes, and embeds diagrams. |
-| `docs/snippets/diagram.mdx` | The `<Diagram>` snippet. It loads one iframe per theme and per layout. |
+| `docs/snippets/diagram.mdx` | The `<Diagram>` snippet. It loads one iframe per theme and per layout, and caps the narrow iframe at 1.25 times its width. |
 
 A diagram declares itself in its `<head>`:
 
@@ -109,16 +128,17 @@ A diagram declares itself in its `<head>`:
 ## Add a diagram
 
 1. Write `assets/diagrams/<name>.html`. Use a kebab-case name for the idea, not for the page: `evaluation-delay`, not `overview-diagram-2`.
-2. Run `node scripts/diagrams.mjs stills <name>`. It prints a review sheet with each theme, each layout, and each time in `diagram-stills`. Check each still against the rules above: Design, Layout, and Borders and emphasis. Look for text that overlaps or is cut off, content under the pause control, text that touches an edge, empty areas, and borders inside borders. Also run `stills <name> --at <times>` for frames during motion, because a moving item can cover text that the stills do not show.
-3. Run `node scripts/diagrams.mjs push <name>`. A new path is safe to upload from a branch, because no live page uses it yet.
-4. Run `node scripts/diagrams.mjs embed <name>` and paste its two lines into the page: the import after the frontmatter, and the `<Diagram>` tag where the diagram goes.
-5. Check the page on the local docs server in both themes, at desktop width and at phone width.
+2. Run `node scripts/diagrams.mjs check <name>`. It measures every shape in each layout, every 0.1 seconds of the motion, and fails if one is outside the canvas, text ends within 2 px of the right or bottom edge, or text is under the pause control.
+3. Run `node scripts/diagrams.mjs stills <name>`. It prints a review sheet with each theme, each layout, and each time in `diagram-stills`. Check each still against the rules above: Design, Layout, and Borders and emphasis. Look for text that overlaps or is cut off, content under the pause control, text that touches an edge, empty areas, and borders inside borders. Also run `stills <name> --at <times>` for frames during motion, because a moving item can cover text that the stills do not show.
+4. Run `node scripts/diagrams.mjs push <name>`. A new path is safe to upload from a branch, because no live page uses it yet.
+5. Run `node scripts/diagrams.mjs embed <name>` and paste its two lines into the page: the import after the frontmatter, and the `<Diagram>` tag where the diagram goes.
+6. Start the local docs server (`npx mint dev`) and run `node scripts/diagrams.mjs screens <name> --base http://localhost:3000`. It loads each page that embeds the diagram at 320 to 1440 px, in both themes. It fails if a page scrolls sideways, an embed shows no iframe or the wrong theme or layout, the drawing does not fill its iframe, or the drawing is scaled outside 0.75 to 1.3 times its size. It prints a review sheet per diagram with each width in each theme: look at every frame of it for text or shapes that are cut off.
 
 ## Change a published diagram
 
 Diagram paths never change. Replacing a published file changes every live page that uses it, before your PR merges. The `version` on each `<Diagram>` tag is the build fingerprint, and it goes in the iframe URL. Browsers and the GCS edge cache keep a URL for an hour (`Cache-Control: public, max-age=3600`), so a page shows a change only when its tag has the new version. So:
 
-1. Edit the source in a PR, and review the stills.
+1. Edit the source in a PR. Run `check`, review the stills, and run `screens`. Until you replace the published file, `screens` shows the old one.
 2. Run `node scripts/diagrams.mjs embed <name>` and update each `<Diagram>` tag for it in the same PR.
 3. After the PR merges, run `node scripts/diagrams.mjs push --replace <name>` at once. Until then, the deployed pages request the new version and get the old file, and caches keep it under the new URL for an hour.
 

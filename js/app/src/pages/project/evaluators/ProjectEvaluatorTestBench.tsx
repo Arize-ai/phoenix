@@ -39,11 +39,9 @@ import type { EvaluatorPreviewDefinition } from "@phoenix/components/evaluators/
 import { formatEvaluationTargetPlural } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import { ProjectEvaluatorRecordInspector } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRecordInspector";
 import { ProjectEvaluatorRecordTable } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRecordTable";
-import type {
-  ProjectEvaluatorRecordKind,
-  ProjectEvaluatorTarget,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import type { ProjectEvaluatorTarget } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import { usePublishProjectEvaluatorBench } from "@phoenix/pages/project/evaluators/useProjectEvaluatorBenchRegistration";
+import type { ProjectEvaluatorRecordKind } from "@phoenix/types";
 
 /**
  * Labels read inside the sentence "12 spans matched in the …", so they are

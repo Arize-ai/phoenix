@@ -42,6 +42,40 @@ describe("getProjectEvaluatorStatus", () => {
   });
 
   it.each([
+    ["HEALTHY", false, true],
+    ["STARTING", false, true],
+    ["NEVER_RUN", false, true],
+    ["NEVER_RUN", true, false],
+    ["DISABLED", false, true],
+    ["DEGRADED", false, false],
+    ["ERROR", false, false],
+  ] as const)(
+    "draws %s (all arrivals declined: %s) quietly: %s",
+    (status, allArrivalsDeclined, isQuiet) => {
+      expect(
+        getProjectEvaluatorStatus({
+          projectEvaluator: buildProjectEvaluator({
+            runSummary: { status, allArrivalsDeclined },
+          }),
+          now: NOW,
+        }).isQuiet
+      ).toBe(isQuiet);
+    }
+  );
+
+  it("keeps a blocked evaluator's color", () => {
+    expect(
+      getProjectEvaluatorStatus({
+        projectEvaluator: buildProjectEvaluator({
+          evaluator: { kind: "CODE", sandboxConfig: null },
+          runSummary: { status: "ERROR" },
+        }),
+        now: NOW,
+      })
+    ).toMatchObject({ label: "Blocked", isQuiet: false });
+  });
+
+  it.each([
     ["was removed", null],
     ["is turned off", { enabled: false, provider: { enabled: true } }],
     ["provider is turned off", { enabled: true, provider: { enabled: false } }],

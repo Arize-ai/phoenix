@@ -121,17 +121,16 @@ def read_open_issue_labels(*, issue_number: int) -> set[str]:
     return {label["name"] for label in issue["labels"]} if issue["state"] == "OPEN" else set()
 
 
-def set_result_label(*, issue_number: int, labels: set[str], outcome: Outcome) -> None:
-    if outcome not in OUTCOME_LABELS:
-        return
-    wanted, stale = OUTCOME_LABELS[outcome]
-    changes = []
-    if wanted not in labels:
-        changes += ["--add-label", wanted]
-    if stale in labels:
-        changes += ["--remove-label", stale]
-    if changes:
-        run_gh("issue", "edit", str(issue_number), *changes)
+def finish_repro_labels(*, issue_number: int, labels: set[str], outcome: Outcome | None) -> None:
+    """Swap in the outcome's label and drop factory-repro, so applying it again starts a run."""
+    changes = ["--remove-label", REPRO_LABEL]
+    if outcome in OUTCOME_LABELS:
+        wanted, stale = OUTCOME_LABELS[outcome]
+        if wanted not in labels:
+            changes += ["--add-label", wanted]
+        if stale in labels:
+            changes += ["--remove-label", stale]
+    run_gh("issue", "edit", str(issue_number), *changes)
 
 
 def start_investigation_session(
@@ -270,7 +269,6 @@ def run_repro(*, repo: str, issue_number: int, sha: str, sender: str) -> None:
         kind="issue",
         snapshot=snapshot,
         additional_policy=ISSUE_ELIGIBILITY_POLICY,
-        log_details=False,
     )
     report = None
     if problem is not None:
@@ -287,13 +285,17 @@ def run_repro(*, repo: str, issue_number: int, sha: str, sender: str) -> None:
     if REPRO_LABEL not in labels:
         return
     if read_repro_input(issue_number=issue_number) != snapshot:
+        finish_repro_labels(issue_number=issue_number, labels=labels, outcome=None)
         print(
             "Issue content changed during the run. Reapply factory-repro to test the latest report."
         )
         return
 
-    if report is not None:
-        set_result_label(issue_number=issue_number, labels=labels, outcome=report.outcome)
+    finish_repro_labels(
+        issue_number=issue_number,
+        labels=labels,
+        outcome=report.outcome if report is not None else None,
+    )
     run_url = f"{os.environ['GITHUB_SERVER_URL']}/{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
     comment_on_issue(
         issue_number=issue_number,

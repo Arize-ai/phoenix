@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Spans created inside using_session get its session ID</title>
 <meta name="description" content="A using_session block with the session ID chat-42 opens and puts session.id into the OpenTelemetry context, which was empty. While the block is open, the agent runs and creates spans in order: the support-agent span, then the chat, get_order, and chat spans under it. When each span starts, the OpenInference tracer copies session.id from the context into the span. Auto-instrumentors use OpenInference tracers, so their spans get it too. At the end, every span in the block has session.id chat-42.">
-<meta name="diagram-wide" content="680x232">
+<meta name="diagram-wide" content="680x236">
 <meta name="diagram-narrow" content="340x324">
 <meta name="diagram-stills" content="0.6,1.6,3.4,8.3">
 <link rel="stylesheet" href="base.css">

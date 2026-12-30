@@ -134,6 +134,27 @@ describe("evaluatorStore record kind", () => {
     });
   });
 
+  it("drops paths into metadata only the previous record kind carries", () => {
+    const store = createFreeformStore({
+      evaluatorMappingSource: {
+        recordKind: "span",
+        source: { input: null, output: null, metadata: {} },
+      },
+    });
+    store.getState().setPathMapping({
+      kind: "metadata.span_kind",
+      question: "input",
+    });
+    store.getState().setLiteralMapping({ rubric: "helpfulness" });
+
+    store.getState().setEvaluatorRecordKind("session");
+
+    expect(store.getState().evaluator.inputMapping).toEqual({
+      pathMapping: { question: "input" },
+      literalMapping: { rubric: "helpfulness" },
+    });
+  });
+
   it("preserves raw string and null span input/output verbatim", () => {
     const store = createFreeformStore({
       evaluatorMappingSource: {

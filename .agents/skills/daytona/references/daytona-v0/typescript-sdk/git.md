@@ -6,7 +6,6 @@
 
 
 
-
 ## Git
 
 Provides Git operations within a Sandbox.
@@ -706,7 +705,6 @@ console.log(`Commits behind: ${status.behind}`);
 ```
 
 ***
-
 
 ## GitCommitResponse
 

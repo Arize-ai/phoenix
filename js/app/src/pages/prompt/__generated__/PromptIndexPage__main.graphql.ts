@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<de834742e826f30ab583405bee1c7d80>>
+ * @generated SignedSource<<5e4250504b443fddabd06727bdcb5c24>>
  * @lightSyntaxTransform
  */
 
@@ -33,7 +33,13 @@ const node: ReaderFragment = {
   "selections": [
     {
       "alias": null,
-      "args": null,
+      "args": [
+        {
+          "kind": "Literal",
+          "name": "first",
+          "value": 1
+        }
+      ],
       "concreteType": "PromptVersionConnection",
       "kind": "LinkedField",
       "name": "promptVersions",
@@ -82,7 +88,7 @@ const node: ReaderFragment = {
           "storageKey": null
         }
       ],
-      "storageKey": null
+      "storageKey": "promptVersions(first:1)"
     },
     {
       "args": null,
@@ -94,6 +100,6 @@ const node: ReaderFragment = {
   "abstractKey": null
 };
 
-(node as any).hash = "a883b83f574448623a2b02a60d899d41";
+(node as any).hash = "fbadb19280712008e65569b2693300f6";
 
 export default node;

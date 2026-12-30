@@ -2,6 +2,7 @@ import { css } from "@emotion/react";
 
 import type { TextProps } from "@phoenix/components";
 import { Text } from "@phoenix/components";
+import { keepLastCharacters } from "@phoenix/utils/textTransformUtils";
 
 const idTruncateCSS = css`
   text-decoration: underline;
@@ -25,7 +26,7 @@ export function IdTruncate({
   textProps?: Partial<TextProps>;
   ellipsis?: boolean;
 }) {
-  const truncatedValue = id.length <= length ? id : id.slice(length * -1);
+  const truncatedValue = keepLastCharacters({ value: id, length });
 
   return (
     <Text title={id} css={idTruncateCSS} {...textProps}>

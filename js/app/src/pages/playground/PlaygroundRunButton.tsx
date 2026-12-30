@@ -33,6 +33,7 @@ import { useCancelPlaygroundRun } from "./useCancelPlaygroundRun";
 
 const EVALUATORS_NEED_A_DATASET = "Select a dataset to run evaluators";
 const EXAMPLES_ARE_BEING_EDITED = "Save or cancel the example edits to run";
+const NO_TASKS_TO_RUN = "Create or open a task to run";
 /** Instance labels match the A, B, C shown in each instance header. */
 function getInstanceLabel(index: number): string {
   return String.fromCharCode("A".charCodeAt(0) + index);
@@ -115,10 +116,13 @@ export function PlaygroundRunButton() {
     (session) => session.mode !== "read"
   );
 
+  const hasInstances = instances.length > 0;
+
   // Evaluators judge dataset examples; prompts can also run on manual input.
   // Neither runs while the examples are being edited: the server would judge
   // the saved examples, not the ones on screen.
   const canRun =
+    hasInstances &&
     (!isJudgingRole || hasDataset) &&
     !isEditingExamples &&
     blockedReason == null;
@@ -181,17 +185,16 @@ export function PlaygroundRunButton() {
   );
 
   if (!canRun && !isRunning) {
+    let disabledReason = EVALUATORS_NEED_A_DATASET;
+    if (!hasInstances) {
+      disabledReason = NO_TASKS_TO_RUN;
+    } else if (isEditingExamples) {
+      disabledReason = EXAMPLES_ARE_BEING_EDITED;
+    } else if (blockedReason != null) {
+      disabledReason = blockedReason;
+    }
     return (
-      <DisabledButtonTooltip
-        label="Run"
-        reason={
-          isEditingExamples
-            ? EXAMPLES_ARE_BEING_EDITED
-            : blockedReason != null
-              ? blockedReason
-              : EVALUATORS_NEED_A_DATASET
-        }
-      >
+      <DisabledButtonTooltip label="Run" reason={disabledReason}>
         {button}
       </DisabledButtonTooltip>
     );

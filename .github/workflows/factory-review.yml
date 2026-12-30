@@ -80,6 +80,8 @@ jobs:
           FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           FACTORY_GITHUB_LOGIN: ${{ vars.FACTORY_GITHUB_LOGIN }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # review.py skips an automatic review of a release or GitOps PR the app opened.
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           AUTOMATIC_REVIEW: ${{ github.event_name == 'pull_request_target' && contains(fromJSON('["opened", "ready_for_review"]'), github.event.action) }}
         run: |
           set -euo pipefail

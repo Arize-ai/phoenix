@@ -15,6 +15,8 @@ Manage project secrets. Values are encrypted at rest and never returned.
 
 `GET /secrets`
 
+Deprecated: use `GET /secrets/search` to list the project's secrets.
+
 **Auth:** `api_key` (`read:secrets`), `platform_token` (`read:secrets`)
 
 ### Parameters
@@ -130,8 +132,9 @@ hyphens. A name with a hyphen is attached to a sandbox under an explicit
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `allowed_domains` | array of string | No | Required per-secret egress scope: hostnames or `*.` wildcards, or `["*"]` for any verified host. Hostnames must be ASCII with at least two LDH labels (1..63 characters each, no leading/trailing hyphen; at most 253 characters total). IP literals and public-suffix wildcards are rejected. Entries are lowercased, one trailing dot is removed, and duplicates are removed in input order on create and update. Empty or omitted is rejected. Existing stored rows are not migrated. |
+| `aws` | [AwsSecretCredentials](./schemas.md#awssecretcredentials) | No | An AWS access key pair, for an `aws` secret: requests the sandbox signs with the stand-in key in `AWS_ACCESS_KEY_ID` are signed again with it on their way to the secret's allowed domains. Exactly one of `value` and `aws` is required. Write-only — never echoed back. Every call to IAM, Lake Formation, Deadline Cloud, DataZone and EKS Pod Identity, STS calls other than `GetCallerIdentity`, and some other calls whose answers carry AWS credentials are refused with 403; every other call within those domains is signed, and its answer reaches the sandbox, credentials included (an ECR registry token, for example). |
 | `description` | string \| null | No | An optional user-facing description. |
-| `value` | string | Yes | The secret value (max 64 KiB). Write-only — never echoed back. |
+| `value` | string | No | The secret value (max 64 KiB), for a `value` secret. Exactly one of `value` and `aws` is required. Write-only — never echoed back. |
 
 ### Responses
 
@@ -139,7 +142,7 @@ hyphens. A name with a hyphen is attached to a sandbox under an explicit
 |--------|-------------|--------|
 | 200 | The secret metadata, updated | [Secret](./schemas.md#secret) (`application/json`) |
 | 201 | The created secret metadata | [Secret](./schemas.md#secret) (`application/json`) |
-| 400 | The name, request body, or conditional header is invalid (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 400 | The name, request body, or conditional header is invalid, or the write would change the secret's kind (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | A concurrent request created the secret; retry the request (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -154,11 +157,11 @@ hyphens. A name with a hyphen is attached to a sandbox under an explicit
 
 `PATCH /secrets/{name}`
 
-Changes any subset of the value, the allowed domains and the description,
-and keeps the rest. Without `value`, `allowed_domains` can only remove
-hosts from the scope. Running Linux sandboxes receive a changed value or
-scope without a restart; other sandboxes may receive it only when they
-next start.
+Update the value, allowed domains, description, or any combination of these;
+omitted fields are unchanged. If you omit `value`, you can remove hosts from
+the allowed domains but cannot add hosts. Running Linux, GPU, and macOS
+sandboxes that support runtime secrets apply changes without a restart; use
+`GET /sandboxes/{id}/secrets` to check when the revision is applied.
 
 **Auth:** `api_key` (`write:secrets`), `platform_token` (`write:secrets`)
 
@@ -174,16 +177,17 @@ next start.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `allowed_domains` | array of string | No | The replacement egress scope, in the same form as on create. Without `value`, every entry must already be covered by the stored scope: a request can remove hosts the value reaches, never add them. To add hosts, send `value` too. Omit it to keep the stored scope. |
+| `allowed_domains` | array of string | No | The replacement egress scope, in the same form as on create. Without `value` or `aws`, every entry must already be covered by the stored scope: a request can remove hosts the secret reaches, never add them. To add hosts, send `value` or `aws` too. Omit it to keep the stored scope. |
+| `aws` | [AwsSecretCredentials](./schemas.md#awssecretcredentials) | No | The replacement credentials of an `aws` secret, in the same form as on create. They replace the stored credentials whole: a `session_token` left out is removed. Write-only — never echoed back. Omit it to keep the stored credentials. |
 | `description` | string \| null | No | The replacement description; `null` clears it. Omit it to keep the stored description. |
-| `value` | string | No | The replacement value (max 64 KiB). Write-only — never echoed back. Omit it to keep the stored value. |
+| `value` | string | No | The replacement value (max 64 KiB) of a `value` secret. Write-only — never echoed back. Omit it to keep the stored value. |
 
 ### Responses
 
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 200 | The secret | [Secret](./schemas.md#secret) (`application/json`) |
-| 400 | The request body is invalid, or it adds hosts to the allowed domains without a new value (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 400 | The request body is invalid, sends the field of the other secret kind, or adds hosts to the allowed domains without a new value or key pair (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Secret not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |

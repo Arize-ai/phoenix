@@ -1,0 +1,9 @@
+{
+  "id": "rest-api",
+  "title": "Phoenix REST API",
+  "extractor": "openapi-spec",
+  "renderer": "api",
+  "inputs": {
+    "document": "schemas/openapi.json"
+  }
+}

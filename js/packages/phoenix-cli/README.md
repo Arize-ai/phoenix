@@ -1408,6 +1408,8 @@ px auth status --profile staging --format raw
 
 Make authenticated GraphQL queries against the Phoenix API. Output is `{"data": {...}}` JSON — pipe with `jq '.data.<field>'` to extract values. Only queries are permitted; mutations and subscriptions are rejected.
 
+List fields such as `projects`, `datasets`, and `evaluators` return pages of results. They require `first`, the page size, with a maximum of 1000. To get the next page, pass the `pageInfo { endCursor }` value as `after`.
+
 ```bash
 px api graphql '<query>' [--endpoint <url>] [--api-key <key>]
 ```
@@ -1415,8 +1417,8 @@ px api graphql '<query>' [--endpoint <url>] [--api-key <key>]
 Preview the exact HTTP request as `curl` without executing it:
 
 ```bash
-px api graphql '{ projects { edges { node { name } } } }' --curl
-px api graphql '{ projects { edges { node { name } } } }' --curl --show-token
+px api graphql '{ projects(first: 50) { edges { node { name } } } }' --curl
+px api graphql '{ projects(first: 50) { edges { node { name } } } }' --curl --show-token
 ```
 
 `--curl` prints the equivalent request to stdout and exits without making a network call. Authorization headers are masked by default, including values supplied through `PHOENIX_API_KEY` or `PHOENIX_CLIENT_HEADERS`. Use `--show-token` only when you explicitly need the raw credential in the generated command.
@@ -1452,7 +1454,7 @@ $ px api graphql '{ __type(name: "Experiment") { fields { name type { name } } }
 **Projects:**
 
 ```bash
-$ px api graphql '{ projects { edges { node { name traceCount tokenCountTotal } } } }' | \
+$ px api graphql '{ projects(first: 50) { edges { node { name traceCount tokenCountTotal } } } }' | \
     jq '.data.projects.edges[].node'
 {"name": "default", "traceCount": 1482, "tokenCountTotal": 219083}
 ```
@@ -1460,7 +1462,7 @@ $ px api graphql '{ projects { edges { node { name traceCount tokenCountTotal } 
 **Datasets:**
 
 ```bash
-$ px api graphql '{ datasets { edges { node { name exampleCount experimentCount } } } }' | \
+$ px api graphql '{ datasets(first: 50) { edges { node { name exampleCount experimentCount } } } }' | \
     jq '.data.datasets.edges[].node'
 {"name": "eval-golden-set", "exampleCount": 120, "experimentCount": 4}
 {"name": "rag-test-cases", "exampleCount": 50, "experimentCount": 1}
@@ -1471,11 +1473,11 @@ $ px api graphql '{ datasets { edges { node { name exampleCount experimentCount 
 ```bash
 # List experiments per dataset with error rate and avg latency
 $ px api graphql '{
-  datasets {
+  datasets(first: 50) {
     edges {
       node {
         name
-        experiments {
+        experiments(first: 50) {
           edges {
             node { name runCount errorRate averageRunLatencyMs }
           }
@@ -1487,7 +1489,7 @@ $ px api graphql '{
 
 # Find experiments with failures
 $ px api graphql '{
-  datasets { edges { node { name experiments { edges { node { name errorRate runCount } } } } } }
+  datasets(first: 50) { edges { node { name experiments(first: 50) { edges { node { name errorRate runCount } } } } } }
 }' | jq '.. | objects | select(.errorRate? > 0) | {name, errorRate, runCount}'
 ```
 

@@ -9,7 +9,6 @@
 
 
 
-
 ## CodeInterpreter
 
 Handles Python code interpretation and execution within a Sandbox.
@@ -160,7 +159,6 @@ const result = await codeInterpreter.runCode(code, {
 
 ***
 
-
 ## ExecutionError
 
 Represents an error that occurred during code execution.
@@ -170,6 +168,7 @@ Represents an error that occurred during code execution.
 - `name` _string_ - Error type/class name (e.g., "ValueError", "SyntaxError").
 - `traceback?` _string_ - Full traceback for the error, if available.
 - `value` _string_ - Error value/message.
+
 ## ExecutionResult
 
 Result of code execution.
@@ -179,6 +178,7 @@ Result of code execution.
 - `error?` _ExecutionError_ - Details about an execution error, if one occurred.
 - `stderr` _string_ - Standard error captured during execution.
 - `stdout` _string_ - Standard output captured during execution.
+
 ## OutputMessage
 
 Represents stdout or stderr output from code execution.
@@ -186,6 +186,7 @@ Represents stdout or stderr output from code execution.
 **Properties**:
 
 - `output` _string_ - Output content.
+
 ## RunCodeOptions
 
 Options for executing code in the interpreter.

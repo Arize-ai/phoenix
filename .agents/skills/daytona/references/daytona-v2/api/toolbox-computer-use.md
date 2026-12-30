@@ -11,14 +11,18 @@ Desktop automation. Requests return 503 `ADDON_UNAVAILABLE` when desktop automat
 - [Accessibility tree](#accessibility-tree)
 - [Display inventory](#display-inventory)
 - [Window inventory](#window-inventory)
+- [Press and hold a key](#press-and-hold-a-key)
 - [Press a hotkey](#press-a-hotkey)
 - [Press one key](#press-one-key)
 - [Type text](#type-text)
+- [Release a held key](#release-a-held-key)
 - [Click the mouse](#click-the-mouse)
+- [Press and hold a mouse button](#press-and-hold-a-mouse-button)
 - [Drag the mouse](#drag-the-mouse)
 - [Move the mouse](#move-the-mouse)
 - [Mouse position](#mouse-position)
 - [Scroll the mouse wheel](#scroll-the-mouse-wheel)
+- [Release a held mouse button](#release-a-held-mouse-button)
 - [Desktop process inventory](#desktop-process-inventory)
 - [One desktop process stderr](#one-desktop-process-stderr)
 - [One desktop process stdout](#one-desktop-process-stdout)
@@ -217,6 +221,32 @@ Returns the current top-level window list.
 
 ---
 
+## Press and hold a key
+
+`POST /computeruse/keyboard/down`
+
+Presses a key and keeps it held until `keyboard/up` releases it, or until the desktop stops or restarts. Key names are those of `keyboard/key`, modifiers included. Pressing a key that is already held does nothing. Clicks, drags, scrolls and key presses that name a held modifier leave it held.
+
+### Request Body
+
+`application/json`: [ComputerUseKeyboardHoldRequest](./toolbox-schemas.md#computerusekeyboardholdrequest)
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `key` | string | Yes | The key name, as for `keyboard/key`; modifiers (`shift`, `ctrl`, `alt`, `cmd`) included. |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 | Key held |  |
+| 400 | `BAD_REQUEST` — invalid request body fields or an unsupported key; `UNSUPPORTED_OPERATION` — the key cannot be held on this platform (macOS: a character with no key on the US layout) | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 409 | `DESKTOP_NOT_READY` — the desktop is not ready for actions | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 422 | `UNPROCESSABLE_ENTITY` — the JSON body does not match the request schema | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 503 | `ADDON_UNAVAILABLE` — desktop automation is unavailable | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+
+---
+
 ## Press a hotkey
 
 `POST /computeruse/keyboard/hotkey`
@@ -297,11 +327,37 @@ Types UTF-8 text into the desktop.
 
 ---
 
+## Release a held key
+
+`POST /computeruse/keyboard/up`
+
+Releases a key held by `keyboard/down`. Releasing a key that is not held does nothing.
+
+### Request Body
+
+`application/json`: [ComputerUseKeyboardHoldRequest](./toolbox-schemas.md#computerusekeyboardholdrequest)
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `key` | string | Yes | The key name, as for `keyboard/key`; modifiers (`shift`, `ctrl`, `alt`, `cmd`) included. |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 | Key released |  |
+| 400 | `BAD_REQUEST` — invalid request body fields or an unsupported key; `UNSUPPORTED_OPERATION` — the key cannot be held on this platform (macOS: a character with no key on the US layout) | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 409 | `DESKTOP_NOT_READY` — the desktop is not ready for actions | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 422 | `UNPROCESSABLE_ENTITY` — the JSON body does not match the request schema | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 503 | `ADDON_UNAVAILABLE` — desktop automation is unavailable | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+
+---
+
 ## Click the mouse
 
 `POST /computeruse/mouse/click`
 
-Moves the cursor and clicks the requested mouse button.
+Moves the cursor and clicks the requested mouse button `clicks` times (1 to 10; omitted = 2 with `double`, otherwise 1), holding `modifiers` down for the clicks and releasing them afterwards, also when the click fails. A button held by `mouse/down` is released first.
 
 ### Request Body
 
@@ -310,7 +366,9 @@ Moves the cursor and clicks the requested mouse button.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `button` | string | No | Button name (`left`, `middle`, `right`). Omitted = `left`. |
-| `double` | boolean | No | Whether to double-click instead of single-clicking. |
+| `clicks` | integer (int64) \| null | No | Number of clicks, 1 to 10 (3 selects a line in most applications). Takes precedence over `double`. Omitted = 2 when `double` is true, otherwise 1. |
+| `double` | boolean | No | Whether to double-click instead of single-clicking. Ignored when `clicks` is set. |
+| `modifiers` | array of string | No | Modifier key names held down during the clicks and released afterwards, with the same names as `keyboard/key` modifiers. A modifier already held through `keyboard/down` stays held. |
 | `x` | integer (int64) | Yes | Target X coordinate in desktop pixels. |
 | `y` | integer (int64) | Yes | Target Y coordinate in desktop pixels. |
 
@@ -319,7 +377,35 @@ Moves the cursor and clicks the requested mouse button.
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 200 |  | [ComputerUsePoint](./toolbox-schemas.md#computerusepoint) (`application/json`) |
-| 400 | `BAD_REQUEST` — invalid request body fields or unsupported button values | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 400 | `BAD_REQUEST` — invalid request body fields, `clicks` outside 1 to 10, or unsupported button or modifier values | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 409 | `DESKTOP_NOT_READY` — the desktop is not ready for actions | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 422 | `UNPROCESSABLE_ENTITY` — the JSON body does not match the request schema | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 503 | `ADDON_UNAVAILABLE` — desktop automation is unavailable | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+
+---
+
+## Press and hold a mouse button
+
+`POST /computeruse/mouse/down`
+
+Presses a mouse button and keeps it held until `mouse/up` releases it, or until the desktop stops or restarts. With `x` and `y`, moves the cursor there first. Pressing a button that is already held does nothing.
+
+### Request Body
+
+`application/json`: [ComputerUseMouseButtonRequest](./toolbox-schemas.md#computerusemousebuttonrequest)
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `button` | string | No | Button name (`left`, `middle`, `right`). Omitted = `left`. |
+| `x` | integer (int64) \| null | No | X coordinate in desktop pixels to move to first. Requires `y`; omit both to use the current pointer position. |
+| `y` | integer (int64) \| null | No | Y coordinate in desktop pixels to move to first. Requires `x`. |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 |  | [ComputerUsePoint](./toolbox-schemas.md#computerusepoint) (`application/json`) |
+| 400 | `BAD_REQUEST` — invalid request body fields, only one of `x` and `y`, or an unsupported button | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 409 | `DESKTOP_NOT_READY` — the desktop is not ready for actions | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 422 | `UNPROCESSABLE_ENTITY` — the JSON body does not match the request schema | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 503 | `ADDON_UNAVAILABLE` — desktop automation is unavailable | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
@@ -330,7 +416,7 @@ Moves the cursor and clicks the requested mouse button.
 
 `POST /computeruse/mouse/drag`
 
-Presses a mouse button, drags between two coordinates, and releases it.
+Presses a mouse button, drags between two coordinates, and releases it, holding `modifiers` down for the drag and releasing them afterwards, also when the drag fails. A button held by `mouse/down` is released first.
 
 ### Request Body
 
@@ -341,6 +427,7 @@ Presses a mouse button, drags between two coordinates, and releases it.
 | `button` | string | No | Button name (`left`, `middle`, `right`). Omitted = `left`. |
 | `endX` | integer (int64) | Yes | Drag end X coordinate in desktop pixels. |
 | `endY` | integer (int64) | Yes | Drag end Y coordinate in desktop pixels. |
+| `modifiers` | array of string | No | Modifier key names held down during the drag and released afterwards, with the same names as `keyboard/key` modifiers. A modifier already held through `keyboard/down` stays held. |
 | `startX` | integer (int64) | Yes | Drag start X coordinate in desktop pixels. |
 | `startY` | integer (int64) | Yes | Drag start Y coordinate in desktop pixels. |
 
@@ -349,7 +436,7 @@ Presses a mouse button, drags between two coordinates, and releases it.
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 200 |  | [ComputerUsePoint](./toolbox-schemas.md#computerusepoint) (`application/json`) |
-| 400 | `BAD_REQUEST` — invalid request body fields or unsupported button values | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 400 | `BAD_REQUEST` — invalid request body fields or unsupported button or modifier values | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 409 | `DESKTOP_NOT_READY` — the desktop is not ready for actions | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 422 | `UNPROCESSABLE_ENTITY` — the JSON body does not match the request schema | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 503 | `ADDON_UNAVAILABLE` — desktop automation is unavailable | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
@@ -403,7 +490,7 @@ Returns the current cursor position.
 
 `POST /computeruse/mouse/scroll`
 
-Moves the cursor and scrolls the wheel at the requested position.
+Moves the cursor and scrolls the wheel at the requested position, vertically (`up`, `down`) or horizontally (`left`, `right`), holding `modifiers` down for the scroll and releasing them afterwards, also when the scroll fails.
 
 ### Request Body
 
@@ -412,7 +499,8 @@ Moves the cursor and scrolls the wheel at the requested position.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `amount` | integer (int64) \| null | No | Number of wheel steps. Omitted = `1`. |
-| `direction` | string | Yes | Scroll direction (`up` or `down`). |
+| `direction` | string | Yes | Scroll direction (`up`, `down`, `left` or `right`). |
+| `modifiers` | array of string | No | Modifier key names held down during the scroll and released afterwards, with the same names as `keyboard/key` modifiers. A modifier already held through `keyboard/down` stays held. |
 | `x` | integer (int64) | Yes | Target X coordinate in desktop pixels. |
 | `y` | integer (int64) | Yes | Target Y coordinate in desktop pixels. |
 
@@ -421,7 +509,35 @@ Moves the cursor and scrolls the wheel at the requested position.
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 200 |  | [ComputerUseScrollResponse](./toolbox-schemas.md#computerusescrollresponse) (`application/json`) |
-| 400 | `BAD_REQUEST` — invalid request body fields or unsupported direction values | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 400 | `BAD_REQUEST` — invalid request body fields or unsupported direction or modifier values | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 409 | `DESKTOP_NOT_READY` — the desktop is not ready for actions | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 422 | `UNPROCESSABLE_ENTITY` — the JSON body does not match the request schema | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 503 | `ADDON_UNAVAILABLE` — desktop automation is unavailable | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+
+---
+
+## Release a held mouse button
+
+`POST /computeruse/mouse/up`
+
+Releases a mouse button held by `mouse/down`. With `x` and `y`, moves the cursor there first. Releasing a button that is not held does nothing.
+
+### Request Body
+
+`application/json`: [ComputerUseMouseButtonRequest](./toolbox-schemas.md#computerusemousebuttonrequest)
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `button` | string | No | Button name (`left`, `middle`, `right`). Omitted = `left`. |
+| `x` | integer (int64) \| null | No | X coordinate in desktop pixels to move to first. Requires `y`; omit both to use the current pointer position. |
+| `y` | integer (int64) \| null | No | Y coordinate in desktop pixels to move to first. Requires `x`. |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 |  | [ComputerUsePoint](./toolbox-schemas.md#computerusepoint) (`application/json`) |
+| 400 | `BAD_REQUEST` — invalid request body fields, only one of `x` and `y`, or an unsupported button | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 409 | `DESKTOP_NOT_READY` — the desktop is not ready for actions | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 422 | `UNPROCESSABLE_ENTITY` — the JSON body does not match the request schema | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 503 | `ADDON_UNAVAILABLE` — desktop automation is unavailable | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |

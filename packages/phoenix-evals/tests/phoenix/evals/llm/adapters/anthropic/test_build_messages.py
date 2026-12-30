@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from phoenix.evals.llm.adapters.anthropic.adapter import AnthropicAdapter
+from phoenix.evals.llm._adapters.anthropic.adapter import AnthropicAdapter
 from phoenix.evals.llm.prompts import Message, MessageRole
 
 

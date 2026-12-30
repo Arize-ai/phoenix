@@ -15,7 +15,6 @@
 
 
 
-
 ## Daytona
 
 Main class for interacting with the Daytona API.
@@ -28,8 +27,6 @@ Can be initialized either with explicit configuration or using environment varia
 - `snapshot` _SnapshotService_ - Service for managing Daytona Snapshots
 - `volume` _VolumeService_ - Service for managing Daytona Volumes
 - `warmPool` _WarmPoolService_ - Service for managing Daytona Warm Pools
-
-
 
 **Examples:**
 
@@ -338,7 +335,6 @@ between listing and fetching its node details is skipped.
 
 - `query?` _ListSandboxesQuery_ - Optional filters, sorting, and per-page size.
 
-
 ##### Returns
 
 `AsyncIterableIterator`\<`Sandbox`\>
@@ -368,6 +364,9 @@ start(sandbox: Sandbox, timeout?: number): Promise<void>;
 
 Starts a Sandbox and waits for it to be ready.
 
+Resuming a Windows or Linux VM Sandbox can take minutes, longer than the
+default 60-second timeout. Pass a longer timeout for VM Sandboxes.
+
 **Parameters**:
 
 - `sandbox` _Sandbox_ - The Sandbox to start
@@ -382,8 +381,7 @@ Starts a Sandbox and waits for it to be ready.
 
 ```ts
 const sandbox = await daytona.get('my-sandbox-id');
-// Wait up to 60 seconds for the sandbox to start
-await daytona.start(sandbox, 60);
+await daytona.start(sandbox, 300);  // VM Sandboxes can take minutes to resume
 ```
 
 #### stop()
@@ -409,6 +407,7 @@ Stops a Sandbox.
 const sandbox = await daytona.get('my-sandbox-id');
 await daytona.stop(sandbox);
 ```
+
 ## CodeLanguage
 
 Supported programming languages for code execution
@@ -445,12 +444,18 @@ Base parameters for creating a new Sandbox.
 - `outboundProxyUrl?` _string_ - Outbound proxy URL to route the Sandbox HTTP(S) traffic through. Applied via the HTTP(S)_PROXY environment variables (convenience routing, not a security boundary on its own); combine with domainAllowList for unbypassable network-layer enforcement.
 - `public?` _boolean_ - Is the Sandbox port preview public
 - `queueTimeout?` _number_ - Minutes to wait for runner assignment before the API destroys an unassigned sandbox. Omit to use the organization default.
-- `secrets?` _Record\<string, string\>_ - Optional map of environment variable name to the name of an existing organization Secret to mount into the Sandbox. The env var is set to the Secret's opaque placeholder; the real value is substituted transparently on outbound requests to the Secret's allowed hosts. Every referenced Secret name must already exist in the organization.
+- `secrets?` _Record\<string, string\>_ - Optional map of environment variable name to an existing organization Secret name.
+    Every referenced Secret name must already exist in the organization. Provision Secrets from a trusted host
+    or the dashboard before mounting their names. The env var holds an opaque placeholder, substituted only
+    in HTTPS request headers to allowed hosts. Secrets created with omitted or empty `hosts` permit any HTTPS
+    destination. Set a narrow list of exact provider hostnames for every Secret. See Secret for supported
+    transports and host restrictions. Keep Daytona client credentials on the trusted host, not in the Sandbox.
 - `spot?` _boolean_ - GPU-only. When true, the Sandbox may be instantly terminated without notice to free GPU capacity for an on-demand (non-spot) GPU Sandbox. Rejected when the Sandbox requests no GPUs.
 - `target?` _string_ - Target (region) where the Sandbox is created. Overrides the client-level `target` for this call. When omitted, the client-level `target` is used if configured; otherwise the organization's default region.
 - `ttlMinutes?` _number_ - Maximum time to live in minutes, counted as wall-clock time since creation regardless of sandbox state (0 means disabled). When it elapses the Sandbox is destroyed, even if it is stopped, paused, or archived.
 - `user?` _string_ - Optional os user to use for the Sandbox
 - `volumes?` _VolumeMount\[\]_ - Optional array of volumes to mount to the Sandbox
+
 ## CreateSandboxFromImageParams
 
 Parameters for creating a new Sandbox.
@@ -484,6 +489,7 @@ Parameters for creating a new Sandbox.
 - `ttlMinutes?` _number_
 - `user?` _string_
 - `volumes?` _VolumeMount\[\]_
+
 ## CreateSandboxFromSnapshotParams
 
 Parameters for creating a new Sandbox from a snapshot.
@@ -515,6 +521,7 @@ Parameters for creating a new Sandbox from a snapshot.
 - `ttlMinutes?` _number_
 - `user?` _string_
 - `volumes?` _VolumeMount\[\]_
+
 ## DaytonaConfig
 
 Configuration options for initializing the Daytona client.
@@ -531,6 +538,12 @@ Configuration options for initializing the Daytona client.
     is provided, and must be set either here or in the environment variable `DAYTONA_ORGANIZATION_ID`.
 - `otelEnabled?` _boolean_ - OpenTelemetry tracing enabled.
     If set, all SDK operations will be traced.
+- `otelPackagesDir?` _string_ - Absolute path of a directory to resolve the OpenTelemetry
+    packages from, as if a file in it required them: its `node_modules`, then those of its parent
+    directories, so a hoisted install is found too. Tried after the SDK's own location and before the
+    app's entry script. Read only from this configuration object, never from the environment or a
+    `.env` file. For apps whose bundle does not keep the location of the SDK and that are started
+    from another directory.
 - `requestTimeoutMs?` _number_ - Maximum time in milliseconds the SDK waits for a single HTTP response before
     failing the request. Applies to the Daytona API client and to the toolbox
     clients of every Sandbox obtained from this Daytona instance. Defaults to
@@ -552,7 +565,6 @@ Configuration options for initializing the Daytona client.
 
     - **_Deprecated_** - Polling-only mode will be removed in a future release. Event
 
-
 **Example:**
 
 ```ts
@@ -563,6 +575,7 @@ const config: DaytonaConfig = {
 };
 const daytona = new Daytona(config);
 ```
+
 ## Resources
 
 Resource allocation for a Sandbox.
@@ -575,8 +588,6 @@ Resource allocation for a Sandbox.
 - `gpuType?` _GpuType \| GpuType\[\]_ - Preferred GPU type for the Sandbox
 - `memory?` _number_ - Memory allocation for the Sandbox in GiB
 
-
-
 **Example:**
 
 ```ts
@@ -586,6 +597,7 @@ const resources: SandboxResources = {
     disk: 20    // 20GiB disk
 };
 ```
+
 ## VolumeMount
 
 Represents a volume mount for a Sandbox.
@@ -598,11 +610,10 @@ Represents a volume mount for a Sandbox.
     - _Inherited from_: `SandboxVolume.subpath`
 - `volumeId` _string_ - ID or name of the Volume to mount
 
-
-
 **Extends:**
 
 - `SandboxVolume`
+
 ## CreateSandboxResources
 
 ```ts
@@ -652,13 +663,12 @@ type ForkSandboxParams = {
 };
 ```
 
+Parameters for forking a Sandbox.
+
 **Properties**:
 
 - `name?` _string_ - Optional name for the forked Sandbox. If not provided, a unique name will be generated.
 
-
-
-Parameters for forking a Sandbox.
 ## CODE\_TOOLBOX\_LANGUAGE\_LABEL
 
 ```ts

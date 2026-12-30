@@ -2,14 +2,18 @@
 import asyncio
 import json
 import warnings
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pandas as pd
 import pytest
+from opentelemetry import trace
+from opentelemetry.trace import NoOpTracerProvider
+from pydantic import BaseModel
 
 from phoenix.evals._criteria import ClassificationResponse, ClassificationResult
+from phoenix.evals.decision import DecisionModel
 from phoenix.evals.evaluators import (
     ClassificationEvaluator,
     Criterion,
@@ -20,6 +24,7 @@ from phoenix.evals.evaluators import (
     SmartString,
     _criterion_label_score_map,
     _validate_criterion,
+    async_evaluate_dataframe,
     create_classifier,
     create_evaluator,
     evaluate_dataframe,
@@ -27,6 +32,7 @@ from phoenix.evals.evaluators import (
 )
 from phoenix.evals.llm import LLM, PromptTemplate
 from phoenix.evals.llm.types import ObjectGenerationMethod
+from phoenix.evals.metrics import PrecisionRecallFScore
 
 
 # --- Shared Mock Classes ---
@@ -49,6 +55,28 @@ class MockLLM(LLM):
                     label=self._first_label(c["labels"]),
                     explanation="This is a good result",
                 )
+                for name, c in criteria.items()
+            }
+        )
+
+    async def async_generate_classifications(
+        self, prompt, criteria, include_explanation=True, method=None
+    ):
+        return self.generate_classifications(prompt, criteria, include_explanation, method)
+
+
+class MockDecisionModel(DecisionModel):
+    """Mock DecisionModel judge that skips adapter selection and returns a fixed label."""
+
+    def __init__(self, model: str = "test-decision-model"):
+        # Skip the parent constructor to avoid resolving a real provider/adapter.
+        self.provider = "typesafe"
+        self.model = model
+
+    def generate_classifications(self, prompt, criteria, include_explanation=True, method=None):
+        return ClassificationResponse(
+            results={
+                name: ClassificationResult(label=next(iter(c["labels"])))
                 for name, c in criteria.items()
             }
         )
@@ -638,6 +666,32 @@ class TestClassificationEvaluator:
 
         assert len(result) == 1
         assert result[0].name == "test_evaluator"
+
+    def test_classification_evaluator_llm_judge_has_llm_kind(self):
+        """An LLM-backed classifier tags its evaluator and Scores as kind 'llm'."""
+        evaluator = ClassificationEvaluator(
+            name="test_evaluator",
+            llm=MockLLM(),
+            prompt_template="Test template with {input}",
+            choices=["good", "bad"],
+        )
+
+        assert evaluator.kind == "llm"
+        [score] = evaluator._evaluate({"input": "test"})
+        assert score.kind == "llm"
+
+    def test_classification_evaluator_decision_judge_has_decision_kind(self):
+        """A DecisionModel-backed classifier tags its evaluator and Scores as kind 'decision'."""
+        evaluator = ClassificationEvaluator(
+            name="test_evaluator",
+            llm=MockDecisionModel(),
+            prompt_template="Test template with {input}",
+            choices=["good", "bad"],
+        )
+
+        assert evaluator.kind == "decision"
+        [score] = evaluator._evaluate({"input": "test"})
+        assert score.kind == "decision"
 
     def test_classification_evaluator_evaluate_with_score_map(self):
         """Test classification evaluation with score mapping."""
@@ -1420,6 +1474,146 @@ class TestIntrospectionAndSchema:
         assert criteria[1]["score_map"] == {"wrong": 0, "right": 1}
 
 
+class TestScoreNames:
+    """Covers the score names an evaluator declares and the check on the scores it returns."""
+
+    class DeclaredScoresEvaluator(Evaluator):
+        def __init__(self, *, declared_names: Sequence[str], returned_names: List[str]):
+            super().__init__(name="custom", kind="code")
+            self._declared_names = declared_names
+            self._returned_names = returned_names
+
+        @property
+        def score_names(self) -> Any:
+            return self._declared_names
+
+        def _evaluate(self, eval_input: Dict[str, Any]) -> List[Score]:
+            return [Score(name=name, score=1.0) for name in self._returned_names]
+
+    async def _evaluate(self, evaluator: Evaluator, *, run_async: bool) -> List[Score]:
+        eval_input = {"text": "hello"}
+        input_mapping = {"text": "text"}
+        if run_async:
+            return await evaluator.async_evaluate(eval_input, input_mapping)
+        return evaluator.evaluate(eval_input, input_mapping)
+
+    def test_defaults_to_the_evaluator_name(self):
+        @create_evaluator(name="text_length")
+        def text_length(text: str) -> int:
+            return len(text)
+
+        assert text_length.score_names == ["text_length"]
+
+    def test_single_criterion_classifier_uses_the_evaluator_name(self):
+        evaluator = create_classifier(
+            name="relevance",
+            llm=MockLLM(),
+            prompt_template="judge: {text}",
+            choices=["relevant", "irrelevant"],
+        )
+        assert evaluator.score_names == ["relevance"]
+
+    def test_criteria_list_uses_the_criterion_names_in_order(self):
+        evaluator = ClassificationEvaluator(
+            name="review",
+            llm=MockLLM(),
+            prompt_template="review: {text}",
+            choices=[
+                Criterion(name="helpful", instruction="qa", labels={"yes": None, "no": None}),
+                Criterion(name="accurate", instruction="qb", labels={"yes": None, "no": None}),
+            ],
+        )
+        assert evaluator.score_names == ["helpful", "accurate"]
+        assert [score.name for score in evaluator.evaluate({"text": "hello"})] == [
+            "helpful",
+            "accurate",
+        ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("run_async", [False, True], ids=["sync", "async"])
+    @pytest.mark.parametrize(
+        "returned_names",
+        [
+            pytest.param(["first", "second", "third"], id="undeclared"),
+            pytest.param(["first"], id="missing"),
+            pytest.param(["second", "first"], id="reordered"),
+        ],
+    )
+    async def test_warns_when_returned_scores_do_not_match(
+        self, returned_names: List[str], run_async: bool
+    ):
+        evaluator = self.DeclaredScoresEvaluator(
+            declared_names=["first", "second"], returned_names=returned_names
+        )
+        with pytest.warns(UserWarning, match="score_names") as warning_records:
+            scores = await self._evaluate(evaluator, run_async=run_async)
+
+        assert [score.name for score in scores] == returned_names
+        [warning_record] = warning_records
+        message = str(warning_record.message)
+        assert "'custom'" in message
+        assert str(returned_names) in message
+        assert str(["first", "second"]) in message
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("run_async", [False, True], ids=["sync", "async"])
+    async def test_warning_for_an_llm_evaluator_points_at_the_caller(self, run_async: bool):
+        class CustomLLMEvaluator(LLMEvaluator):
+            def _evaluate(self, eval_input: Dict[str, Any]) -> List[Score]:
+                return [Score(name="undeclared", score=1.0)]
+
+            async def _async_evaluate(self, eval_input: Dict[str, Any]) -> List[Score]:
+                return self._evaluate(eval_input)
+
+        evaluator = CustomLLMEvaluator(name="custom", llm=MockLLM(), prompt_template="{text}")
+        with pytest.warns(UserWarning, match="score_names") as warning_records:
+            await self._evaluate(evaluator, run_async=run_async)
+
+        assert [record.filename for record in warning_records] == [__file__]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("run_async", [False, True], ids=["sync", "async"])
+    @pytest.mark.parametrize("declared_names", [["first", "second"], ("first", "second")])
+    async def test_does_not_warn_when_returned_scores_match(
+        self, declared_names: Sequence[str], run_async: bool
+    ):
+        evaluator = self.DeclaredScoresEvaluator(
+            declared_names=declared_names, returned_names=["first", "second"]
+        )
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            await self._evaluate(evaluator, run_async=run_async)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("run_async", [False, True], ids=["sync", "async"])
+    @pytest.mark.parametrize(
+        "result",
+        [
+            pytest.param(None, id="none"),
+            pytest.param([], id="empty"),
+            pytest.param(Score(name="custom", score=1.0), id="bare-score"),
+            pytest.param(0.5, id="number"),
+            pytest.param([{"name": "custom", "score": 1.0}], id="dicts"),
+            pytest.param([Score(name="custom", score=1.0), None], id="score-and-none"),
+        ],
+    )
+    async def test_does_not_enforce_the_return_type_of_evaluate(
+        self, result: Any, run_async: bool, monkeypatch: pytest.MonkeyPatch
+    ):
+        # Adding a trace ID requires a list of scores, and other tests set a global tracer
+        # provider.
+        monkeypatch.setattr(trace, "get_tracer_provider", NoOpTracerProvider)
+
+        class CustomEvaluator(Evaluator):
+            def _evaluate(self, eval_input: Dict[str, Any]) -> Any:
+                return result
+
+        evaluator = CustomEvaluator(name="custom", kind="code")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            assert await self._evaluate(evaluator, run_async=run_async) is result
+
+
 class TestEvaluatorRequiredFieldsAndBinding:
     """Covers required field inference and binding behavior."""
 
@@ -2063,6 +2257,121 @@ class TestEvaluateDataframe:
             else:
                 assert score["score"] == float(len(text))
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("run_async", [False, True], ids=["sync", "async"])
+    async def test_rerun_clears_criterion_scores_when_every_row_fails(self, run_async: bool):
+        """A multi-criteria evaluator's per-criterion score columns are reset on re-evaluation."""
+        from phoenix.evals import async_evaluate_dataframe
+
+        llm = MockLLM()
+        evaluator = ClassificationEvaluator(
+            name="review",
+            llm=llm,
+            prompt_template="review: {text}",
+            choices=[
+                Criterion(name="helpful", instruction="qa", labels={"yes": None, "no": None}),
+                Criterion(name="accurate", instruction="qb", labels={"yes": None, "no": None}),
+            ],
+        )
+
+        async def evaluate(dataframe: pd.DataFrame) -> pd.DataFrame:
+            options: Dict[str, Any] = dict(
+                dataframe=dataframe,
+                evaluators=[evaluator],
+                exit_on_error=False,
+                max_retries=0,
+                hide_tqdm_bar=True,
+            )
+            if run_async:
+                return await async_evaluate_dataframe(**options)
+            return evaluate_dataframe(**options)
+
+        # The evaluator writes no score under its own name, so this column isn't its to clear.
+        first = await evaluate(
+            pd.DataFrame({"text": ["first", "second"], "review_score": [4.5, 3.0]})
+        )
+        assert [score["label"] for score in first["helpful_score"]] == ["yes", "yes"]
+
+        llm.generate_classifications = MagicMock(side_effect=RuntimeError("model unavailable"))
+        result = await evaluate(first)
+
+        statuses = [details["status"] for details in result["review_execution_details"]]
+        assert statuses == ["FAILED", "FAILED"]
+        assert result["helpful_score"].tolist() == [None, None]
+        assert result["accurate_score"].tolist() == [None, None]
+        assert result["review_score"].tolist() == [4.5, 3.0]
+
+    class MultiScoreEvaluator(Evaluator):
+        class InputSchema(BaseModel):
+            expected: List[str]
+            output: List[str]
+
+        def __init__(self) -> None:
+            super().__init__(name="overlap", kind="code", input_schema=self.InputSchema)
+
+        @property
+        def score_names(self) -> List[str]:
+            return ["shared", "extra"]
+
+        def _evaluate(self, eval_input: Dict[str, Any]) -> List[Score]:
+            expected, output = set(eval_input["expected"]), set(eval_input["output"])
+            if not output:
+                raise ValueError("output must be non-empty")
+            return [
+                Score(name="shared", score=len(output & expected)),
+                Score(name="extra", score=len(output - expected)),
+            ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("run_async", [False, True], ids=["sync", "async"])
+    @pytest.mark.parametrize(
+        "evaluator, score_columns",
+        [
+            pytest.param(
+                MultiScoreEvaluator(),
+                ["shared_score", "extra_score"],
+                id="custom",
+            ),
+            pytest.param(
+                PrecisionRecallFScore(),
+                ["precision_score", "recall_score", "f1_score"],
+                id="precision-recall",
+            ),
+            pytest.param(
+                PrecisionRecallFScore(beta=0.5, average="micro"),
+                ["precision_micro_score", "recall_micro_score", "f0_5_micro_score"],
+                id="precision-recall-micro",
+            ),
+        ],
+    )
+    async def test_rerun_clears_every_declared_score_when_every_row_fails(
+        self, evaluator: Evaluator, score_columns: List[str], run_async: bool
+    ):
+        async def evaluate(dataframe: pd.DataFrame) -> pd.DataFrame:
+            options: Dict[str, Any] = dict(
+                dataframe=dataframe,
+                evaluators=[evaluator],
+                exit_on_error=False,
+                max_retries=0,
+                hide_tqdm_bar=True,
+            )
+            if run_async:
+                return await async_evaluate_dataframe(**options)
+            return evaluate_dataframe(**options)
+
+        dataframe = pd.DataFrame(
+            {"expected": [["a", "b"], ["a", "a"]], "output": [["a", "a"], ["a", "b"]]}
+        )
+        first = await evaluate(dataframe)
+        assert first[score_columns].notna().all(axis=None)
+
+        first["expected"] = first["output"] = [[], []]
+        result = await evaluate(first)
+
+        details = result[f"{evaluator.name}_execution_details"]
+        assert [row_details["status"] for row_details in details] == ["FAILED", "FAILED"]
+        assert result[score_columns].isna().all(axis=None)
+
 
 # TODO: Remove this once the deprecated 'source' argument and 'heuristic' KindType are removed.
 class TestDeprecatedSourceAndHeuristic:
@@ -2662,3 +2971,59 @@ class TestLLMEvaluatorStructuredInputEndToEnd:
         template = "User: {{user.name}}"
         rendered = self._render_prompt(template, {"user": {"name": "Alice"}})
         assert rendered == "User: Alice"
+
+    def test_f_string_format_spec_formats_number(self) -> None:
+        template = PromptTemplate(
+            template="Similarity: {similarity:.2f} ({similarity}), turn {turn:03d}",
+            template_format="f-string",
+        )
+        rendered = self._render_prompt(template, {"similarity": 0.87654, "turn": 7})
+        assert rendered == "Similarity: 0.88 (0.87654), turn 007"
+
+    def test_f_string_conversion_matches_direct_render(self) -> None:
+        template = PromptTemplate(template="Doc: {doc!r}", template_format="f-string")
+        rendered = self._render_prompt(template, {"doc": {"a": 1}})
+        assert rendered == "Doc: {'a': 1}"
+
+    def test_inverted_section_var_reaches_prompt(self) -> None:
+        template = "{{^urgent}}Customer: {{customer_name}}{{/urgent}}"
+        rendered = self._render_prompt(template, {"urgent": False, "customer_name": "Ada"})
+        assert rendered == "Customer: Ada"
+
+
+class TestClassificationEvaluatorTemplateInputs:
+    @pytest.mark.parametrize(
+        "template",
+        [
+            pytest.param("Similarity: {similarity:.2f}", id="float-spec"),
+            pytest.param("Turn {turn:03d}", id="int-spec"),
+        ],
+    )
+    def test_f_string_format_spec_evaluates(self, template: str) -> None:
+        evaluator = ClassificationEvaluator(
+            name="judge",
+            llm=MockLLM(),
+            prompt_template=PromptTemplate(template=template, template_format="f-string"),
+            choices={"good": 1.0, "bad": 0.0},
+        )
+        scores = evaluator.evaluate({"similarity": 0.87654, "turn": 7})
+        assert scores[0].label == "good"
+
+    def test_f_string_string_spec_on_dict_evaluates(self) -> None:
+        evaluator = ClassificationEvaluator(
+            name="judge",
+            llm=MockLLM(),
+            prompt_template=PromptTemplate(template="Doc: {doc:>20}", template_format="f-string"),
+            choices={"good": 1.0, "bad": 0.0},
+        )
+        scores = evaluator.evaluate({"doc": {"a": 1}})
+        assert scores[0].label == "good"
+
+    def test_inverted_section_var_is_an_input(self) -> None:
+        evaluator = ClassificationEvaluator(
+            name="judge",
+            llm=MockLLM(),
+            prompt_template="{{^urgent}}{{customer_name}}{{/urgent}}",
+            choices={"good": 1.0, "bad": 0.0},
+        )
+        assert evaluator._get_required_fields(None) == {"urgent", "customer_name"}

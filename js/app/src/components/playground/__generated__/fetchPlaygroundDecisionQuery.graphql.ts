@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<034c8e3879cdd12a93e13ae104f7a8d8>>
+ * @generated SignedSource<<d606e28e0526f1cfa3b069766052da64>>
  * @lightSyntaxTransform
  */
 
@@ -8,8 +8,7 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type GenerativeProviderKey = "ANTHROPIC" | "AWS" | "AZURE_OPENAI" | "CEREBRAS" | "DEEPSEEK" | "FIREWORKS" | "GOOGLE" | "GROQ" | "META" | "MINIMAX" | "MOONSHOT" | "OLLAMA" | "OPENAI" | "PERPLEXITY" | "TOGETHER" | "TYPESAFE" | "XAI" | "ZAI";
-export type PromptTemplateFormat = "F_STRING" | "MUSTACHE" | "NONE";
+import { FragmentRefs } from "relay-runtime";
 export type fetchPlaygroundDecisionQuery$variables = {
   decisionId: string;
   tagName?: string | null;
@@ -17,57 +16,8 @@ export type fetchPlaygroundDecisionQuery$variables = {
 };
 export type fetchPlaygroundDecisionQuery$data = {
   readonly decision: {
-    readonly id?: string;
-    readonly name?: string;
     readonly version?: {
-      readonly customProvider: {
-        readonly id: string;
-        readonly name: string;
-      } | null;
-      readonly id: string;
-      readonly modelName: string;
-      readonly modelProvider: GenerativeProviderKey;
-      readonly questions: ReadonlyArray<{
-        readonly __typename: "DecisionChoiceQuestion";
-        readonly choices: ReadonlyArray<{
-          readonly description: string | null;
-          readonly value: string;
-        }>;
-        readonly instructions: string;
-        readonly name: string;
-      } | {
-        readonly __typename: "DecisionPredicateQuestion";
-        readonly criteria: {
-          readonly false: string | null;
-          readonly true: string | null;
-        } | null;
-        readonly instructions: string;
-        readonly name: string;
-      } | {
-        readonly __typename: "DecisionScaleQuestion";
-        readonly instructions: string;
-        readonly levels: ReadonlyArray<{
-          readonly description: string | null;
-          readonly label: string;
-        }>;
-        readonly name: string;
-      } | {
-        // This will never be '%other', but we need some
-        // value in case none of the concrete values match.
-        readonly __typename: "%other";
-      }>;
-      readonly state: {
-        readonly __typename: "DecisionJsonState";
-        readonly json: any;
-      } | {
-        readonly __typename: "DecisionTextState";
-        readonly text: string;
-      } | {
-        // This will never be '%other', but we need some
-        // value in case none of the concrete values match.
-        readonly __typename: "%other";
-      };
-      readonly templateFormat: PromptTemplateFormat;
+      readonly " $fragmentSpreads": FragmentRefs<"fetchPlaygroundDecision_decisionVersion">;
     } | null;
   };
 };
@@ -99,240 +49,243 @@ v3 = [
     "variableName": "decisionId"
   }
 ],
-v4 = {
+v4 = [
+  {
+    "kind": "Variable",
+    "name": "tagName",
+    "variableName": "tagName"
+  },
+  {
+    "kind": "Variable",
+    "name": "versionId",
+    "variableName": "versionId"
+  }
+],
+v5 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "id",
   "storageKey": null
 },
-v5 = {
+v6 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "name",
   "storageKey": null
 },
-v6 = {
+v7 = [
+  (v5/*:: as any*/),
+  (v6/*:: as any*/)
+],
+v8 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "__typename",
   "storageKey": null
 },
-v7 = {
+v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "instructions",
   "storageKey": null
 },
-v8 = {
+v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "description",
   "storageKey": null
 },
-v9 = {
-  "alias": null,
-  "args": [
-    {
-      "kind": "Variable",
-      "name": "tagName",
-      "variableName": "tagName"
-    },
-    {
-      "kind": "Variable",
-      "name": "versionId",
-      "variableName": "versionId"
-    }
-  ],
-  "concreteType": "DecisionVersion",
-  "kind": "LinkedField",
-  "name": "version",
-  "plural": false,
-  "selections": [
-    (v4/*:: as any*/),
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "modelProvider",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "modelName",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "concreteType": "GenerativeModelCustomProvider",
-      "kind": "LinkedField",
-      "name": "customProvider",
-      "plural": false,
-      "selections": [
-        (v4/*:: as any*/),
-        (v5/*:: as any*/)
-      ],
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "templateFormat",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "concreteType": null,
-      "kind": "LinkedField",
-      "name": "state",
-      "plural": false,
-      "selections": [
-        (v6/*:: as any*/),
-        {
-          "kind": "InlineFragment",
-          "selections": [
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "text",
-              "storageKey": null
-            }
-          ],
-          "type": "DecisionTextState",
-          "abstractKey": null
-        },
-        {
-          "kind": "InlineFragment",
-          "selections": [
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "json",
-              "storageKey": null
-            }
-          ],
-          "type": "DecisionJsonState",
-          "abstractKey": null
-        }
-      ],
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "concreteType": null,
-      "kind": "LinkedField",
-      "name": "questions",
-      "plural": true,
-      "selections": [
-        (v6/*:: as any*/),
-        {
-          "kind": "InlineFragment",
-          "selections": [
-            (v5/*:: as any*/),
-            (v7/*:: as any*/),
-            {
-              "alias": null,
-              "args": null,
-              "concreteType": "DecisionPredicateCriteria",
-              "kind": "LinkedField",
-              "name": "criteria",
-              "plural": false,
-              "selections": [
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "true",
-                  "storageKey": null
-                },
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "false",
-                  "storageKey": null
-                }
-              ],
-              "storageKey": null
-            }
-          ],
-          "type": "DecisionPredicateQuestion",
-          "abstractKey": null
-        },
-        {
-          "kind": "InlineFragment",
-          "selections": [
-            (v5/*:: as any*/),
-            (v7/*:: as any*/),
-            {
-              "alias": null,
-              "args": null,
-              "concreteType": "DecisionChoiceOption",
-              "kind": "LinkedField",
-              "name": "choices",
-              "plural": true,
-              "selections": [
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "value",
-                  "storageKey": null
-                },
-                (v8/*:: as any*/)
-              ],
-              "storageKey": null
-            }
-          ],
-          "type": "DecisionChoiceQuestion",
-          "abstractKey": null
-        },
-        {
-          "kind": "InlineFragment",
-          "selections": [
-            (v5/*:: as any*/),
-            (v7/*:: as any*/),
-            {
-              "alias": null,
-              "args": null,
-              "concreteType": "DecisionScaleLevel",
-              "kind": "LinkedField",
-              "name": "levels",
-              "plural": true,
-              "selections": [
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "label",
-                  "storageKey": null
-                },
-                (v8/*:: as any*/)
-              ],
-              "storageKey": null
-            }
-          ],
-          "type": "DecisionScaleQuestion",
-          "abstractKey": null
-        }
-      ],
-      "storageKey": null
-    }
-  ],
-  "storageKey": null
-};
+v11 = [
+  (v5/*:: as any*/),
+  {
+    "alias": null,
+    "args": null,
+    "kind": "ScalarField",
+    "name": "modelProvider",
+    "storageKey": null
+  },
+  {
+    "alias": null,
+    "args": null,
+    "kind": "ScalarField",
+    "name": "modelName",
+    "storageKey": null
+  },
+  {
+    "alias": null,
+    "args": null,
+    "concreteType": "GenerativeModelCustomProvider",
+    "kind": "LinkedField",
+    "name": "customProvider",
+    "plural": false,
+    "selections": (v7/*:: as any*/),
+    "storageKey": null
+  },
+  {
+    "alias": null,
+    "args": null,
+    "kind": "ScalarField",
+    "name": "templateFormat",
+    "storageKey": null
+  },
+  {
+    "alias": null,
+    "args": null,
+    "concreteType": null,
+    "kind": "LinkedField",
+    "name": "state",
+    "plural": false,
+    "selections": [
+      (v8/*:: as any*/),
+      {
+        "kind": "InlineFragment",
+        "selections": [
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "text",
+            "storageKey": null
+          }
+        ],
+        "type": "DecisionTextState",
+        "abstractKey": null
+      },
+      {
+        "kind": "InlineFragment",
+        "selections": [
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "json",
+            "storageKey": null
+          }
+        ],
+        "type": "DecisionJsonState",
+        "abstractKey": null
+      }
+    ],
+    "storageKey": null
+  },
+  {
+    "alias": null,
+    "args": null,
+    "concreteType": null,
+    "kind": "LinkedField",
+    "name": "questions",
+    "plural": true,
+    "selections": [
+      (v8/*:: as any*/),
+      {
+        "kind": "InlineFragment",
+        "selections": [
+          (v6/*:: as any*/),
+          (v9/*:: as any*/),
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "DecisionPredicateCriteria",
+            "kind": "LinkedField",
+            "name": "criteria",
+            "plural": false,
+            "selections": [
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "true",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "false",
+                "storageKey": null
+              }
+            ],
+            "storageKey": null
+          }
+        ],
+        "type": "DecisionPredicateQuestion",
+        "abstractKey": null
+      },
+      {
+        "kind": "InlineFragment",
+        "selections": [
+          (v6/*:: as any*/),
+          (v9/*:: as any*/),
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "DecisionChoiceOption",
+            "kind": "LinkedField",
+            "name": "choices",
+            "plural": true,
+            "selections": [
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "value",
+                "storageKey": null
+              },
+              (v10/*:: as any*/)
+            ],
+            "storageKey": null
+          }
+        ],
+        "type": "DecisionChoiceQuestion",
+        "abstractKey": null
+      },
+      {
+        "kind": "InlineFragment",
+        "selections": [
+          (v6/*:: as any*/),
+          (v9/*:: as any*/),
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "DecisionScaleLevel",
+            "kind": "LinkedField",
+            "name": "levels",
+            "plural": true,
+            "selections": [
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "label",
+                "storageKey": null
+              },
+              (v10/*:: as any*/)
+            ],
+            "storageKey": null
+          }
+        ],
+        "type": "DecisionScaleQuestion",
+        "abstractKey": null
+      }
+    ],
+    "storageKey": null
+  },
+  {
+    "alias": null,
+    "args": null,
+    "concreteType": "Decision",
+    "kind": "LinkedField",
+    "name": "decision",
+    "plural": false,
+    "selections": (v7/*:: as any*/),
+    "storageKey": null
+  }
+];
 return {
   "fragment": {
     "argumentDefinitions": [
@@ -355,9 +308,24 @@ return {
           {
             "kind": "InlineFragment",
             "selections": [
-              (v4/*:: as any*/),
-              (v5/*:: as any*/),
-              (v9/*:: as any*/)
+              {
+                "alias": null,
+                "args": (v4/*:: as any*/),
+                "concreteType": "DecisionVersion",
+                "kind": "LinkedField",
+                "name": "version",
+                "plural": false,
+                "selections": [
+                  {
+                    "kind": "InlineDataFragmentSpread",
+                    "name": "fetchPlaygroundDecision_decisionVersion",
+                    "selections": (v11/*:: as any*/),
+                    "args": null,
+                    "argumentDefinitions": []
+                  }
+                ],
+                "storageKey": null
+              }
             ],
             "type": "Decision",
             "abstractKey": null
@@ -387,33 +355,41 @@ return {
         "name": "node",
         "plural": false,
         "selections": [
-          (v6/*:: as any*/),
-          (v4/*:: as any*/),
+          (v8/*:: as any*/),
           {
             "kind": "InlineFragment",
             "selections": [
-              (v5/*:: as any*/),
-              (v9/*:: as any*/)
+              {
+                "alias": null,
+                "args": (v4/*:: as any*/),
+                "concreteType": "DecisionVersion",
+                "kind": "LinkedField",
+                "name": "version",
+                "plural": false,
+                "selections": (v11/*:: as any*/),
+                "storageKey": null
+              }
             ],
             "type": "Decision",
             "abstractKey": null
-          }
+          },
+          (v5/*:: as any*/)
         ],
         "storageKey": null
       }
     ]
   },
   "params": {
-    "cacheID": "1d0ccce2a1f0cb687417ca47266e6d20",
+    "cacheID": "b7eae9067eadde70a951f712368b88df",
     "id": null,
     "metadata": {},
     "name": "fetchPlaygroundDecisionQuery",
     "operationKind": "query",
-    "text": "query fetchPlaygroundDecisionQuery(\n  $decisionId: ID!\n  $versionId: ID\n  $tagName: Identifier\n) {\n  decision: node(id: $decisionId) {\n    __typename\n    ... on Decision {\n      id\n      name\n      version(versionId: $versionId, tagName: $tagName) {\n        id\n        modelProvider\n        modelName\n        customProvider {\n          id\n          name\n        }\n        templateFormat\n        state {\n          __typename\n          ... on DecisionTextState {\n            text\n          }\n          ... on DecisionJsonState {\n            json\n          }\n        }\n        questions {\n          __typename\n          ... on DecisionPredicateQuestion {\n            name\n            instructions\n            criteria {\n              true\n              false\n            }\n          }\n          ... on DecisionChoiceQuestion {\n            name\n            instructions\n            choices {\n              value\n              description\n            }\n          }\n          ... on DecisionScaleQuestion {\n            name\n            instructions\n            levels {\n              label\n              description\n            }\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query fetchPlaygroundDecisionQuery(\n  $decisionId: ID!\n  $versionId: ID\n  $tagName: Identifier\n) {\n  decision: node(id: $decisionId) {\n    __typename\n    ... on Decision {\n      version(versionId: $versionId, tagName: $tagName) {\n        ...fetchPlaygroundDecision_decisionVersion\n        id\n      }\n    }\n    id\n  }\n}\n\nfragment fetchPlaygroundDecision_decisionVersion on DecisionVersion {\n  id\n  modelProvider\n  modelName\n  customProvider {\n    id\n    name\n  }\n  templateFormat\n  state {\n    __typename\n    ... on DecisionTextState {\n      text\n    }\n    ... on DecisionJsonState {\n      json\n    }\n  }\n  questions {\n    __typename\n    ... on DecisionPredicateQuestion {\n      name\n      instructions\n      criteria {\n        true\n        false\n      }\n    }\n    ... on DecisionChoiceQuestion {\n      name\n      instructions\n      choices {\n        value\n        description\n      }\n    }\n    ... on DecisionScaleQuestion {\n      name\n      instructions\n      levels {\n        label\n        description\n      }\n    }\n  }\n  decision {\n    id\n    name\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "ff84fa911560ffb1a1c71f402a17992e";
+(node as any).hash = "d8aae50d5e217b394efb97ae3395bea3";
 
 export default node;

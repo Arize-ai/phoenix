@@ -8,7 +8,7 @@ from typing import Iterable, Literal, NamedTuple, Optional, overload
 
 import httpx
 
-from phoenix.client.constants import (
+from phoenix.client._constants import (
     ENV_OTEL_EXPORTER_OTLP_ENDPOINT,
     ENV_PHOENIX_API_KEY,
     ENV_PHOENIX_BASE_URL,
@@ -24,7 +24,10 @@ from phoenix.client.constants import (
     PHOENIX_ENV_FILE_NAME,
     PORT,
 )
-from phoenix.client.utils.parse_env_headers import parse_env_headers
+from phoenix.client.utils._parse_env_headers import parse_env_headers
+
+__all__ = ["clear_env_file_cache"]
+
 
 logger = logging.getLogger(__name__)
 

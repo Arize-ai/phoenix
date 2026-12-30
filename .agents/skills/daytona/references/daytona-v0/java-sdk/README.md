@@ -82,7 +82,7 @@ DaytonaConfig config = new DaytonaConfig.Builder()
 Daytona daytona = new Daytona(config);
 ```
 
-For more information on configuring the Daytona SDK, see [API keys](../platform/api-keys.md#authentication).
+For more information on configuring the Daytona SDK, see [authentication](./authentication.md#authenticate-the-sdk).
 
 ## Real-time state updates
 
@@ -99,6 +99,7 @@ If the WebSocket connection cannot be established, for example when a proxy, fir
 The WebSocket endpoint derives from the configured API URL, including custom base paths, so reverse proxy deployments such as `https://host/prefix/api` work without additional configuration.
 
 ### Opt out of event streaming
+
 > **Caution: Deprecated**
 > Polling-only mode is deprecated and will be removed in a future release. Because the SDK falls back to polling automatically, opting out is only needed in environments that prohibit WebSocket connections by policy.
 

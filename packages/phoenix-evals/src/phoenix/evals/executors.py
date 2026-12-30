@@ -27,6 +27,12 @@ from tqdm.auto import tqdm  # pyright: ignore[reportMissingTypeStubs]
 from phoenix.evals.exceptions import PhoenixException
 from phoenix.evals.rate_limiters import RateLimitError
 
+__all__ = [
+    "AsyncExecutor",
+    "ExecutionDetails",
+    "ExecutionStatus",
+]
+
 logger = logging.getLogger(__name__)
 
 

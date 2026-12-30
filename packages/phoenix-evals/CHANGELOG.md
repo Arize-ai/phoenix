@@ -1,5 +1,52 @@
 # Changelog
 
+## [5.2.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.1.2...arize-phoenix-evals-v5.2.0) (2026-12-29)
+
+
+### Features
+
+* **evals:** add score_names to evaluators ([#19120](https://github.com/Arize-ai/phoenix/issues/19120)) ([8d8c09a](https://github.com/Arize-ai/phoenix/commit/8d8c09a6754b4a30fa9fa0c8edc3ed5253ad9436))
+
+
+### Bug Fixes
+
+* **evals:** detect f-string templates with format specs and indexing ([#18946](https://github.com/Arize-ai/phoenix/issues/18946)) ([a0c0d11](https://github.com/Arize-ai/phoenix/commit/a0c0d11e8b823e2c7262d28a1693e20fb7090936))
+* **evals:** render template variables the way evaluators expect ([#18945](https://github.com/Arize-ai/phoenix/issues/18945)) ([a5354bb](https://github.com/Arize-ai/phoenix/commit/a5354bba407380c60e6307cb6b6d158e50c28431))
+* **evals:** report decision model evaluations as the DECISION annotator kind ([#19059](https://github.com/Arize-ai/phoenix/issues/19059)) ([9d85306](https://github.com/Arize-ai/phoenix/commit/9d85306d1e737e97e23da3e1428b22e61bbdfae7))
+
+
+### Documentation
+
+* state the Python 3.11 minimum on installation surfaces ([#19137](https://github.com/Arize-ai/phoenix/issues/19137)) ([55b7789](https://github.com/Arize-ai/phoenix/commit/55b778989e98ecdfc7a8e7d09c416a24e506469a))
+
+## [5.1.2](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.1.1...arize-phoenix-evals-v5.1.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **evals:** clear criterion score columns when every row fails on re-evaluation ([#18832](https://github.com/Arize-ai/phoenix/issues/18832)) ([baa055d](https://github.com/Arize-ai/phoenix/commit/baa055dbe0b130aceea116db3543c077c2624278))
+* **tests:** parse evals module sources as bytes so the __all__ check passes on Windows ([#18942](https://github.com/Arize-ai/phoenix/issues/18942)) ([e719d7c](https://github.com/Arize-ai/phoenix/commit/e719d7c2c448920296c0b529ebc9cb9e7c358e33)), closes [#18940](https://github.com/Arize-ai/phoenix/issues/18940)
+
+## [5.1.1](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.1.0...arize-phoenix-evals-v5.1.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **evals,client:** restrict f-string template fields to data ([#18910](https://github.com/Arize-ai/phoenix/issues/18910)) ([dfc1593](https://github.com/Arize-ai/phoenix/commit/dfc15936f90cb4242c176d2111247dd793a036c9))
+* **server,evals:** stop mustache partials from reading files ([#18911](https://github.com/Arize-ai/phoenix/issues/18911)) ([4d7e2b1](https://github.com/Arize-ai/phoenix/commit/4d7e2b159c1cece1aab121f724309e1425598c63))
+
+## [5.1.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.0.0...arize-phoenix-evals-v5.1.0) (2026-12-16)
+
+
+### Features
+
+* **evals:** support Google Gemini Decisions API (gemini-decision-1) ([#17989](https://github.com/Arize-ai/phoenix/issues/17989)) ([465406c](https://github.com/Arize-ai/phoenix/commit/465406c4ff5a05f715b3b62d0d650fd11004069c))
+
+
+### Bug Fixes
+
+* **evals:** allow overriding max_retries in OpenAI, Azure, and Anthropic LLM factories ([#18597](https://github.com/Arize-ai/phoenix/issues/18597)) ([2ae07b3](https://github.com/Arize-ai/phoenix/commit/2ae07b39acbda7218a3bddf15bba7dcc1139c7c6))
+
 ## [5.0.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v4.0.0...arize-phoenix-evals-v5.0.0) (2026-12-12)
 
 

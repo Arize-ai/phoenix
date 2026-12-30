@@ -6,11 +6,17 @@ from typing import Optional, cast
 import httpx
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.utils.encode_path_param import encode_path_param
-from phoenix.client.utils.server_requirements import (
+from phoenix.client.utils._encode_path_param import encode_path_param
+from phoenix.client.utils._server_requirements import (
     AsyncServerVersionGuard,
     ServerVersionGuard,
 )
+
+__all__ = [
+    "Projects",
+    "AsyncProjects",
+]
+
 
 logger = logging.getLogger(__name__)
 

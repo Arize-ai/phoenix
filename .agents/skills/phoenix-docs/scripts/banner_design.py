@@ -13,6 +13,7 @@ import re
 from card_design import (
     CX,
     CY,
+    FACE,
     FOCAL,
     GROUND,
     GUIDE,
@@ -48,6 +49,7 @@ ROLES = {
     "ink": INK,
     "secondary": SECONDARY,
     "guide": GUIDE,
+    "face": FACE,
     "raised": RAISED,
     "focal": FOCAL,
 }
@@ -145,7 +147,7 @@ def _switch(x: float, y: float, on: bool) -> str:
     track = {"x": x, "y": y - h / 2, "width": w, "height": h, "rx": h / 2}
     if on:
         return el("rect", **track, fill=FOCAL) + el("circle", cx=x + w - h / 2, cy=y, r=r, fill=INK)
-    return el("rect", **track, fill="none", stroke=GUIDE, stroke_width=6) + el(
+    return el("rect", **track, fill="none", stroke=GUIDE, stroke_width=4) + el(
         "circle", cx=x + h / 2, cy=y, r=r, fill=SECONDARY
     )
 

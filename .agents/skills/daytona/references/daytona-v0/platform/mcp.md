@@ -10,7 +10,6 @@
 
 
 
-
 Daytona Model Context Protocol (MCP) server enables AI agents to interact with [Daytona Sandboxes](../python-sdk/sandboxes.md) programmatically. This guide covers how to set up and use the MCP server with various AI agents.
 
 ## Install Daytona CLI
@@ -32,6 +31,10 @@ powershell -Command "irm https://get.daytona.io/windows-v0 | iex"
 ## Authenticate with Daytona
 
 Authenticate with Daytona to enable MCP server access.
+
+This login authenticates the MCP server running on your host. Keep its Daytona credentials there; sandbox [Secrets](../python-sdk/secrets.md) cannot replace the login needed to create sandboxes.
+
+For third-party HTTPS header credentials used inside a sandbox, [provision named Secrets with exact allowed hosts](../python-sdk/secrets.md#create-a-secret). Use the [SDK sandbox creation example](../python-sdk/sandboxes.md#environment-variables) to mount existing names. Provisioning requires `manage:secrets`; mounting requires `write:sandboxes`, not `manage:secrets`. Do not give an agent raw keys through prompts, process commands, or uploaded credential files.
 
 **CLI:**
 
@@ -85,6 +88,7 @@ This command outputs a JSON configuration that you can copy into your agent's se
   }
 }
 ```
+
 > **Note:**
 > For Windows users, add the following to the `env` field:
 > <br />

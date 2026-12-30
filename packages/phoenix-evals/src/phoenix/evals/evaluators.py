@@ -37,10 +37,10 @@ from ._criteria import (
     Label,
     Name,
 )
+from ._tracing import trace
 from .decision import DecisionModel
 from .llm import LLM, PromptLike
-from .llm.prompts import PromptTemplate, Template
-from .tracing import trace
+from .llm.prompts import PromptTemplate, Template, serialize_variable_value
 from .utils import (
     _deprecate_positional_args,
     _deprecate_source_and_heuristic,
@@ -51,7 +51,7 @@ from .utils import (
 # --- Type Aliases ---
 EvalInput = Dict[str, Any]
 ToolSchema = Optional[Dict[str, Any]]
-KindType = Literal["human", "llm", "heuristic", "code"]
+KindType = Literal["human", "llm", "heuristic", "code", "decision"]
 DirectionType = Literal["maximize", "minimize", "neutral"]
 InputMappingType = Optional[Mapping[str, Union[str, Callable[[Mapping[str, Any]], Any]]]]
 
@@ -85,12 +85,7 @@ def _smart_string_coerce(value: Any) -> str:
         >>> _smart_string_coerce([1, 2, 3])
         '[1, 2, 3]'
     """
-    if isinstance(value, str):
-        return value
-    try:
-        return json.dumps(value, ensure_ascii=False)
-    except (TypeError, ValueError):
-        return str(value)
+    return serialize_variable_value(value)
 
 
 SmartString = Annotated[str, BeforeValidator(_smart_string_coerce)]
@@ -347,7 +342,7 @@ class EvaluatorDescription(TypedDict):
 
     Keys:
         name: The evaluator's name.
-        kind: The evaluator's kind (human/llm/heuristic/code), or ``None``.
+        kind: The evaluator's kind (human/llm/heuristic/code/decision), or ``None``.
         direction: The evaluator's default score direction.
         input_schema: A JSON Schema of the fields the evaluator consumes (the prompt-template
             variables), or a placeholder when none could be inferred. Typed ``Any`` for now.
@@ -429,7 +424,7 @@ class Evaluator(ABC):
 
     Args:
         name: The name of this evaluator, used for identification and Score naming.
-        kind: The kind of this evaluator (human, llm, or code).
+        kind: The kind of this evaluator (human, llm, code, or decision).
         input_schema: Optional Pydantic BaseModel for input typing and validation. If None,
             subclasses infer fields from prompts or function signatures and may construct a
             model dynamically.
@@ -477,6 +472,15 @@ class Evaluator(ABC):
     def direction(self) -> DirectionType:
         """The direction for score optimization."""
         return self._direction
+
+    @property
+    def score_names(self) -> List[str]:
+        """The names of the scores this evaluator returns, in the order it returns them.
+
+        Default: the evaluator's name. If a subclass returns several scores, or a score with
+        another name, override this property. The names must be known before the evaluator runs.
+        """
+        return [self.name]
 
     @property
     def input_schema(self) -> Optional[type[BaseModel]]:
@@ -552,7 +556,9 @@ class Evaluator(ABC):
             input_mapping=input_mapping,
             input_schema=self.input_schema,
         )
-        return cast(List[Score], self._traced_evaluate(remapped_eval_input))
+        scores = cast(List[Score], self._traced_evaluate(remapped_eval_input))
+        self._warn_on_score_name_mismatch(scores)
+        return scores
 
     async def async_evaluate(
         self, eval_input: EvalInput, input_mapping: Optional[InputMappingType] = None
@@ -571,7 +577,27 @@ class Evaluator(ABC):
             input_mapping=input_mapping,
             input_schema=self.input_schema,
         )
-        return cast(List[Score], await self._async_traced_evaluate(remapped_eval_input))
+        scores = cast(List[Score], await self._async_traced_evaluate(remapped_eval_input))
+        self._warn_on_score_name_mismatch(scores)
+        return scores
+
+    def _warn_on_score_name_mismatch(self, result: Any) -> None:
+        returned_scores = [result] if isinstance(result, Score) else result
+        is_list_of_scores = isinstance(returned_scores, (list, tuple)) and all(
+            isinstance(score, Score) for score in returned_scores
+        )
+        if not is_list_of_scores or not returned_scores:
+            return
+        returned_names = [score.name for score in returned_scores]
+        declared_names = list(self.score_names)
+        if returned_names != declared_names:
+            warnings.warn(
+                f"Evaluator '{self.name}' returned scores named {returned_names}, but its "
+                f"score_names property lists {declared_names}. Override score_names to list "
+                f"every score the evaluator returns, in order.",
+                UserWarning,
+                stacklevel=3,
+            )
 
     def bind(self, input_mapping: InputMappingType) -> None:
         """Binds an evaluator with a fixed input mapping."""
@@ -682,6 +708,8 @@ class LLMEvaluator(Evaluator, Generic[_ModelT]):
         # If no explicit input_schema, build a type-aware Pydantic model:
         #   - section vars ({{#var}}, {{^var}}) → Any, passed through unchanged
         #     so pystache can iterate lists / use dicts for conditionals
+        #   - f-string vars with a format spec ({score:.2f}) → Any, so the spec
+        #     formats the original value rather than its string form
         #   - string vars ({{var}}, {var}) → SmartString, JSON-serialised if
         #     not already a string (produces valid JSON, unlike str())
         if input_schema is None:
@@ -700,7 +728,7 @@ class LLMEvaluator(Evaluator, Generic[_ModelT]):
 
         super().__init__(
             name=name,
-            kind="llm",
+            kind="decision" if isinstance(llm, DecisionModel) else "llm",
             direction=direction,
             input_schema=input_schema,
         )
@@ -717,16 +745,6 @@ class LLMEvaluator(Evaluator, Generic[_ModelT]):
 
     async def _async_evaluate(self, eval_input: EvalInput) -> List[Score]:
         raise NotImplementedError("Subclasses must implement _async_evaluate")
-
-    def evaluate(
-        self, eval_input: EvalInput, input_mapping: Optional[InputMappingType] = None
-    ) -> List[Score]:
-        return super().evaluate(eval_input=eval_input, input_mapping=input_mapping)
-
-    async def async_evaluate(
-        self, eval_input: EvalInput, input_mapping: Optional[InputMappingType] = None
-    ) -> List[Score]:
-        return await super().async_evaluate(eval_input=eval_input, input_mapping=input_mapping)
 
 
 # --- LLM ClassificationEvaluator ---
@@ -868,6 +886,11 @@ class ClassificationEvaluator(LLMEvaluator[Union[LLM, DecisionModel]]):
     def criteria(self) -> List[Criterion]:
         """The normalised list of criteria this evaluator classifies (one Score each)."""
         return self._criteria
+
+    @property
+    def score_names(self) -> List[str]:
+        """The name of each criterion, in order."""
+        return [criterion["name"] for criterion in self._criteria]
 
     def _describe_criteria(self) -> List[Criterion]:
         return list(self._criteria)
@@ -1033,7 +1056,7 @@ def create_evaluator(
 
     Args:
         name: Identifier for the evaluator and the name used in produced Scores.
-        kind: The kind of this evaluator ("human", "llm", or "code"). Defaults to
+        kind: The kind of this evaluator ("human", "llm", "code", or "decision"). Defaults to
             "code".
         direction: The score optimization direction ("maximize" or "minimize"). Defaults to
             "maximize".
@@ -1560,9 +1583,10 @@ def _prepare_dataframe_evaluation(
         result_df[execution_details_col] = [None] * len(dataframe)
         # Re-running an evaluator replaces its previous scores; if every row fails, no new
         # score is written, so an old column would otherwise survive next to FAILED details.
-        score_col = f"{evaluator_name}_score"
-        if score_col in result_df.columns:
-            result_df[score_col] = [None] * len(dataframe)
+        for score_name in evaluator.score_names:
+            score_col = f"{score_name}_score"
+            if score_col in result_df.columns:
+                result_df[score_col] = [None] * len(dataframe)
 
     return result_df, eval_inputs, task_inputs
 
@@ -1950,10 +1974,14 @@ async def async_evaluate_dataframe(
 
 
 __all__ = [
-    "EnforcedString",
-    "SmartString",
     "Score",
     "Criterion",
+    "DirectionType",
+    "EvalInput",
+    "EvaluatorDescription",
+    "InputMappingType",
+    "KindType",
+    "ToolSchema",
     "Evaluator",
     "LLMEvaluator",
     "ClassificationEvaluator",

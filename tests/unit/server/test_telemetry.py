@@ -1088,7 +1088,9 @@ async def test_create_app_shares_single_tracer_provider_across_http_graphql_and_
             ) as client:
                 response = await client.post(
                     "/graphql",
-                    json={"query": "{ projects { edges { node { id name traceCount } } } }"},
+                    json={
+                        "query": "{ projects(first: 50) { edges { node { id name traceCount } } } }"
+                    },
                 )
                 assert response.status_code == 200
                 assert "errors" not in response.json()

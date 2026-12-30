@@ -123,7 +123,9 @@ async def _node_is_hidden(
 async def _project_list_hides_tombstone(
     rows: _Rows, gql_client: AsyncGraphQLClient, _: httpx2.AsyncClient
 ) -> None:
-    data = await _query(gql_client, "{ projects { edges { node { name } } } projectCount }")
+    data = await _query(
+        gql_client, "{ projects(first: 50) { edges { node { name } } } projectCount }"
+    )
     names = {edge["node"]["name"] for edge in data["projects"]["edges"]}
     assert rows.live_project.name in names
     assert rows.tombstoned_project.name not in names
@@ -166,8 +168,8 @@ async def _binding_lists_and_counts_hide_tombstones(
     data = await _query(
         gql_client,
         """{
-            projectEvaluators { edges { node { id } } }
-            datasetEvaluators { edges { node { id } } }
+            projectEvaluators(first: 100) { edges { node { id } } }
+            datasetEvaluators(first: 100) { edges { node { id } } }
             projectEvaluatorCount
             datasetEvaluatorCount
         }""",

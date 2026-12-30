@@ -17,7 +17,7 @@ function ConfigScores({ names }: { names: string[] }) {
     graphql`
       query useProjectAnnotationConfigsByNameTestQuery(
         $names: [String!]
-        $first: Int
+        $first: Int!
       ) {
         node(id: "project-1") {
           ... on Project {

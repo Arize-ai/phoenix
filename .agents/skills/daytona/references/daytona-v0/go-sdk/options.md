@@ -32,6 +32,7 @@
 - func WithFindLinks
 - func WithForce
 - func WithGroup
+- func WithIncludeMemory
 - func WithIndexURL
 - func WithInitialBranch
 - func WithInsecureSkipTLS
@@ -69,6 +70,7 @@
 - type CreateFolder
 - type CreatePty
 - type CreateSandbox
+- type CreateSnapshot
 - type ExecuteCommand
 - type FromDockerfilePath
 - type GitAuthenticate
@@ -110,7 +112,7 @@ err := sandbox.Git.Clone(ctx, url, path,
 
 ### Generic Apply Function
 
-The [Apply](https://www.daytona.io/docs/en<#Apply>) function creates a new options struct and applies all provided option functions to it:
+The [Apply](<#Apply>) function creates a new options struct and applies all provided option functions to it:
 
 ```
 opts := options.Apply(
@@ -123,93 +125,94 @@ opts := options.Apply(
 ## Index
 
 - [func Apply\[T any\]\(opts ...func\(\*T\)\) \*T](<#Apply>)
-- [func WithAllowEmpty\(allowEmpty bool\) func\(\*GitCommit\)](https://www.daytona.io/docs/en<#WithAllowEmpty>)
-- [func WithAuthHost\(host string\) func\(\*GitAuthenticate\)](https://www.daytona.io/docs/en<#WithAuthHost>)
-- [func WithAuthProtocol\(protocol string\) func\(\*GitAuthenticate\)](https://www.daytona.io/docs/en<#WithAuthProtocol>)
-- [func WithBare\(bare bool\) func\(\*GitInit\)](https://www.daytona.io/docs/en<#WithBare>)
-- [func WithBranch\(branch string\) func\(\*GitClone\)](https://www.daytona.io/docs/en<#WithBranch>)
-- [func WithCloneDepth\(depth int32\) func\(\*GitClone\)](https://www.daytona.io/docs/en<#WithCloneDepth>)
-- [func WithCodeRunLanguage\(language types.CodeLanguage\) func\(\*CodeRun\)](https://www.daytona.io/docs/en<#WithCodeRunLanguage>)
-- [func WithCodeRunParams\(params types.CodeRunParams\) func\(\*CodeRun\)](https://www.daytona.io/docs/en<#WithCodeRunParams>)
-- [func WithCodeRunTimeout\(timeout time.Duration\) func\(\*CodeRun\)](https://www.daytona.io/docs/en<#WithCodeRunTimeout>)
+- [func WithAllowEmpty\(allowEmpty bool\) func\(\*GitCommit\)](<#WithAllowEmpty>)
+- [func WithAuthHost\(host string\) func\(\*GitAuthenticate\)](<#WithAuthHost>)
+- [func WithAuthProtocol\(protocol string\) func\(\*GitAuthenticate\)](<#WithAuthProtocol>)
+- [func WithBare\(bare bool\) func\(\*GitInit\)](<#WithBare>)
+- [func WithBranch\(branch string\) func\(\*GitClone\)](<#WithBranch>)
+- [func WithCloneDepth\(depth int32\) func\(\*GitClone\)](<#WithCloneDepth>)
+- [func WithCodeRunLanguage\(language types.CodeLanguage\) func\(\*CodeRun\)](<#WithCodeRunLanguage>)
+- [func WithCodeRunParams\(params types.CodeRunParams\) func\(\*CodeRun\)](<#WithCodeRunParams>)
+- [func WithCodeRunTimeout\(timeout time.Duration\) func\(\*CodeRun\)](<#WithCodeRunTimeout>)
 - [func WithCommandEnv\(env map\[string\]string\) func\(\*ExecuteCommand\)](<#WithCommandEnv>)
-- [func WithCommitId\(commitID string\) func\(\*GitClone\)](https://www.daytona.io/docs/en<#WithCommitId>)
-- [func WithConfigPath\(path string\) func\(\*GitConfig\)](https://www.daytona.io/docs/en<#WithConfigPath>)
-- [func WithConfigScope\(scope string\) func\(\*GitConfig\)](https://www.daytona.io/docs/en<#WithConfigScope>)
+- [func WithCommitId\(commitID string\) func\(\*GitClone\)](<#WithCommitId>)
+- [func WithConfigPath\(path string\) func\(\*GitConfig\)](<#WithConfigPath>)
+- [func WithConfigScope\(scope string\) func\(\*GitConfig\)](<#WithConfigScope>)
 - [func WithCreatePtyEnv\(env map\[string\]string\) func\(\*CreatePty\)](<#WithCreatePtyEnv>)
-- [func WithCreatePtySize\(ptySize types.PtySize\) func\(\*CreatePty\)](https://www.daytona.io/docs/en<#WithCreatePtySize>)
-- [func WithCustomContext\(contextID string\) func\(\*RunCode\)](https://www.daytona.io/docs/en<#WithCustomContext>)
-- [func WithCwd\(cwd string\) func\(\*ExecuteCommand\)](https://www.daytona.io/docs/en<#WithCwd>)
-- [func WithDepth\(depth int32\) func\(\*ListFiles\)](https://www.daytona.io/docs/en<#WithDepth>)
+- [func WithCreatePtySize\(ptySize types.PtySize\) func\(\*CreatePty\)](<#WithCreatePtySize>)
+- [func WithCustomContext\(contextID string\) func\(\*RunCode\)](<#WithCustomContext>)
+- [func WithCwd\(cwd string\) func\(\*ExecuteCommand\)](<#WithCwd>)
+- [func WithDepth\(depth int32\) func\(\*ListFiles\)](<#WithDepth>)
 - [func WithEnv\(env map\[string\]string\) func\(\*RunCode\)](<#WithEnv>)
-- [func WithExecuteTimeout\(timeout time.Duration\) func\(\*ExecuteCommand\)](https://www.daytona.io/docs/en<#WithExecuteTimeout>)
-- [func WithExtraIndexURLs\(urls ...string\) func\(\*PipInstall\)](https://www.daytona.io/docs/en<#WithExtraIndexURLs>)
-- [func WithExtraOptions\(options string\) func\(\*PipInstall\)](https://www.daytona.io/docs/en<#WithExtraOptions>)
-- [func WithFindLinks\(links ...string\) func\(\*PipInstall\)](https://www.daytona.io/docs/en<#WithFindLinks>)
-- [func WithForce\(force bool\) func\(\*GitDeleteBranch\)](https://www.daytona.io/docs/en<#WithForce>)
-- [func WithGroup\(group string\) func\(\*SetFilePermissions\)](https://www.daytona.io/docs/en<#WithGroup>)
-- [func WithIndexURL\(url string\) func\(\*PipInstall\)](https://www.daytona.io/docs/en<#WithIndexURL>)
-- [func WithInitialBranch\(initialBranch string\) func\(\*GitInit\)](https://www.daytona.io/docs/en<#WithInitialBranch>)
-- [func WithInsecureSkipTLS\(insecureSkipTLS bool\) func\(\*GitClone\)](https://www.daytona.io/docs/en<#WithInsecureSkipTLS>)
-- [func WithInterpreterTimeout\(timeout time.Duration\) func\(\*RunCode\)](https://www.daytona.io/docs/en<#WithInterpreterTimeout>)
-- [func WithLogChannel\(logChannel chan string\) func\(\*CreateSandbox\)](https://www.daytona.io/docs/en<#WithLogChannel>)
-- [func WithMode\(mode string\) func\(\*CreateFolder\)](https://www.daytona.io/docs/en<#WithMode>)
-- [func WithOwner\(owner string\) func\(\*SetFilePermissions\)](https://www.daytona.io/docs/en<#WithOwner>)
-- [func WithPassword\(password string\) func\(\*GitClone\)](https://www.daytona.io/docs/en<#WithPassword>)
-- [func WithPermissionMode\(mode string\) func\(\*SetFilePermissions\)](https://www.daytona.io/docs/en<#WithPermissionMode>)
-- [func WithPre\(\) func\(\*PipInstall\)](https://www.daytona.io/docs/en<#WithPre>)
+- [func WithExecuteTimeout\(timeout time.Duration\) func\(\*ExecuteCommand\)](<#WithExecuteTimeout>)
+- [func WithExtraIndexURLs\(urls ...string\) func\(\*PipInstall\)](<#WithExtraIndexURLs>)
+- [func WithExtraOptions\(options string\) func\(\*PipInstall\)](<#WithExtraOptions>)
+- [func WithFindLinks\(links ...string\) func\(\*PipInstall\)](<#WithFindLinks>)
+- [func WithForce\(force bool\) func\(\*GitDeleteBranch\)](<#WithForce>)
+- [func WithGroup\(group string\) func\(\*SetFilePermissions\)](<#WithGroup>)
+- [func WithIncludeMemory\(includeMemory bool\) func\(\*CreateSnapshot\)](<#WithIncludeMemory>)
+- [func WithIndexURL\(url string\) func\(\*PipInstall\)](<#WithIndexURL>)
+- [func WithInitialBranch\(initialBranch string\) func\(\*GitInit\)](<#WithInitialBranch>)
+- [func WithInsecureSkipTLS\(insecureSkipTLS bool\) func\(\*GitClone\)](<#WithInsecureSkipTLS>)
+- [func WithInterpreterTimeout\(timeout time.Duration\) func\(\*RunCode\)](<#WithInterpreterTimeout>)
+- [func WithLogChannel\(logChannel chan string\) func\(\*CreateSandbox\)](<#WithLogChannel>)
+- [func WithMode\(mode string\) func\(\*CreateFolder\)](<#WithMode>)
+- [func WithOwner\(owner string\) func\(\*SetFilePermissions\)](<#WithOwner>)
+- [func WithPassword\(password string\) func\(\*GitClone\)](<#WithPassword>)
+- [func WithPermissionMode\(mode string\) func\(\*SetFilePermissions\)](<#WithPermissionMode>)
+- [func WithPre\(\) func\(\*PipInstall\)](<#WithPre>)
 - [func WithPtyEnv\(env map\[string\]string\) func\(\*PtySession\)](<#WithPtyEnv>)
-- [func WithPtySize\(size types.PtySize\) func\(\*PtySession\)](https://www.daytona.io/docs/en<#WithPtySize>)
-- [func WithPullBranch\(branch string\) func\(\*GitPull\)](https://www.daytona.io/docs/en<#WithPullBranch>)
-- [func WithPullPassword\(password string\) func\(\*GitPull\)](https://www.daytona.io/docs/en<#WithPullPassword>)
-- [func WithPullRemote\(remote string\) func\(\*GitPull\)](https://www.daytona.io/docs/en<#WithPullRemote>)
-- [func WithPullUsername\(username string\) func\(\*GitPull\)](https://www.daytona.io/docs/en<#WithPullUsername>)
-- [func WithPushBranch\(branch string\) func\(\*GitPush\)](https://www.daytona.io/docs/en<#WithPushBranch>)
-- [func WithPushPassword\(password string\) func\(\*GitPush\)](https://www.daytona.io/docs/en<#WithPushPassword>)
-- [func WithPushRemote\(remote string\) func\(\*GitPush\)](https://www.daytona.io/docs/en<#WithPushRemote>)
-- [func WithPushUsername\(username string\) func\(\*GitPush\)](https://www.daytona.io/docs/en<#WithPushUsername>)
-- [func WithRemoteFetch\(fetch bool\) func\(\*GitRemoteAdd\)](https://www.daytona.io/docs/en<#WithRemoteFetch>)
-- [func WithRemoteOverwrite\(overwrite bool\) func\(\*GitRemoteAdd\)](https://www.daytona.io/docs/en<#WithRemoteOverwrite>)
+- [func WithPtySize\(size types.PtySize\) func\(\*PtySession\)](<#WithPtySize>)
+- [func WithPullBranch\(branch string\) func\(\*GitPull\)](<#WithPullBranch>)
+- [func WithPullPassword\(password string\) func\(\*GitPull\)](<#WithPullPassword>)
+- [func WithPullRemote\(remote string\) func\(\*GitPull\)](<#WithPullRemote>)
+- [func WithPullUsername\(username string\) func\(\*GitPull\)](<#WithPullUsername>)
+- [func WithPushBranch\(branch string\) func\(\*GitPush\)](<#WithPushBranch>)
+- [func WithPushPassword\(password string\) func\(\*GitPush\)](<#WithPushPassword>)
+- [func WithPushRemote\(remote string\) func\(\*GitPush\)](<#WithPushRemote>)
+- [func WithPushUsername\(username string\) func\(\*GitPush\)](<#WithPushUsername>)
+- [func WithRemoteFetch\(fetch bool\) func\(\*GitRemoteAdd\)](<#WithRemoteFetch>)
+- [func WithRemoteOverwrite\(overwrite bool\) func\(\*GitRemoteAdd\)](<#WithRemoteOverwrite>)
 - [func WithResetFiles\(files \[\]string\) func\(\*GitReset\)](<#WithResetFiles>)
-- [func WithResetMode\(mode string\) func\(\*GitReset\)](https://www.daytona.io/docs/en<#WithResetMode>)
-- [func WithResetTarget\(target string\) func\(\*GitReset\)](https://www.daytona.io/docs/en<#WithResetTarget>)
-- [func WithRestoreSource\(source string\) func\(\*GitRestore\)](https://www.daytona.io/docs/en<#WithRestoreSource>)
-- [func WithRestoreStaged\(staged bool\) func\(\*GitRestore\)](https://www.daytona.io/docs/en<#WithRestoreStaged>)
-- [func WithRestoreWorktree\(worktree bool\) func\(\*GitRestore\)](https://www.daytona.io/docs/en<#WithRestoreWorktree>)
-- [func WithSetUpstream\(setUpstream bool\) func\(\*GitPush\)](https://www.daytona.io/docs/en<#WithSetUpstream>)
-- [func WithStrictContext\(\) func\(\*FromDockerfilePath\)](https://www.daytona.io/docs/en<#WithStrictContext>)
-- [func WithTimeout\(timeout time.Duration\) func\(\*CreateSandbox\)](https://www.daytona.io/docs/en<#WithTimeout>)
-- [func WithUsername\(username string\) func\(\*GitClone\)](https://www.daytona.io/docs/en<#WithUsername>)
-- [func WithWaitForStart\(waitForStart bool\) func\(\*CreateSandbox\)](https://www.daytona.io/docs/en<#WithWaitForStart>)
-- [type CodeRun](https://www.daytona.io/docs/en<#CodeRun>)
-- [type CreateFolder](https://www.daytona.io/docs/en<#CreateFolder>)
-- [type CreatePty](https://www.daytona.io/docs/en<#CreatePty>)
-- [type CreateSandbox](https://www.daytona.io/docs/en<#CreateSandbox>)
-- [type ExecuteCommand](https://www.daytona.io/docs/en<#ExecuteCommand>)
-- [type FromDockerfilePath](https://www.daytona.io/docs/en<#FromDockerfilePath>)
-- [type GitAuthenticate](https://www.daytona.io/docs/en<#GitAuthenticate>)
-- [type GitClone](https://www.daytona.io/docs/en<#GitClone>)
-- [type GitCommit](https://www.daytona.io/docs/en<#GitCommit>)
-- [type GitConfig](https://www.daytona.io/docs/en<#GitConfig>)
-- [type GitDeleteBranch](https://www.daytona.io/docs/en<#GitDeleteBranch>)
-- [type GitInit](https://www.daytona.io/docs/en<#GitInit>)
-- [type GitPull](https://www.daytona.io/docs/en<#GitPull>)
-- [type GitPush](https://www.daytona.io/docs/en<#GitPush>)
-- [type GitRemoteAdd](https://www.daytona.io/docs/en<#GitRemoteAdd>)
-- [type GitReset](https://www.daytona.io/docs/en<#GitReset>)
-- [type GitRestore](https://www.daytona.io/docs/en<#GitRestore>)
-- [type ListFiles](https://www.daytona.io/docs/en<#ListFiles>)
-- [type PipInstall](https://www.daytona.io/docs/en<#PipInstall>)
-- [type PtySession](https://www.daytona.io/docs/en<#PtySession>)
-- [type RunCode](https://www.daytona.io/docs/en<#RunCode>)
-- [type SetFilePermissions](https://www.daytona.io/docs/en<#SetFilePermissions>)
-
+- [func WithResetMode\(mode string\) func\(\*GitReset\)](<#WithResetMode>)
+- [func WithResetTarget\(target string\) func\(\*GitReset\)](<#WithResetTarget>)
+- [func WithRestoreSource\(source string\) func\(\*GitRestore\)](<#WithRestoreSource>)
+- [func WithRestoreStaged\(staged bool\) func\(\*GitRestore\)](<#WithRestoreStaged>)
+- [func WithRestoreWorktree\(worktree bool\) func\(\*GitRestore\)](<#WithRestoreWorktree>)
+- [func WithSetUpstream\(setUpstream bool\) func\(\*GitPush\)](<#WithSetUpstream>)
+- [func WithStrictContext\(\) func\(\*FromDockerfilePath\)](<#WithStrictContext>)
+- [func WithTimeout\(timeout time.Duration\) func\(\*CreateSandbox\)](<#WithTimeout>)
+- [func WithUsername\(username string\) func\(\*GitClone\)](<#WithUsername>)
+- [func WithWaitForStart\(waitForStart bool\) func\(\*CreateSandbox\)](<#WithWaitForStart>)
+- [type CodeRun](<#CodeRun>)
+- [type CreateFolder](<#CreateFolder>)
+- [type CreatePty](<#CreatePty>)
+- [type CreateSandbox](<#CreateSandbox>)
+- [type CreateSnapshot](<#CreateSnapshot>)
+- [type ExecuteCommand](<#ExecuteCommand>)
+- [type FromDockerfilePath](<#FromDockerfilePath>)
+- [type GitAuthenticate](<#GitAuthenticate>)
+- [type GitClone](<#GitClone>)
+- [type GitCommit](<#GitCommit>)
+- [type GitConfig](<#GitConfig>)
+- [type GitDeleteBranch](<#GitDeleteBranch>)
+- [type GitInit](<#GitInit>)
+- [type GitPull](<#GitPull>)
+- [type GitPush](<#GitPush>)
+- [type GitRemoteAdd](<#GitRemoteAdd>)
+- [type GitReset](<#GitReset>)
+- [type GitRestore](<#GitRestore>)
+- [type ListFiles](<#ListFiles>)
+- [type PipInstall](<#PipInstall>)
+- [type PtySession](<#PtySession>)
+- [type RunCode](<#RunCode>)
+- [type SetFilePermissions](<#SetFilePermissions>)
 
 <a name="Apply"></a>
 ## func Apply
 
 ```go
-func Apply[T any](https://www.daytona.io/docs/enopts ...func(*T)) *T
+func Apply[T any](opts ...func(*T)) *T
 ```
 
 Apply creates a new instance of type T and applies all provided option functions.
@@ -493,8 +496,8 @@ These variables are available to the code during execution.
 Example:
 
 ```
-channels, err := sandbox.CodeInterpreter.RunCode(ctx, "import os; print(os.environ['API_KEY'])",
-    options.WithEnv(map[string]string{"API_KEY": "secret"}),
+channels, err := sandbox.CodeInterpreter.RunCode(ctx, "import os; print(os.environ['APP_MODE'])",
+    options.WithEnv(map[string]string{"APP_MODE": "development"}),
 )
 ```
 
@@ -614,6 +617,15 @@ err := sandbox.FileSystem.SetFilePermissions(ctx, "/home/user/file.txt",
     options.WithGroup("users"),
 )
 ```
+
+<a name="WithIncludeMemory"></a>
+## func WithIncludeMemory
+
+```go
+func WithIncludeMemory(includeMemory bool) func(*CreateSnapshot)
+```
+
+WithIncludeMemory controls whether the snapshot also captures the Sandbox's memory. Memory snapshots require a running Windows or Linux VM Sandbox without a GPU. It defaults to false: a filesystem\-only snapshot, for which a VM Sandbox generally has to be stopped first.
 
 <a name="WithIndexURL"></a>
 ## func WithIndexURL
@@ -1030,7 +1042,7 @@ WithSetUpstream records the pushed branch as the upstream tracking branch \(git 
 func WithStrictContext() func(*FromDockerfilePath)
 ```
 
-WithStrictContext rejects a COPY source that resolves outside the Dockerfile's directory instead of reading it.
+WithStrictContext rejects a COPY source that resolves outside the Dockerfile's directory instead of reading it. The Dockerfile itself is covered too: a Dockerfile that resolves outside its own directory, for example a symbolic link to a file elsewhere, is rejected before it is read.
 
 Sources that legitimately live elsewhere belong in \[daytona.DockerImage.AddLocalFile\] or \[daytona.DockerImage.AddLocalDir\].
 
@@ -1148,6 +1160,17 @@ type CreateSandbox struct {
 }
 ```
 
+<a name="CreateSnapshot"></a>
+## type CreateSnapshot
+
+CreateSnapshot holds optional parameters for \[daytona.Sandbox.CreateSnapshot\] and \[daytona.Sandbox.CreateSnapshotWithTimeout\].
+
+```go
+type CreateSnapshot struct {
+    IncludeMemory bool
+}
+```
+
 <a name="ExecuteCommand"></a>
 ## type ExecuteCommand
 
@@ -1168,7 +1191,7 @@ FromDockerfilePath holds optional parameters for \[daytona.FromDockerfilePath\].
 
 ```go
 type FromDockerfilePath struct {
-    StrictContext bool // Reject COPY sources that resolve outside the build context
+    StrictContext bool // Reject COPY sources, and the Dockerfile itself, when they resolve outside the build context
 }
 ```
 

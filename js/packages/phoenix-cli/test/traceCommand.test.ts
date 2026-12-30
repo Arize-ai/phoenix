@@ -561,31 +561,87 @@ describe("trace get", () => {
     ]);
   });
 
-  it("matches traces by trace ID prefix", async () => {
+  it("exits FAILURE with 'Trace not found' for a partial trace ID", async () => {
     mock.server.use(
-      http.get("/v1/projects/{project_identifier}/spans", ({ response }) =>
-        response(200).json({
-          data: [ROOT_SPAN, CHILD_SPAN],
-          next_cursor: null,
-        })
+      http.get(
+        "/v1/projects/{project_identifier}/spans",
+        ({ request, response }) => {
+          const traceIds = new URL(request.url).searchParams.getAll("trace_id");
+          return response(200).json({
+            data: [ROOT_SPAN, CHILD_SPAN].filter(
+              (span) =>
+                traceIds.length === 0 ||
+                traceIds.includes(span.context.trace_id)
+            ),
+            next_cursor: null,
+          });
+        }
+      )
+    );
+    const io = captureCliOutput();
+    const exitSpy = mockProcessExit();
+    const partialTraceId = TRACE_ID.slice(0, 8);
+
+    await expect(
+      createTraceCommand().parseAsync(
+        [
+          "get",
+          partialTraceId,
+          "--format",
+          "raw",
+          ...PROJECT_ARGS,
+          ...BASE_ARGS,
+        ],
+        { from: "user" }
+      )
+    ).rejects.toThrow(`process.exit:${ExitCode.FAILURE}`);
+
+    expect(exitSpy).toHaveBeenCalledWith(ExitCode.FAILURE);
+    expect(String(io.stderr.mock.calls[0]?.[0])).toContain(
+      `Trace not found: ${partialTraceId}`
+    );
+  });
+
+  it("keeps paging after a match so spans on later pages are not dropped", async () => {
+    const spansQueries: URLSearchParams[] = [];
+    mock.server.use(
+      http.get(
+        "/v1/projects/{project_identifier}/spans",
+        ({ request, response }) => {
+          const query = new URL(request.url).searchParams;
+          spansQueries.push(query);
+          if (!query.get("cursor")) {
+            return response(200).json({
+              data: [ROOT_SPAN],
+              next_cursor: "page-2",
+            });
+          }
+          return response(200).json({
+            data: [CHILD_SPAN],
+            next_cursor: null,
+          });
+        }
       )
     );
     const io = captureCliOutput();
 
     await createTraceCommand().parseAsync(
-      [
-        "get",
-        TRACE_ID.slice(0, 8),
-        "--format",
-        "raw",
-        ...PROJECT_ARGS,
-        ...BASE_ARGS,
-      ],
+      ["get", TRACE_ID, "--format", "raw", ...PROJECT_ARGS, ...BASE_ARGS],
       { from: "user" }
     );
 
+    expect(spansQueries).toHaveLength(2);
+    expect(spansQueries.map((query) => query.getAll("trace_id"))).toEqual([
+      [TRACE_ID],
+      [TRACE_ID],
+    ]);
+    expect(spansQueries[1]?.get("cursor")).toBe("page-2");
+
     const trace = JSON.parse(String(io.stdout.mock.calls[0]?.[0]));
-    expect(trace.traceId).toBe(TRACE_ID);
+    expect(trace.spans.map((span: Span) => span.name)).toEqual([
+      "agent_run",
+      "chat_completion",
+    ]);
   });
 
   it("exits FAILURE with 'Trace not found' when no spans match", async () => {

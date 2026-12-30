@@ -1,13 +1,83 @@
 ---
 title: "Novita AI"
-sidebarTitle: "Overview"
-description: "Novita AI provides model APIs with OpenAI-compatible chat completions. Use Phoenix tracing to observe your Novita AI calls through the OpenAI Python SDK."
+description: "Trace every call your app makes to Novita AI's OpenAI-compatible chat completions API through the OpenAI Python SDK."
 ---
 
-<Card title="Novita AI" href="https://novita.ai/" icon="globe" horizontal>
-**Website**: [](https://novita.ai/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenAI instrumentation for Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+[Novita AI](https://novita.ai/) provides model APIs with OpenAI-compatible chat completions. Point the OpenAI client at Novita AI's endpoint, and the OpenAI instrumentation traces the calls. You do not need a Novita-specific instrumentor.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/novita-ai/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. It must run before your app sends requests.
+
+        {/* snippet: examples/docs/novita-ai/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "novita-ai-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set your Novita AI API key, not an OpenAI key, and a model identifier that is available in your Novita AI account:
+
+        ```bash
+        export NOVITA_API_KEY="<your-novita-api-key>"
+        export NOVITA_MODEL="<your-novita-model-id>"
+        ```
+
+        Create the OpenAI client with `https://api.novita.ai/openai` as the base URL:
+
+        {/* snippet: examples/docs/novita-ai/python/app.py#run */}
+        ```python app.py
+        from openai import OpenAI
+
+        client = OpenAI(
+            base_url="https://api.novita.ai/openai",
+            api_key=os.environ["NOVITA_API_KEY"],
+        )
+
+        response = client.chat.completions.create(
+            model=os.environ["NOVITA_MODEL"],
+            messages=[
+                {
+                    "role": "user",
+                    "content": "What should teams inspect when an LLM answer is wrong?",
+                },
+            ],
+        )
+
+        print(response.choices[0].message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each call is a `ChatCompletion` LLM span with the prompt, response, model name, token usage and latency.
+
+        If no spans appear, make sure that `openinference-instrumentation-openai` is installed in the same environment as your app. A `401` from Novita AI means the key is not a Novita AI key. A "model not found" error means `NOVITA_MODEL` is not a model in your account.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+For the models and parameters that Novita AI supports, see the [Novita AI LLM API docs](https://novita.ai/docs/guides/llm-api).
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/novita.avif" title="Novita AI Tracing" href="/docs/phoenix/integrations/llm-providers/novita-ai/novita-ai-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
 </Columns>

@@ -328,9 +328,7 @@ class Trace(Node):
         self,
         info: Info[Context, None],
         first: int,
-        last: Optional[int] = UNSET,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         filter_condition: Optional[str] = UNSET,
     ) -> Connection[Span]:
         stmt = (

@@ -129,9 +129,6 @@ describe("getTaskMenuTabs", () => {
 
 describe("parseTaskMenuKey", () => {
   it("maps keys to instance sources, loading a prompt's latest version", () => {
-    expect(parseTaskMenuKey("duplicate", prompts)).toEqual({
-      type: "duplicate",
-    });
     expect(parseTaskMenuKey("new:CODE", prompts)).toEqual({
       type: "new",
       taskType: "evaluator",

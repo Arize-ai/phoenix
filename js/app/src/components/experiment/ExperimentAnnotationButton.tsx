@@ -17,6 +17,7 @@ export function ExperimentAnnotationButton({
   compact = false,
   displayName,
   isValueEndAligned,
+  hasScoreBackground,
 }: {
   annotation: Annotation;
   /**
@@ -42,6 +43,11 @@ export function ExperimentAnnotationButton({
    * annotations line up in a column.
    */
   isValueEndAligned?: boolean;
+  /**
+   * Whether a colored value paints its tinted background.
+   * @default true
+   */
+  hasScoreBackground?: boolean;
 }) {
   return (
     <Pressable>
@@ -97,6 +103,7 @@ export function ExperimentAnnotationButton({
             truncateNameFirst={compact}
             displayName={displayName}
             isValueEndAligned={isValueEndAligned}
+            hasScoreBackground={hasScoreBackground}
           />
           {extra}
         </Flex>

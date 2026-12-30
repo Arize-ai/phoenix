@@ -14,6 +14,7 @@ import {
   createDecisionStateDraft,
 } from "@phoenix/components/playground/decisionUtils";
 import { TemplateFormats } from "@phoenix/components/templateEditor/constants";
+import type { TemplateFormat } from "@phoenix/components/templateEditor/types";
 import {
   DEFAULT_DECISION_MODEL_NAME,
   DEFAULT_DECISION_MODEL_PROVIDER,
@@ -65,10 +66,17 @@ function createDefaultDecisionEvaluatorDraft(
   };
 }
 
-type StartingDecisionModel = Pick<
+export type StartingDecisionModel = Pick<
   ModelConfig,
   "provider" | "modelName" | "customProvider"
 >;
+
+/** A draft to start from in place of the surface's starter. */
+export type InitialDecisionEvaluatorDraft = {
+  decisionPrompt: DecisionPromptDraft;
+  templateFormat: TemplateFormat;
+  model: StartingDecisionModel;
+};
 
 const DEFAULT_STARTING_DECISION_MODEL: StartingDecisionModel = {
   provider: DEFAULT_DECISION_MODEL_PROVIDER,
@@ -123,6 +131,21 @@ function getStartingDecisionModel({
   return DEFAULT_STARTING_DECISION_MODEL;
 }
 
+/** The decision model a new draft starts on; see {@link getStartingDecisionModel}. */
+export function useStartingDecisionModel(): StartingDecisionModel {
+  const { visibleProviders, modelsByProvider, customProviders } =
+    useModelMenuData({
+      credentialSource: "server",
+      modelType: "DECISION",
+      includeDecisionModels: true,
+    });
+  return getStartingDecisionModel({
+    providers: visibleProviders,
+    modelsByProvider,
+    customProviders,
+  });
+}
+
 /**
  * Holds a decision evaluator's draft in a single-instance playground store,
  * so the form edits it with the playground's own decision editors. A new
@@ -131,17 +154,14 @@ function getStartingDecisionModel({
  */
 export function DecisionEvaluatorDraftProvider({
   surface,
+  initialDraft,
   children,
 }: {
   surface: DecisionEvaluatorSurface;
+  initialDraft?: InitialDecisionEvaluatorDraft;
   children: ReactNode;
 }) {
-  const { visibleProviders, modelsByProvider, customProviders } =
-    useModelMenuData({
-      credentialSource: "server",
-      modelType: "DECISION",
-      includeDecisionModels: true,
-    });
+  const startingModel = useStartingDecisionModel();
   const [instances] = useState(() => {
     const instance = createDecisionTaskInstance();
     return [
@@ -150,13 +170,11 @@ export function DecisionEvaluatorDraftProvider({
         id: DECISION_EVALUATOR_DRAFT_INSTANCE_ID,
         model: {
           ...instance.model,
-          ...getStartingDecisionModel({
-            providers: visibleProviders,
-            modelsByProvider,
-            customProviders,
-          }),
+          ...(initialDraft?.model ?? startingModel),
         },
-        decisionPrompt: createDefaultDecisionEvaluatorDraft(surface),
+        decisionPrompt:
+          initialDraft?.decisionPrompt ??
+          createDefaultDecisionEvaluatorDraft(surface),
       },
     ];
   });
@@ -164,7 +182,7 @@ export function DecisionEvaluatorDraftProvider({
     <PlaygroundProvider
       modelConfigByProvider={{}}
       instances={instances}
-      templateFormat={TemplateFormats.Mustache}
+      templateFormat={initialDraft?.templateFormat ?? TemplateFormats.Mustache}
     >
       {children}
     </PlaygroundProvider>

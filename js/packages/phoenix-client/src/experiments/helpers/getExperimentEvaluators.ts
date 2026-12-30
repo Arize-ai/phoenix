@@ -37,7 +37,7 @@ function isPhoenixLLMEvaluator(
     typeof evaluator.name !== "string" ||
     !("kind" in evaluator) ||
     typeof evaluator.kind !== "string" ||
-    evaluator.kind !== "LLM"
+    (evaluator.kind !== "LLM" && evaluator.kind !== "DECISION")
   ) {
     return false;
   }

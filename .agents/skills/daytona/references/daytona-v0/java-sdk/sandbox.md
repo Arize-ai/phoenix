@@ -83,7 +83,10 @@ Creates an LSP server instance for the specified language and project.
 public void start()
 ```
 
-Starts this Sandbox with default timeout.
+Starts this Sandbox with the default timeout of 60 seconds.
+
+Resuming a Windows or Linux VM Sandbox can take minutes. Use `#start(long)`
+to allow more time than the default.
 
 **Throws**:
 
@@ -95,6 +98,14 @@ public void start(long timeoutSeconds)
 ```
 
 Starts this Sandbox and waits for readiness.
+
+Resuming a Windows or Linux VM Sandbox can take minutes, longer than the default
+timeout of 60 seconds. Pass a longer timeout for VM Sandboxes.
+
+Example usage:
+```java
+sandbox.start(300); // VM Sandboxes can take minutes to resume
+```
 
 **Parameters**:
 
@@ -349,14 +360,23 @@ public void updateSecrets(Map<String, String> secrets)
 Replaces the set of vault secrets mounted in this Sandbox.
 
 Each key is an environment variable name and each value is the name of an existing
-organization Secret. Pass an empty map to detach all secrets. Attached, detached, and
-rotated secrets take effect for outbound requests within seconds. New environment
-variables are only visible to processes spawned after the update; a Sandbox created
-without secrets must be restarted for newly attached secrets to work.
+organization Secret. Pass an empty map to detach all secrets.
+
+The Sandbox receives placeholders, substituted only in HTTPS request headers to allowed
+hosts. Configure host restrictions on the organization Secret through `SecretService`,
+not this method. Secrets created with omitted or empty `hosts` permit any HTTPS
+destination. Set a narrow list of exact provider hostnames for every Secret.
+See `SecretService` for supported transports and host restrictions. Provision Secrets
+from a trusted host or the dashboard before mounting their names.
+
+Live environment updates are best-effort. If the runner cannot apply an update, restart
+the Sandbox to apply the persisted changes.
+New environment variables are only visible to processes spawned after the update; a Sandbox
+created without secrets must be restarted for newly attached secrets to work.
 
 **Parameters**:
 
-- `secrets` _Map\<String, String\>_ - map of environment variable name to organization Secret name
+- `secrets` _Map\<String, String\>_ - non-null map of environment variable name to organization Secret name; every referenced Secret name must already exist in the organization
 
 **Throws**:
 
@@ -719,8 +739,8 @@ The forked Sandbox is a copy-on-write clone of the original.
 public void createSnapshot(String name)
 ```
 
-Creates a snapshot from the current state of this Sandbox.
-Uses default timeout of 60 seconds.
+Creates a filesystem-only snapshot of this Sandbox with a 60-second timeout.
+A VM Sandbox generally has to be stopped first.
 
 Example usage:
 ```java
@@ -740,8 +760,8 @@ sandbox.createSnapshot("my-snapshot");
 public void createSnapshot(String name, long timeoutSeconds)
 ```
 
-Creates a snapshot from the current state of this Sandbox.
-The Sandbox will temporarily enter a 'snapshotting' state and return to its previous state when complete.
+Creates a filesystem-only snapshot of this Sandbox. A VM Sandbox generally has to be
+stopped first. To include memory, use `#createSnapshot(String, long, boolean)`.
 
 Example usage:
 ```java
@@ -752,6 +772,37 @@ sandbox.createSnapshot("my-snapshot", 120);
 
 - `name` _String_ - name for the new snapshot
 - `timeoutSeconds` _long_ - maximum seconds to wait for the snapshot operation to complete; `0` disables timeout
+
+**Throws**:
+
+- `DaytonaException` - if the snapshot operation fails
+
+#### createSnapshot()
+```java
+public void createSnapshot(String name, long timeoutSeconds, boolean includeMemory)
+```
+
+Creates a snapshot from the current state of this Sandbox.
+
+The snapshot captures the Sandbox's filesystem and can be used to create new Sandboxes.
+With `includeMemory` enabled, it also captures the Sandbox's memory. The Sandbox
+temporarily enters the `snapshotting` state and returns to its previous state when complete.
+
+Memory snapshots require a running Windows or Linux VM Sandbox without a GPU.
+Container Sandboxes do not support memory snapshots. For a filesystem-only snapshot,
+a VM Sandbox generally has to be stopped first.
+
+Example usage:
+```java
+sandbox.createSnapshot("my-snapshot", 120);
+sandbox.createSnapshot("my-memory-snapshot", 300, true); // running VM Sandbox, with memory
+```
+
+**Parameters**:
+
+- `name` _String_ - name for the new snapshot
+- `timeoutSeconds` _long_ - maximum seconds to wait for the snapshot operation to complete; `0` disables timeout
+- `includeMemory` _boolean_ - whether to also capture the Sandbox's memory; defaults to `false`
 
 **Throws**:
 

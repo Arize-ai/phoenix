@@ -1,0 +1,168 @@
+---
+title: "12.12.2026: Python Multi-Criteria Evaluators"
+description: "Classify several criteria in one Python evaluator call, use sentiment and language detection evaluators in Python, filter a dataset's experiments, and tag prompt versions as you create them."
+---
+
+Python classification evaluators now answer several criteria in one request, and experiments record one evaluation per criterion. This bundle also adds sentiment and language detection evaluators to Python, experiment filters on the dataset page, and tags on prompt creation in the Python client.
+
+# Multi-Criteria Classification Evaluators in Python
+
+December 9, 2026
+
+**Available in arize-phoenix-evals 4.0.0+ and arize-phoenix-client 4.0.0+ (Python)**
+
+Pass `ClassificationEvaluator` a list of `Criterion` objects as `choices` to judge the same input on several questions in one call. `evaluate` returns one `Score` per criterion, named after the criterion, in the order of `choices`.
+
+- **Labels, scores, and direction per criterion**: each criterion has its own `name`, `instruction`, `labels`, and optional `score_map` and `direction`.
+- **Failures stay isolated**: a criterion the judge can't classify has no label or score and records `failure_kind` in its metadata, and the other criteria keep their results.
+- **One evaluation per criterion**: `evaluate_dataframe` adds one score column per criterion, and Python experiments record every score that a phoenix-evals evaluator returns.
+- **Breaking change in arize-phoenix-evals 4.0.0**: `LLM` and `DecisionModel` replace `generate_classification` with `generate_classifications`, and `ClassificationEvaluator` replaces the `labels` and `label_score_map` attributes with `criteria`.
+
+```python
+from phoenix.evals import LLM, ClassificationEvaluator, Criterion
+
+quality = ClassificationEvaluator(
+    name="support_reply_quality",
+    llm=LLM(provider="openai", model="gpt-6-luna"),
+    prompt_template="Customer message: {input}\nSupport reply: {output}",
+    choices=[
+        Criterion(
+            name="helpfulness",
+            instruction="Does the reply resolve the customer's request?",
+            labels={"helpful": None, "not_helpful": None},
+            score_map={"helpful": 1, "not_helpful": 0},
+        ),
+        Criterion(
+            name="toxicity",
+            instruction="Is the reply toxic?",
+            labels={"toxic": "insulting, hateful, or harassing", "non_toxic": None},
+            score_map={"toxic": 1, "non_toxic": 0},
+            direction="minimize",
+        ),
+    ],
+)
+
+scores = quality.evaluate(
+    {
+        "input": "How do I reset my password?",
+        "output": "Go to Settings > Security and click Reset password.",
+    }
+)
+```
+
+<CardGroup cols={2}>
+  <Card title="Evaluate Multiple Criteria" icon="list-check" href="/docs/phoenix/evaluation/how-to-evals/multiple-criteria">
+    Criterion fields, judges, and failure handling
+  </Card>
+  <Card title="Migration Guide" icon="arrow-right-arrow-left" href="https://github.com/Arize-ai/phoenix/blob/main/MIGRATION.md">
+    Upgrade to arize-phoenix-evals 4.0
+  </Card>
+</CardGroup>
+
+# Sentiment and Language Detection Evaluators in Python
+
+December 9, 2026
+
+**Available in arize-phoenix-evals 4.0.0+**
+
+The sentiment and language detection evaluators from the TypeScript SDK are now in Python. Both accept an `LLM` or a `DecisionModel` as the judge.
+
+- **`SentimentEvaluator`** labels the sentiment a user expresses in `user_message` as `positive`, `neutral`, or `negative`, with the earlier turns in `conversation`.
+- **`LanguageDetectionEvaluator`** labels the primary natural language of a `session`, with `mixed` and `other` for the rest.
+
+```python
+from phoenix.evals import LLM
+from phoenix.evals.metrics import SentimentEvaluator
+
+sentiment = SentimentEvaluator(llm=LLM(provider="openai", model="gpt-6-luna"))
+scores = sentiment.evaluate(
+    {
+        "conversation": "User: My order still hasn't arrived.\nAssistant: Let me check.",
+        "user_message": "This is the third time I've had to ask.",
+    }
+)
+print(scores[0].label)  # "negative"
+```
+
+<CardGroup cols={2}>
+  <Card title="Sentiment" icon="face-smile" href="/docs/phoenix/evaluation/pre-built-metrics/sentiment">
+    Pre-built sentiment metric
+  </Card>
+  <Card title="Language Detection" icon="language" href="/docs/phoenix/evaluation/pre-built-metrics/language-detection">
+    Pre-built language detection metric
+  </Card>
+</CardGroup>
+
+# Filter Experiments
+
+December 9, 2026
+
+**Available in arize-phoenix 22.3.0+**
+
+Enter an expression in **Filter experiments** on a dataset's **Experiments** tab to find experiments by name, description, or metadata. Phoenix keeps the filter in the URL, so you can share the filtered view.
+
+- **Metadata conditions**: match nested keys, Booleans, and numbers, such as `metadata["config"]["temperature"] < 0.5`.
+- **Text search**: `"baseline" in name or "baseline" in description` matches text in any case.
+- **Combine conditions** with `and`, `or`, and parentheses.
+
+<CardGroup cols={2}>
+  <Card title="Filter Experiments" icon="filter" href="/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui#filter-experiments">
+    Expression syntax and examples
+  </Card>
+</CardGroup>
+
+# Tag Prompt Versions on Creation in Python
+
+December 10, 2026
+
+**Available in arize-phoenix-client 4.0.0+ (Python), requires arize-phoenix 22.2.0+**
+
+Pass `tags` to `prompts.create()` to tag the new version in the same request. Phoenix saves the version and its tags atomically, and existing tags with those names move to the new version.
+
+```python
+from phoenix.client import Client
+from phoenix.client.types import PromptVersion
+
+client = Client()
+prompt_version = client.prompts.create(
+    name="support-reply",
+    version=PromptVersion(
+        [{"role": "user", "content": "Answer the customer: {{question}}"}],
+        model_name="gpt-6-luna",
+    ),
+    tags=["staging"],
+)
+```
+
+<CardGroup cols={2}>
+  <Card title="Tag a Prompt" icon="tag" href="/docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt">
+    Tag versions at creation and later
+  </Card>
+</CardGroup>
+
+# REST API: Clone a Prompt
+
+December 11, 2026
+
+**Available in arize-phoenix 23.0.0+**
+
+`POST /v1/prompts/{prompt_identifier}/clone` copies a prompt and all of its versions under a new name. Tags are not copied.
+
+<CardGroup cols={2}>
+  <Card title="Clone a Prompt" icon="code" href="/docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/clone-a-prompt">
+    REST reference
+  </Card>
+</CardGroup>
+
+# Additional Improvements
+
+December 9 to December 12, 2026
+
+**Available in arize-phoenix 22.3.0–23.0.0, arize-phoenix-client 4.0.0–5.0.0, and arize-phoenix-evals 4.0.0–5.0.0**
+
+- **New playground models**: Muse Ember 1.1, and GLM-5.3 Flash and Qwen4 Max on Together AI.
+- **Python experiments no longer crash on Windows** when they print their status output.
+- **Python experiment evaluators accept NumPy scalar results** such as `numpy.float64`.
+- **`create_prompt_version_from_anthropic` keeps Anthropic server tools and custom tools** in the saved prompt version.
+- **LiteLLM judges in Python evals** receive your client configuration on every completion.
+- **Async Python evaluators keep their context variables** when they run in a worker thread.

@@ -39,7 +39,7 @@ QUERY = """
           message
           level
         }
-        errors {
+        errors(first: 50) {
           edges {
             node {
               message

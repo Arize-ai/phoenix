@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<d17bf94283e08fb5026472b760669b3a>>
+ * @generated SignedSource<<68cf3fb01ff3ba76bed078dd727a28e2>>
  * @lightSyntaxTransform
  */
 
@@ -10,7 +10,7 @@
 import { ReaderFragment } from 'relay-runtime';
 export type DecisionAnnotationQuestionType = "CHOICE" | "PREDICATE" | "SCALE";
 export type DecisionAnnotationStatus = "ANSWERED" | "ERROR" | "REFUSED";
-export type GenerativeProviderKey = "ANTHROPIC" | "AWS" | "AZURE_OPENAI" | "CEREBRAS" | "DEEPSEEK" | "FIREWORKS" | "GOOGLE" | "GROQ" | "META" | "MINIMAX" | "MOONSHOT" | "OLLAMA" | "OPENAI" | "PERPLEXITY" | "TOGETHER" | "TYPESAFE" | "XAI" | "ZAI";
+export type GenerativeProviderKey = "ANTHROPIC" | "AWS" | "AZURE_OPENAI" | "CEREBRAS" | "DEEPSEEK" | "FIREWORKS" | "GOOGLE" | "GROQ" | "META" | "MINIMAX" | "MOONSHOT" | "OLLAMA" | "OPENAI" | "OPENROUTER" | "PERPLEXITY" | "TOGETHER" | "TYPESAFE" | "XAI" | "ZAI";
 import { FragmentRefs } from "relay-runtime";
 export type ExperimentCompareListPage_comparisons$data = {
   readonly experiment: {
@@ -294,7 +294,13 @@ v12 = {
 },
 v13 = {
   "alias": null,
-  "args": null,
+  "args": [
+    {
+      "kind": "Literal",
+      "name": "first",
+      "value": 50
+    }
+  ],
   "concreteType": "ExperimentRunAnnotationConnection",
   "kind": "LinkedField",
   "name": "annotations",
@@ -499,7 +505,7 @@ v13 = {
       "storageKey": null
     }
   ],
-  "storageKey": null
+  "storageKey": "annotations(first:50)"
 },
 v14 = {
   "alias": null,
@@ -793,6 +799,6 @@ return {
 };
 })();
 
-(node as any).hash = "7d4b72d9567661f0d9dbdd1174ac4234";
+(node as any).hash = "29861369dc23690b6516751e270b055a";
 
 export default node;

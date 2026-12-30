@@ -1,5 +1,15 @@
 # @arizeai/phoenix-client
 
+## 8.2.1
+
+### Patch Changes
+
+- 88e17dc: Fix `getPrompt` returning null for a `{ promptId }` selector. It now fetches `GET /v1/prompts/{prompt_identifier}/latest` with the prompt id, as it already did for a name.
+- ad9ea5e: Add generated types for the `POST /v1/prompts/{prompt_identifier}/clone` REST route (`clonePrompt`), which clones a prompt and all of its versions.
+- ab46816: Remove the roadmap link from the README.
+- Updated dependencies [ab46816]
+  - @arizeai/phoenix-otel@3.1.2
+
 ## 8.2.0
 
 ### Minor Changes

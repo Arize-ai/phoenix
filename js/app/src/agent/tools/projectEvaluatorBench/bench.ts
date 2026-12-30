@@ -7,10 +7,8 @@ import type {
   RecordedRunRow,
 } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 import { isRecordedRunEntryRunnable } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
-import type {
-  ProjectEvaluatorRecordKind,
-  ProjectEvaluatorTarget,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import type { ProjectEvaluatorTarget } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import type { ProjectEvaluatorRecordKind } from "@phoenix/types";
 
 /** The most records one `evaluators.project.bench.run` call tests. */
 export const MAX_BENCH_RUN_COUNT = 10;

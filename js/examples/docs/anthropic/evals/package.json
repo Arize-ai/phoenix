@@ -1,0 +1,19 @@
+{
+  "name": "docs-example-anthropic-evals",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the Evaluate with Anthropic section.",
+  "scripts": {
+    "start": "tsx evals.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "catalog:",
+    "@arizeai/phoenix-evals": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

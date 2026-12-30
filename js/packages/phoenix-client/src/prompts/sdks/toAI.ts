@@ -11,7 +11,10 @@ import {
 import { findToolDefinitionName } from "../../schemas/llm/utils";
 import type { PromptToolRaw } from "../../types/prompts";
 import { isPromptToolRaw } from "../../types/prompts";
-import { formatPromptMessages } from "../../utils/formatPromptMessages";
+import {
+  PromptTemplateFormatError,
+  formatPromptMessages,
+} from "../../utils/formatPromptMessages";
 import type { Variables, toSDKParamsBase } from "./types";
 
 /**
@@ -130,6 +133,9 @@ export const toAI = <PromptVariables extends Variables>({
 
     return completionParams;
   } catch (error) {
+    if (error instanceof PromptTemplateFormatError) {
+      throw error;
+    }
     // eslint-disable-next-line no-console
     console.warn(`Failed to convert prompt to AI params`);
     // eslint-disable-next-line no-console

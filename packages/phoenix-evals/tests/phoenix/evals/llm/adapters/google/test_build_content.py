@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from phoenix.evals.llm.adapters.google.adapter import GoogleGenAIAdapter
+from phoenix.evals.llm._adapters.google.adapter import GoogleGenAIAdapter
 from phoenix.evals.llm.prompts import Message, MessageRole
 
 

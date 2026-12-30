@@ -9,7 +9,7 @@ import { useState } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 import { useNavigate } from "react-router";
 
-import { Icon, Icons, Link, Text } from "@phoenix/components";
+import { Icon, Icons, Link } from "@phoenix/components";
 import { CompactEmptyState } from "@phoenix/components/core/empty";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
 import { DatasetLink } from "@phoenix/components/dataset/DatasetLink";
@@ -33,8 +33,10 @@ import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
 import { TimestampCell } from "@phoenix/components/table/TimestampCell";
 import { DatasetEvaluatorRowActions } from "@phoenix/pages/dataset/evaluators/DatasetEvaluatorRowActions";
 import type { AllEvaluatorsTableQuery } from "@phoenix/pages/evaluators/all/__generated__/AllEvaluatorsTableQuery.graphql";
+import { DatasetEvaluatorStatusCell } from "@phoenix/pages/evaluators/all/DatasetEvaluatorStatusCell";
 import { DeleteAllEvaluatorsDialog } from "@phoenix/pages/evaluators/all/DeleteAllEvaluatorsDialog";
 import { EvaluatorsEmpty } from "@phoenix/pages/evaluators/EvaluatorsEmpty";
+import { duplicateProjectEvaluatorPath } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import { ProjectEvaluatorRowActions } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRowActions";
 import { ProjectEvaluatorStatusCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorStatusCell";
 
@@ -119,7 +121,7 @@ const columns: ColumnDef<TableRow>[] = [
           projectEvaluator={row.original.projectEvaluator}
         />
       ) : (
-        <Text color="text-700">--</Text>
+        <DatasetEvaluatorStatusCell />
       ),
   },
   {
@@ -293,6 +295,15 @@ export function AllEvaluatorsTable({
           evaluatorKind={row.original.kind}
           evaluatorName={row.original.name}
           onEdit={() => navigate(`${row.original.detailsPath}/edit`)}
+          onDuplicate={({ projectEvaluatorId, kind }) =>
+            navigate(
+              duplicateProjectEvaluatorPath({
+                projectRootPath: `/projects/${encodeURIComponent(row.original.attachedTo.id)}`,
+                projectEvaluatorId,
+                kind,
+              })
+            )
+          }
           onDeleted={refetch}
         />
       ) : (
@@ -302,6 +313,7 @@ export function AllEvaluatorsTable({
           evaluatorKind={row.original.kind}
           evaluatorName={row.original.name}
           onDeleted={refetch}
+          onDuplicated={refetch}
         />
       ),
   };

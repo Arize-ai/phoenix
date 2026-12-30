@@ -53,6 +53,81 @@ irm https://github.com/daytona/clients/releases/latest/download/install.ps1 | ie
 | `DAYTONA_VERSION`     | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v |
 | `DAYTONA_INSTALL_DIR` | Sets the directory to install to.<br />**Default:** %LOCALAPPDATA%\Daytona\bin |
 
+### Check the version
+
+Check the version to confirm an installation and to report it with a problem. A version is the number that identifies one release of a program.
+
+**CLI:**
+
+```bash
+# Version of the CLI, and of the API when it answers
+daytona version
+
+# Version of the CLI only
+daytona --version
+```
+
+### Set up shell completion
+
+Set up shell completion to complete commands and flags with the Tab key. Shell completion is a script that a shell loads to suggest the rest of a command while a person types it.
+
+**Bash:**
+
+```bash
+# Current session
+source <(daytona completion bash)
+
+# Every new session on Linux
+daytona completion bash | sudo tee /etc/bash_completion.d/daytona > /dev/null
+
+# Every new session on macOS
+daytona completion bash > $(brew --prefix)/etc/bash_completion.d/daytona
+```
+
+> **Notes:**
+>
+> - **Prerequisites:** The `bash-completion` package must be installed.
+> - **Effects:** A saved script applies from the next shell that you start.
+
+**Zsh:**
+
+```bash
+# Current session
+source <(daytona completion zsh)
+
+# Every new session on Linux
+daytona completion zsh > "${fpath[1]}/_daytona"
+
+# Every new session on macOS
+daytona completion zsh > $(brew --prefix)/share/zsh/site-functions/_daytona
+```
+
+> **Notes:**
+>
+> - **Prerequisites:** Completion must be enabled in Zsh. To enable it, add `autoload -U compinit; compinit` to `~/.zshrc`.
+> - **Effects:** A saved script applies from the next shell that you start.
+
+**Fish:**
+
+```bash
+# Current session
+daytona completion fish | source
+
+# Every new session
+daytona completion fish > ~/.config/fish/completions/daytona.fish
+```
+
+> **Notes:**
+>
+> - **Effects:** A saved script applies from the next shell that you start.
+
+**PowerShell:**
+
+```powershell
+# Current session; add this line to the file at $PROFILE for every new session
+daytona completion powershell | Out-String | Invoke-Expression
+```
+
 ## Sections
 
 The reference groups commands into the following sections. Global flags that apply to every command are listed under [`daytona`](#daytona).
@@ -127,7 +202,7 @@ daytona sandbox list --all
 
 ### Acknowledgements
 
-An acknowledgement is the short answer of a command that leaves no resource to print, such as a delete. It names the resource the command acted on and the action as a true value, so a script can check the result.
+An acknowledgement is the short answer of a command that leaves no resource to print, such as a delete. It confirms what the command did, so a script can check the result.
 
 | **Identifier** | **ID**       | **Description**                                                                   |
 | -------------- | ------------ | --------------------------------------------------------------------------------- |
@@ -174,7 +249,7 @@ An exit status is the number that a process returns to the program that started 
 | **Exit status** | `exit_code` | Repeats the exit status of the command, in the object written to standard error with JSON or YAML output. |
 | **Code**    | `code`        | Holds the error code that the server returned, when it returned one.                    |
 | **Message** | `message`     | Describes the error.                                                                    |
-| **Source**  | `source`      | Names where the error comes from: `CLI`, `PROCESS`, `SSH`, or the service, such as `DAYTONA_API`. |
+| **Source**  | `source`      | Names where the error comes from: `CLI`, `PROCESS`, `SSH`, `UPGRADE`, or the service, such as `DAYTONA_API`. |
 | **Trace ID** | `trace_id`   | Identifies the request in the logs of the server, when the server returned one.         |
 | **Hint**    | `hint`        | Suggests how to fix the error, when the command has a suggestion.                       |
 
@@ -239,4 +314,4 @@ Global flags apply to every command.
 | `--project` |  | `string` |  | project id or name for this call (env DAYTONA_PROJECT) |
 | `--quiet` | `-q` | `bool` |  | suppress progress and informational output on stderr |
 | `--version` | `-v` | `bool` |  | print the CLI version and exit |
-| `--yes` | `-y` | `bool` |  | confirm the commands that ask first: every delete, remove, revoke and leave command, Mac reservation purchases (reservation create, sandbox create-macos without a reservation, a macOS sandbox start that auto-reserves), reservation renew, reservation update --auto-renew=true, org region proxy-token rotate with no or a zero --overlap (it ends the old token at once), billing plan set and billing automatic-top-up set; non-interactive runs (no terminal, -o json\|yaml, or CI) refuse them without it. --dry-run previews and every other command, including creates that buy no Mac reservation and the other billing writes, never ask (env DAYTONA_YES=1) |
+| `--yes` | `-y` | `bool` |  | confirm the commands that ask first: every delete, remove, revoke and leave command, Mac reservation purchases (reservation create, sandbox create-macos without a reservation, a macOS sandbox start that auto-reserves), reservation renew, reservation update --auto-renew=true or --auto-renew-when-empty=true, org region proxy-token rotate with no or a zero --overlap (it ends the old token at once), billing plan set and billing automatic-top-up set; non-interactive runs (no terminal, -o json\|yaml, or CI) refuse them without it. --dry-run previews and every other command, including creates that buy no Mac reservation and the other billing writes, never ask (env DAYTONA_YES=1) |

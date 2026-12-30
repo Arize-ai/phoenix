@@ -153,6 +153,11 @@ class CreateDatasetCodeEvaluatorInput:
     input_mapping: Optional[EvaluatorInputMappingInput] = None
     output_configs: Optional[list[AnnotationConfigInput]] = None
     description: Optional[str] = None
+    input_schema: Optional[JSON] = strawberry.field(
+        default=None,
+        description=INPUT_SCHEMA_CREATE_DESCRIPTION
+        + " Only accepted with a new definition, not an existing evaluator.",
+    )
 
 
 @strawberry.input
@@ -942,6 +947,7 @@ class EvaluatorMutationMixin:
             if input.output_configs is not None and input.output_configs is not UNSET
             else input.output_configs,
             description=input.description,
+            input_schema=input.input_schema,
         )
         result = await dataset_bindings.create_dataset_code_evaluator(
             _evaluator_service_context(info.context), command

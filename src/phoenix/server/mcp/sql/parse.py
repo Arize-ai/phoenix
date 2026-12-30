@@ -1,20 +1,24 @@
 from __future__ import annotations
 
+import logging
 import re
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from difflib import get_close_matches
 from enum import Enum
 from typing import Any, Optional
 
-from sqlglot import exp, parse, parse_one
+from sqlglot import Dialect, TokenType, exp, parse_one
 from sqlglot.errors import ErrorLevel, ParseError, SqlglotError, UnsupportedError
 from sqlglot.optimizer.scope import build_scope
+from sqlglot.parsers.sqlite import SQLITE_NOW
 
 from phoenix.db.helpers import SupportedSQLDialectName
 from phoenix.server.mcp.sql.allowlist import (
     ALLOWED_CAST_TYPES,
     EXCLUDED_FUNC_CLASSES,
+    PG_FUNCTION_OUTPUTS,
     Allowlist,
     allowed_func_classes,
     sqlglot_read_dialect,
@@ -31,6 +35,8 @@ from phoenix.server.mcp.sql.normalize import (
     timestamp_column_names,
     unix_epoch_to_utc,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class AdmissionOutcome(str, Enum):
@@ -86,9 +92,17 @@ _RECURSIVE_CTE_MESSAGE = (
 )
 
 
-def parse_sql(sql: str, *, dialect: SupportedSQLDialectName) -> exp.Expression:
+def _parse_statement(sql: str, *, dialect: SupportedSQLDialectName) -> exp.Expression:
     try:
-        statements = parse(sql, read=sqlglot_read_dialect(dialect))
+        reader = Dialect.get_or_raise(sqlglot_read_dialect(dialect))
+        tokens = reader.tokenize(sql)
+        # SQLGlot accepts hex the engines reject: 0x1f.5 parses as 31.5.
+        if any(token.token_type == TokenType.HEX_STRING for token in tokens):
+            raise AnalyticsSqlError(
+                code=ErrorCode.UNSUPPORTED_SYNTAX,
+                message="Hexadecimal literals are not supported. Write integers in decimal.",
+            )
+        statements = reader.parser().parse(tokens, sql)
     except ParseError as exc:
         raise admission_error_from_outcome("parse_error", str(exc)) from exc
     except SqlglotError as exc:
@@ -120,10 +134,6 @@ def parse_sql(sql: str, *, dialect: SupportedSQLDialectName) -> exp.Expression:
             message=f"Only one SQL statement is supported ({len(statements)} found).",
         )
     root = statements[0]
-    return _finish_parse(root, dialect=dialect)
-
-
-def _finish_parse(root: Optional[exp.Expr], *, dialect: SupportedSQLDialectName) -> exp.Expression:
     if root is None or not isinstance(root, ALLOWED_ROOTS):
         raise AnalyticsSqlError(
             code=ErrorCode.UNSUPPORTED_SYNTAX,
@@ -137,6 +147,11 @@ def _finish_parse(root: Optional[exp.Expr], *, dialect: SupportedSQLDialectName)
                 "Simplify the statement, or split it into CTEs."
             ),
         )
+    return root
+
+
+def parse_sql(sql: str, *, dialect: SupportedSQLDialectName) -> exp.Expression:
+    root = _parse_statement(sql, dialect=dialect)
     repaired = _repair_lambda_json_accessor(root, dialect=dialect)
     repaired = _promote_lateral_table_references(repaired, dialect=dialect)
     repaired = _repair_row_constructor(repaired, dialect=dialect)
@@ -147,6 +162,7 @@ def _finish_parse(root: Optional[exp.Expr], *, dialect: SupportedSQLDialectName)
     repaired = _rewrite_sqlite_interval_arithmetic(repaired, dialect=dialect)
     repaired = _rewrite_sqlite_ilike(repaired, dialect=dialect)
     repaired = _repair_sqlite_time_trunc(repaired, dialect=dialect)
+    repaired = _repair_sqlite_scalar_calls(repaired, dialect=dialect)
     return _fold_unquoted_identifiers(repaired, dialect=dialect)
 
 
@@ -654,6 +670,43 @@ def _repair_sqlite_time_trunc(
         name = unit.name
         literal = exp.Literal.number(name) if name.isdigit() else exp.Literal.string(name.lower())
         node.replace(exp.Anonymous(this="time_trunc", expressions=[node.this.copy(), literal]))
+    return root
+
+
+def _repair_sqlite_scalar_calls(
+    root: exp.Expression, *, dialect: SupportedSQLDialectName
+) -> exp.Expression:
+    """Rebuild SQLite's ``date(t, modifier)``, ``'now'`` and scalar ``max``/``min``
+    as ``Date``, a literal and ``Max``/``Min``.
+
+    The parser models them as ``Anonymous``, ``AtTimeZone`` and
+    ``Greatest``/``Least``, which admission refuses. The rebuilt nodes render
+    as the same calls.
+    """
+    if dialect != "sqlite":
+        return root
+    for node in reversed(list(root.walk())):
+        if (
+            isinstance(node, exp.Anonymous)
+            and node.name.casefold() == "date"
+            and len(node.expressions) > 1
+        ):
+            this, zone, *modifiers = [argument.copy() for argument in node.expressions]
+            node.replace(exp.Date(this=this, zone=zone, expressions=modifiers))
+        elif isinstance(node, (exp.Greatest, exp.Least)) and not node.args.get("ignore_nulls"):
+            aggregate = exp.Max if isinstance(node, exp.Greatest) else exp.Min
+            node.replace(
+                aggregate(
+                    this=node.this.copy(),
+                    expressions=[argument.copy() for argument in node.expressions],
+                )
+            )
+        elif node == SQLITE_NOW and node.arg_key == "this":
+            now = exp.Literal.string("now")
+            if isinstance(node.parent, exp.Date):
+                node.replace(now)
+            elif isinstance(node.parent, exp.TimeToStr):
+                node.replace(exp.TsOrDsToTimestamp(this=now))
     return root
 
 
@@ -1177,21 +1230,6 @@ def _check_lossy_shapes(
     mismatch = set_operation_width_mismatch(root)
     if mismatch is not None:
         return AdmissionResult(AdmissionOutcome.UNSUPPORTED_SYNTAX, mismatch)
-    for literal in root.find_all(exp.HexString):
-        # The parse is lossy: `0x1f` and `x'1f'` are both valid SQLite, mean an
-        # integer and a blob respectively, and produce one identical node. So
-        # this refuses the blob spelling too, which is the price of not
-        # answering an integer comparison with a blob. Withdrawable once the
-        # tokenizer records which was written.
-        # Workaround for https://github.com/tobymao/sqlglot/issues/8075, which
-        # upstream closed as not planned.
-        del literal
-        return AdmissionResult(
-            AdmissionOutcome.UNSUPPORTED_SYNTAX,
-            "Hexadecimal literals are not supported: `0x1f` and `x'1f'` parse "
-            "identically here, so an integer written in hex would be executed as a "
-            "blob. Write the value in decimal.",
-        )
     return None
 
 
@@ -1372,11 +1410,55 @@ def _check_structural_policy(root: exp.Expression) -> Optional[AdmissionResult]:
     return None
 
 
+# Window frame exclusions, which SQLGlot stores as one Var.
+_FRAME_EXCLUSIONS = frozenset({"CURRENT ROW", "NO OTHERS"})
+
+
 def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
     for node in root.walk():
         message = _REFUSED_NODE_CLASSES.get(type(node))
         if message is not None:
             return AdmissionResult(AdmissionOutcome.UNSUPPORTED_SYNTAX, message)
+        if isinstance(node, exp.Table) and node.args.get("rows_from"):
+            return AdmissionResult(
+                AdmissionOutcome.UNSUPPORTED_SYNTAX,
+                "Analytics SQL cannot verify the output columns of ROWS FROM. "
+                "For a single function, call it directly in FROM.",
+            )
+        # SQLGlot emits a Var's text verbatim, even one parsed from a quoted identifier.
+        if (
+            isinstance(node, exp.Var)
+            and not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", node.name)
+            and not (
+                isinstance(node.parent, exp.WindowSpec)
+                and node.arg_key == "exclude"
+                and node.name.upper() in _FRAME_EXCLUSIONS
+            )
+        ):
+            return AdmissionResult(
+                AdmissionOutcome.UNSUPPORTED_SYNTAX, "Expected a single SQL keyword."
+            )
+        if isinstance(node, exp.DataTypeParam) and not (
+            isinstance(node.this, exp.Literal)
+            and not node.this.is_string
+            and re.fullmatch(r"[0-9]+", node.this.name)
+            and node.expression is None
+        ):
+            return AdmissionResult(
+                AdmissionOutcome.UNSUPPORTED_SYNTAX, "Type parameters must be integer literals."
+            )
+        # Generators render the duration from `this.name`, which drops anything
+        # but a non-empty literal in at most one pair of parentheses: INTERVAL
+        # 1 + 2 DAY would render as INTERVAL '1 DAY'. A type such as INTERVAL DAY
+        # has no duration.
+        duration = node.this.this if isinstance(node.this, exp.Paren) else node.this
+        if isinstance(node, exp.Interval) and not (
+            (node.this is None or (isinstance(duration, exp.Literal) and duration.name))
+            and isinstance(node.args.get("unit"), (type(None), exp.Var))
+        ):
+            return AdmissionResult(
+                AdmissionOutcome.UNSUPPORTED_SYNTAX, "INTERVAL requires a literal duration."
+            )
         if isinstance(node, exp.Cast):
             refused = _refused_cast_target(node.to)
             if refused is not None:
@@ -2756,6 +2838,38 @@ def _json_each_column_failure(
     return None
 
 
+def _unknown_function_column(name: str) -> AdmissionResult:
+    return AdmissionResult(
+        AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        name,
+        message=f"Column {name} is not a known output of this function. Check its column aliases.",
+    )
+
+
+def _postgres_function_columns(scope: Any, qualifier: str) -> Optional[list[str]]:
+    """Returns None for other sources and an empty list for functions with unknown outputs."""
+    for current in _ancestor_scopes(scope):
+        for name, source in current.references:
+            if not isinstance(source, (exp.Table, exp.Lateral)) or not isinstance(
+                source.this, exp.Func
+            ):
+                if name == qualifier:
+                    return None
+                continue
+            function = source.this.name.lower() if isinstance(source.this, exp.Anonymous) else ""
+            if (name or function) != qualifier:
+                continue
+            outputs = PG_FUNCTION_OUTPUTS.get(function)
+            if outputs is None:
+                return []
+            columns = list(outputs) or [qualifier]
+            if source.args.get("ordinality"):
+                columns.append("ordinality")
+            aliases = source.alias_column_names
+            return aliases[: len(columns)] + columns[len(aliases) :]
+    return None
+
+
 def _check_column_references(
     root: exp.Expression, *, allowlist: Allowlist, dialect: SupportedSQLDialectName
 ) -> Optional[AdmissionResult]:
@@ -2798,6 +2912,10 @@ def _check_column_references(
                     AdmissionOutcome.UNSUPPORTED_SYNTAX,
                     f"`{qualifier}` does not name a relation in this query.",
                 )
+            if dialect == "postgresql":
+                outputs = _postgres_function_columns(scope, qualifier)
+                if outputs is not None and column.name not in outputs:
+                    return _unknown_function_column(column.sql())
         by_reference: dict[str, str] = {}
         for reference, source in scope.sources.items():
             table = _table_from_scope_source(source)
@@ -2827,6 +2945,26 @@ def _check_column_references(
         )
         if json_each_failure is not None:
             return json_each_failure
+        # PostgreSQL can resolve a missing field as a function call even without a FROM clause.
+        if by_reference or dialect == "postgresql":
+            for dot in scope.expression.find_all(exp.Dot):
+                if isinstance(dot.parent, exp.DataType):
+                    continue
+                inner = dot.this.unnest()
+                if dialect == "postgresql" and isinstance(inner, exp.Anonymous):
+                    fields = PG_FUNCTION_OUTPUTS.get(inner.name.lower(), ())
+                    returns_record = len(fields) > 1
+                    selects_all_fields = isinstance(dot.expression, exp.Star)
+                    if returns_record and (dot.name in fields or selects_all_fields):
+                        continue
+                    return _unknown_function_column(dot.name)
+                if dialect == "sqlite" and not isinstance(inner, (exp.Column, exp.Identifier)):
+                    continue
+                return AdmissionResult(
+                    AdmissionOutcome.UNSUPPORTED_SYNTAX,
+                    f"Composite field access ({dot.sql()}) is not supported. "
+                    "Name the column, or expand the function in the FROM clause.",
+                )
         if not by_reference:
             continue
         columns = _scope_columns(scope.expression)
@@ -2859,43 +2997,6 @@ def _check_column_references(
                     "NATURAL JOIN joins on every shared column. Name the join columns with ON.",
                 )
 
-        # A bare reference to a relation is the whole row, and PostgreSQL will
-        # hand it over. It parses as an ordinary unqualified Column whose name
-        # happens to be the relation's, so the per-column rules below do not
-        # apply to it.
-        #
-        # `exp.Dot` is the same escape from the other side: `(d).field` reaches
-        # a field of that row without producing a normal Column node.
-        for dot in scope.expression.find_all(exp.Dot):
-            # Only when the left side is a *relation*, which is the row-valued
-            # escape: `(d).user_id` reaches a field of the whole row without
-            # producing a column node for it. A blanket refusal also removed
-            # `(jsonb_each(attributes)).key`, the idiomatic way to project one
-            # field of a set-returning function's result on PostgreSQL -- the
-            # very statement `allowlist.py` cites as the reason the plan gate's
-            # function set exists. An identifier on the left is a schema
-            # qualifier, which stays refused: it reaches a function by a path
-            # the function policy never inspected.
-            # Every layer of parens, not one. `((d)).user_id` left a Paren in
-            # `inner`, which matches neither branch, so this rule did not fire.
-            # It is refused today regardless, by the row-valued rule above --
-            # which scans columns at any depth -- but the two are described as
-            # covering the escape from both sides, and only one of them was
-            # depth-independent. Narrowing that rule later would reopen this
-            # silently.
-            inner = dot.this
-            while isinstance(inner, exp.Paren):
-                inner = inner.this
-            if isinstance(inner, (exp.Column, exp.Identifier)):
-                # `pg_catalog.varchar` is a schema-qualified type, not a row
-                # field. `_refused_cast_target` already decides those.
-                if isinstance(dot.parent, exp.DataType):
-                    continue
-                return AdmissionResult(
-                    AdmissionOutcome.UNSUPPORTED_SYNTAX,
-                    f"Composite field access ({dot.sql()}) is not supported. "
-                    "Name the column, or expand the function in the FROM clause.",
-                )
         for column in columns:
             if (
                 dialect == "postgresql"
@@ -3145,10 +3246,7 @@ def admit(
 
     failure = (
         _check_node_classes(root)
-        # Before the structural policy, which would otherwise answer these with
-        # its generic message. A caller told `HexString` is not in the grammar
-        # learns nothing; the lossy-shape refusals name the hazard and the
-        # spelling that works.
+        # Explain lossy shapes before the generic structural refusal.
         or _check_lossy_shapes(root, dialect=dialect)
         or _check_dialect_specific_syntax(root, dialect=dialect)
         or _check_structural_policy(root)
@@ -3169,21 +3267,127 @@ def admit(
     return root
 
 
+def _limit_count_expression(limit: exp.Expression) -> Optional[exp.Expression]:
+    """The numeric bound a LIMIT or FETCH clause states.
+
+    FETCH FIRST ROW ONLY has no count node; SQL's default is one row.
+    ``exp.Fetch`` is not a subclass of ``exp.Limit``.
+    """
+    if isinstance(limit, exp.Limit):
+        count = limit.expression
+        return count if isinstance(count, exp.Expression) else None
+    if isinstance(limit, exp.Fetch):
+        count = limit.args.get("count")
+        return count if isinstance(count, exp.Expression) else exp.Literal.number(1)
+    return None
+
+
+_SQLITE_CAST_FUNCTIONS = {
+    "DATE": "date",
+    "DATETIME": "datetime",
+    "TIMESTAMP": "datetime",
+    "TIMESTAMPTZ": "datetime",
+    "JSON": "json",
+    "JSONB": "json",
+    "TIME": "time",
+}
+
+
+_JSON_ACCESSORS = (exp.JSONExtract, exp.JSONExtractScalar, exp.JSONBExtract, exp.JSONBExtractScalar)
+
+
+def _sqlite_wraps_subquery(node: exp.Expr) -> bool:
+    """Whether SQLGlot's SQLite generator emits this subquery as SELECT * FROM (...)."""
+    if not isinstance(node, exp.Subquery):
+        return False
+    if isinstance(node.parent, exp.SetOperation):
+        return True
+    # Mirrors SQLiteGenerator.subquery_sql, which merges a subquery's modifiers
+    # into its query unless the query already has one of them.
+    query = node.this
+    return any(node.args.get(key) for key in ("order", "limit", "offset")) and any(
+        node.args.get(key) and query.args.get(key) for key in ("order", "limit", "offset", "with_")
+    )
+
+
+def _count_sql_operations(
+    root: exp.Expression, *, dialect: SupportedSQLDialectName
+) -> Counter[tuple[str, ...]]:
+    """Count references so an existing occurrence cannot mask a new one."""
+    operations: Counter[tuple[str, ...]] = Counter()
+    for node in root.walk():
+        if isinstance(node, exp.Column):
+            operations[("column", node.catalog, node.db, node.table, node.name)] += 1
+        elif isinstance(node, exp.Table):
+            operations[("table", node.catalog, node.db, node.name)] += 1
+        elif isinstance(node, (exp.Limit, exp.Fetch)):
+            # SQLite emits FETCH as LIMIT. Keep the outer bound distinct from subqueries.
+            count = _limit_count_expression(node)
+            scope = "outer" if node.parent is root else "inner"
+            bound = count.sql(dialect=sqlglot_read_dialect(dialect)) if count is not None else ""
+            # SQLite has no OFFSET without LIMIT, so its generator adds LIMIT -1,
+            # which reparses as ALL.
+            if bound.upper() not in {"ALL", "-1"}:
+                operations[("limit", scope, bound)] += 1
+        elif dialect == "sqlite" and _sqlite_wraps_subquery(node):
+            operations[("select",)] += 1
+            operations[("star",)] += 1
+        elif isinstance(node, (exp.Concat, exp.DPipe)):
+            # The GraphQL node ID rewrite emits a binary Concat as the || operator.
+            operations[("concat",)] += 1
+        elif isinstance(node, exp.Join):
+            operations[("join", "on" if node.args.get("on") is not None else "no_on")] += 1
+        elif isinstance(
+            node,
+            (
+                exp.Select,
+                exp.SetOperation,
+                exp.CTE,
+                exp.DDL,
+                exp.DML,
+                exp.Into,
+                exp.Lock,
+                exp.Star,
+                exp.Where,
+                exp.Having,
+            ),
+        ):
+            operations[(node.key,)] += 1
+        elif isinstance(node, exp.Cast):
+            # Generators add casts to allowed types, as PostgreSQL does to the
+            # first argument of ROUND, so only casts admission refuses count.
+            if (refused := _refused_cast_target(node.to)) is not None:
+                operations[("cast", refused)] += 1
+            elif dialect == "sqlite" and (
+                function := _SQLITE_CAST_FUNCTIONS.get(_cast_type_name(node.to))
+            ):
+                operations[("function", function)] += 1
+        elif isinstance(node, exp.Func):
+            # Rewrites build anonymous calls that can parse as dedicated classes.
+            name = node.name.lower() if isinstance(node, exp.Anonymous) else node.sql_name().lower()
+            # JSON accessors read only their operand, and rewrites split one
+            # path into a chain of them.
+            if isinstance(node, _JSON_ACCESSORS) or name == "json_extract":
+                continue
+            if dialect == "sqlite" and isinstance(node, exp.PercentileCont):
+                # Unrewritten trees rely on SQLGlot lowering this to a call;
+                # rewritten trees already contain the call.
+                name = "median"
+            operations[("function", name)] += 1
+    return operations
+
+
 def render(root: exp.Expression, *, dialect: SupportedSQLDialectName) -> str:
-    """Render the admitted tree, refusing rather than degrading.
+    """Render the tree for execution, refusing rather than degrading.
 
-    sqlglot warns and emits what it can when the target cannot express a node,
-    which is right for a transpiler -- partial output beats refusing to
-    translate -- and wrong here. This function authors the statement the engine
-    runs, so a clause dropped on the way out is a statement that was admitted
-    with one meaning and executed with another, and the caller is told nothing.
-
-    Raising instead turns every such case into an ordinary refusal, including
-    ones nobody has catalogued yet. What it does not catch is a node the
-    generator can express incorrectly; those are refused at admission.
+    SQLGlot otherwise emits what it can when the target cannot express a node,
+    and the engine would run a statement other than the one admitted. The
+    rendered SQL is reparsed and its statements, references, refused casts and
+    row limits compared with the tree, so generator output cannot add or drop
+    them.
     """
     try:
-        return root.sql(
+        rendered = root.sql(
             dialect=sqlglot_read_dialect(dialect),
             comments=False,
             unsupported_level=ErrorLevel.RAISE,
@@ -3196,6 +3400,38 @@ def render(root: exp.Expression, *, dialect: SupportedSQLDialectName) -> str:
             code=ErrorCode.UNSUPPORTED_SYNTAX,
             message=f"This statement cannot be expressed for {dialect}: {exc}",
         ) from exc
+
+    # Other input repairs could erase syntax added by the generator. The lambda
+    # repair only re-reads `column -> 'key'`, which generators emit inside calls
+    # for nested JSON paths. Rewrites deepen the tree, so a statement admitted
+    # near the parser's recursion limit (about 38 calls around `latency_ms`)
+    # cannot be reparsed and is refused.
+    try:
+        reparsed = _repair_sqlite_scalar_calls(
+            _repair_lambda_json_accessor(
+                _parse_statement(rendered, dialect=dialect), dialect=dialect
+            ),
+            dialect=dialect,
+        )
+    except AnalyticsSqlError as exc:
+        raise AnalyticsSqlError(
+            code=ErrorCode.UNSUPPORTED_SYNTAX,
+            message="The rendered SQL could not be verified.",
+        ) from exc
+    expected = _count_sql_operations(root, dialect=dialect)
+    actual = _count_sql_operations(reparsed, dialect=dialect)
+    if actual != expected:
+        # The caller wrote an admitted query, so a mismatch is a Phoenix defect.
+        logger.error(
+            "analytics sql: rendered SQL failed verification - missing %s, added %s",
+            dict(expected - actual),
+            dict(actual - expected),
+        )
+        raise AnalyticsSqlError(
+            code=ErrorCode.UNSUPPORTED_SYNTAX,
+            message="The rendered SQL does not match the validated query.",
+        )
+    return rendered
 
 
 def admit_sql(

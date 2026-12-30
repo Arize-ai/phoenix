@@ -78,7 +78,7 @@ To prevent sandbox last activity updates when previewing, set the `X-Daytona-Ski
 
 ```bash
 curl -H "X-Daytona-Skip-Last-Activity-Update: true" \
-  https://3000-sandbox-123456.proxy.daytona.work
+  https://3000-sandbox-123456.{previewDomain}
 ```
 
 ### Authentication
@@ -93,7 +93,7 @@ The `sandboxToken` can be fetched through the Daytona SDK or API using the [stan
 
 ### Preserve X-Forwarded-Host
 
-By default, Daytona appends its own host to the `X-Forwarded-Host` header, so applications inside the sandbox receive both your proxy's value and Daytona's (e.g., `preview.yourcompany.com, 3000-sandbox-123456.proxy.daytona.work`).
+By default, Daytona appends its own host to the `X-Forwarded-Host` header, so applications inside the sandbox receive both your proxy's value and Daytona's (e.g., `preview.yourcompany.com, 3000-sandbox-123456.{previewDomain}`).
 
 If your application needs to see only the original host, for example to generate absolute URLs or validate the request host:
 
@@ -107,7 +107,7 @@ Daytona then forwards your `X-Forwarded-Host` value unchanged as the only value.
 curl -H "X-Daytona-Trust-Forwarded-Host: true" \
   -H "X-Daytona-Preview-Token: {sandboxToken}" \
   -H "X-Forwarded-Host: preview.yourcompany.com" \
-  https://3000-sandbox-123456.proxy.daytona.work
+  https://3000-sandbox-123456.{previewDomain}
 ```
 
 ## Examples

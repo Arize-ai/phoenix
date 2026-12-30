@@ -207,9 +207,7 @@ class ProjectSession(Node):
         self,
         info: Info[Context, None],
         first: int,
-        last: Optional[int] = UNSET,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
     ) -> Connection[Annotated["Trace", lazy(".Trace")]]:
         from phoenix.server.api.types.Trace import Trace
 

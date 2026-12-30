@@ -10,7 +10,6 @@
 
 
 
-
 Audit logs provide a detailed record of user and system activity across your organization. Use this feature to track sandbox lifecycle events, user access, system changes, and more.
 
 - **Security audits**: monitor for unauthorized access or sandbox misuse

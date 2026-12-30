@@ -12,7 +12,11 @@ import type {
   ResourceShareMetric,
 } from "@phoenix/pages/project/metrics/resourceShare";
 import type { ProjectKind } from "@phoenix/pages/projects/types";
-import type { PackageManager, ProgrammingLanguage } from "@phoenix/types/code";
+import type {
+  OperatingSystem,
+  PackageManager,
+  ProgrammingLanguage,
+} from "@phoenix/types/code";
 import {
   pythonPackageManagers,
   typescriptPackageManagers,
@@ -199,6 +203,11 @@ export interface PreferencesProps {
    */
   packageManagerByLanguage: PackageManagerByLanguage;
   /**
+   * The preferred operating system for install commands
+   * @default "macos-linux"
+   */
+  operatingSystem: OperatingSystem;
+  /**
    * The AWS Bedrock cross-region inference model prefix
    * @default "us"
    * @see https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html
@@ -350,6 +359,10 @@ export interface PreferencesState extends PreferencesProps {
     language: ProgrammingLanguage,
     packageManager: PackageManager
   ) => void;
+  /**
+   * Setter for the preferred operating system
+   */
+  setOperatingSystem: (operatingSystem: OperatingSystem) => void;
   /**
    * Setter for the AWS Bedrock model prefix
    */
@@ -538,6 +551,10 @@ export const createPreferencesStore = (
     programmingLanguage: "Python",
     setProgrammingLanguage: (programmingLanguage) => {
       set({ programmingLanguage }, false, { type: "setProgrammingLanguage" });
+    },
+    operatingSystem: "macos-linux",
+    setOperatingSystem: (operatingSystem) => {
+      set({ operatingSystem }, false, { type: "setOperatingSystem" });
     },
     packageManagerByLanguage: { ...defaultPackageManagerByLanguage },
     setPackageManager: (language, packageManager) => {

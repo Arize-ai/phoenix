@@ -11,15 +11,15 @@
     "start": "npx tsx src/index.ts"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^3.0.141",
+    "@ai-sdk/openai": "^4.0.136",
     "@arizeai/openinference-instrumentation-langchain": "^4.2.1",
     "@arizeai/phoenix-client": "workspace:*",
     "@arizeai/phoenix-evals": "workspace:*",
     "@arizeai/phoenix-otel": "workspace:*",
-    "@langchain/core": "1.2.2",
+    "@langchain/core": "1.5.5",
     "@langchain/openai": "1.5.5",
     "dotenv": "^17.4.2",
-    "langchain": "1.5.3",
+    "langchain": "1.6.12",
     "zod": "^4.6.7"
   },
   "devDependencies": {

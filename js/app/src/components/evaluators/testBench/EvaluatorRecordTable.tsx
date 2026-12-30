@@ -17,6 +17,7 @@ import {
 } from "@phoenix/components";
 import { LoadMoreButton } from "@phoenix/components/core/LoadMoreButton";
 import { ProgressCircle } from "@phoenix/components/core/progress/ProgressCircle";
+import { getEvaluatorRecordNoun } from "@phoenix/components/evaluators/evaluatorContext";
 import { AnnotationPreviewPopoverButton } from "@phoenix/components/evaluators/EvaluatorOutputPreview";
 import {
   isRecordedRunEntryRunnable,
@@ -30,6 +31,7 @@ import {
 } from "@phoenix/components/table/styles";
 import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
+import type { EvaluatorRecordKind } from "@phoenix/types";
 import { assertUnreachable } from "@phoenix/typeUtils";
 
 /** Columns that share the width left by the fixed-size columns. */
@@ -54,7 +56,7 @@ export function isRunRowKeyChord(event: KeyboardEvent): boolean {
 export function EvaluatorRecordTable({
   entries,
   recordColumns,
-  recordNoun,
+  recordKind,
   "aria-label": ariaLabel,
   focusedRowKey,
   onFocusRow,
@@ -72,8 +74,7 @@ export function EvaluatorRecordTable({
    * remaining width with the Result column; others use their set size.
    */
   recordColumns: ColumnDef<RecordedRunEntry>[];
-  /** The record's noun for UI text, e.g. "span" or "example". */
-  recordNoun: string;
+  recordKind: EvaluatorRecordKind;
   "aria-label": string;
   focusedRowKey: string | null;
   onFocusRow: (rowKey: string) => void;
@@ -96,7 +97,7 @@ export function EvaluatorRecordTable({
       cell: ({ row: { original } }) => (
         <RecordedRunResultCell
           entry={original}
-          recordNoun={recordNoun}
+          recordKind={recordKind}
           isRunnable={isRunnable}
           runBlocker={runBlocker}
           onRun={() => onRunRow(original.row)}
@@ -260,12 +261,12 @@ export function getRecordNameColumn({
  */
 export function getRowTestBlocker({
   entry,
-  recordNoun,
+  recordKind,
   isRunnable,
   runBlocker,
 }: {
   entry: RecordedRunEntry;
-  recordNoun: string;
+  recordKind: EvaluatorRecordKind;
   isRunnable: boolean;
   runBlocker: string | null;
 }): string | null {
@@ -274,7 +275,7 @@ export function getRowTestBlocker({
     return row.unavailableReason ?? "No evaluation context";
   }
   if (resultState.kind === "missing") {
-    return `Map ${resultState.count === 1 ? "the missing input" : "the missing inputs"} before testing this ${recordNoun}`;
+    return `Map ${resultState.count === 1 ? "the missing input" : "the missing inputs"} before testing this ${getEvaluatorRecordNoun(recordKind)}`;
   }
   if (!isRunnable) {
     return runBlocker ?? "Fix the evaluator's annotation configuration to test";
@@ -285,17 +286,18 @@ export function getRowTestBlocker({
 /** The row's test button: play, refresh once tested, or a spinner while running. */
 function TestRowButton({
   entry,
-  recordNoun,
+  recordKind,
   isRunnable,
   runBlocker,
   onRun,
 }: {
   entry: RecordedRunEntry;
-  recordNoun: string;
+  recordKind: EvaluatorRecordKind;
   isRunnable: boolean;
   runBlocker: string | null;
   onRun: () => void;
 }) {
+  const recordNoun = getEvaluatorRecordNoun(recordKind);
   const { row, run, resultState } = entry;
   if (resultState.kind === "running") {
     // Same size as the button, so the result keeps its width.
@@ -307,7 +309,7 @@ function TestRowButton({
   }
   const blocker = getRowTestBlocker({
     entry,
-    recordNoun,
+    recordKind,
     isRunnable,
     runBlocker,
   });
@@ -319,9 +321,10 @@ function TestRowButton({
         // Records often share a name, so add the id for a unique accessible name.
         row.isSample
           ? `Test evaluator on ${row.name}`
-          : `Test evaluator on ${row.name}, ${recordNoun} ${shortenRecordId(
-              row.recordId
-            )}`
+          : `Test evaluator on ${row.name}, ${recordNoun} ${shortenRecordId({
+              recordId: row.recordId,
+              recordKind,
+            })}`
       }
       isDisabled={blocker != null}
       onPress={onRun}
@@ -351,13 +354,13 @@ function TestRowButton({
  */
 function RecordedRunResultCell({
   entry,
-  recordNoun,
+  recordKind,
   isRunnable,
   runBlocker,
   onRun,
 }: {
   entry: RecordedRunEntry;
-  recordNoun: string;
+  recordKind: EvaluatorRecordKind;
   isRunnable: boolean;
   runBlocker: string | null;
   onRun: () => void;
@@ -369,7 +372,7 @@ function RecordedRunResultCell({
       </div>
       <TestRowButton
         entry={entry}
-        recordNoun={recordNoun}
+        recordKind={recordKind}
         isRunnable={isRunnable}
         runBlocker={runBlocker}
         onRun={onRun}

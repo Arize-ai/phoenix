@@ -46,11 +46,28 @@ The settings button at the top of the page sets these options for all tasks:
 | **Streaming** | Shows the output as the model generates it. Decisions do not stream. | On |
 | **AWS Bedrock Model Prefix** | The cross-region inference prefix for AWS Bedrock models. | `us` |
 
+## Workspace and layout
+
+Each prompt, decision, or evaluator opens as a closable tab in the playground workspace, alongside **Inputs**, **Output**, and **Experiment** tool panels.
+
+- **Layout presets**: Use the layout menu in the header to switch between **Side by Side**, **Compare**, **Stacked**, and **Focus**, jump to a panel, or reset the layout. Manual and dataset modes remember their layouts separately.
+- **Drag, split, and duplicate**: Drag any tab to reorder, split, or dock it to an edge. Hold Option (Ctrl on Windows and Linux) while dragging a task tab to duplicate it into a new split, or press `Ctrl+M` on a focused tab to move it with the keyboard.
+- **Collapse, float, maximize, and close**: Use a panel's toolbar to pop it into a floating window (and dock it back), collapse it to a rail, or maximize it. Closing **Inputs**, **Output**, or **Experiment** adds a one-click restore button (for example **+ Output**) in the header.
+- **Unified Output**: **Output** stays mounted when you rearrange or collapse panes so active streams continue uninterrupted, and switches between **All** and **Active** tasks when comparing multiple prompts.
+- **New pane launcher**: Select **+** in an editor tab bar (or **New pane** in the layout menu) to create a prompt, decision, or evaluator, duplicate task A, or open a saved artifact directly in that pane.
+
+<Frame caption="Duplicate a task by Option-dragging its tab into a split, run both variants into the unified Output pane, switch layout presets, and close or restore tool panels.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Option-dragging docs-assistant A into a split to create B, running both into the unified Output pane, toggling Active and All outputs, switching to the Compare preset, and closing and restoring the Output panel" style={{ width: "100%", aspectRatio: "16 / 10" }}>
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt-engineering/how-to-prompts/playground-workspace-2026-12.mp4" type="video/mp4" />
+    Option-dragging a prompt tab into a split, running both into the unified Output pane, switching layout presets, and closing and restoring a tool panel
+  </video>
+</Frame>
+
 ## Comparing prompts
 
-**Compare** adds a task: a copy of the current task (**Duplicate this task**), a saved prompt or decision, or a **New prompt** or **New decision**. The tasks are labeled A to D. Each task has its own template, model, and settings, and all tasks run on the same inputs.
+**Add task** adds a saved prompt or decision, or a **New prompt** or **New decision**. You can also select **Duplicate this task** in a task's header, hold Option (Ctrl on Windows and Linux) while dragging a task tab, or choose **Duplicate A** in the **New pane** launcher. Use the **Compare** layout preset to view tasks side by side. The tasks are labeled A to D. Each task has its own template, model, and settings, and all tasks run on the same inputs.
 
-Prompts and decisions can be on the page together. An evaluator runs only with other evaluators. To switch, remove the other tasks.
+Prompts and decisions can be on the page together. An evaluator runs only with other evaluators. With a single task open, choosing the other mode from the launcher prompts you to confirm before replacing it; with two or more tasks open, remove the other tasks to switch.
 
 ## Run over a dataset
 
@@ -110,7 +127,7 @@ For this example input, set the path to `messages`:
 
 The playground tests LLM and code evaluators on a dataset, and compares up to four. An evaluator reads the `input`, `output`, and `metadata` of each example. Here, `output` is the output of the dataset example. There is no `reference`.
 
-**Evaluators** in the task menu opens a saved evaluator, a **New LLM evaluator**, or a **New code evaluator**. The **Playground** button of an evaluator in an evaluators table also opens it here. An evaluator has the tabs **Prompt** or **Code**, **Input mapping**, and **Output**. A code evaluator needs a [sandbox](/docs/phoenix/settings/sandboxes). **Compare** adds evaluators. Over a dataset, each evaluator runs as its own experiment.
+**Evaluators** in the task menu opens a saved evaluator, a **New LLM evaluator**, or a **New code evaluator**. The **Playground** button of an evaluator in an evaluators table also opens it here. An evaluator has the tabs **Prompt** or **Code**, **Input mapping**, and **Output**. A code evaluator needs a [sandbox](/docs/phoenix/settings/sandboxes). **Add evaluator** adds evaluators. Over a dataset, each evaluator runs as its own experiment.
 
 Mark each result to record the output that you expect. Thumbs up saves the result as the expected output of the example. Thumbs down opens a form for the expected label or score.
 

@@ -18,7 +18,7 @@ async def test_annotations_resolver_returns_annotations_for_run(
       query ($runId: ID!) {
         run: node(id: $runId) {
           ... on ExperimentRun {
-            annotations {
+            annotations(first: 50) {
               edges {
                 annotation: node {
                   id

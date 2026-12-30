@@ -3,16 +3,21 @@ import { graphql, useLazyLoadQuery, usePaginationFragment } from "react-relay";
 import invariant from "tiny-invariant";
 import { useShallow } from "zustand/react/shallow";
 
+import { createTestBuiltInEvaluatorDraftClientAction } from "@phoenix/agent/tools/builtInEvaluatorDraft";
 import { createTestCodeEvaluatorDraftClientAction } from "@phoenix/agent/tools/codeEvaluatorDraft";
+import { createTestDecisionEvaluatorDraftClientAction } from "@phoenix/agent/tools/decisionEvaluatorDraft";
 import { createTestLlmEvaluatorDraftClientAction } from "@phoenix/agent/tools/llmEvaluatorDraft";
 import { registerUIOperations } from "@phoenix/agent/uiOperations/catalog";
+import { testBuiltInEvaluatorDraftOperation } from "@phoenix/agent/uiOperations/operations/builtInEvaluatorDraft";
 import { testCodeEvaluatorDraftOperation } from "@phoenix/agent/uiOperations/operations/codeEvaluatorDraft";
+import { testDecisionEvaluatorDraftOperation } from "@phoenix/agent/uiOperations/operations/decisionEvaluatorDraft";
 import { testLlmEvaluatorDraftOperation } from "@phoenix/agent/uiOperations/operations/llmEvaluatorDraft";
-import { IDBadge, Token } from "@phoenix/components";
+import { Flex, IDBadge, Token } from "@phoenix/components";
 import type { DatasetEvaluatorTestBench_examples$key } from "@phoenix/components/evaluators/__generated__/DatasetEvaluatorTestBench_examples.graphql";
 import type { DatasetEvaluatorTestBenchExamplesQuery } from "@phoenix/components/evaluators/__generated__/DatasetEvaluatorTestBenchExamplesQuery.graphql";
 import type { DatasetEvaluatorTestBenchQuery } from "@phoenix/components/evaluators/__generated__/DatasetEvaluatorTestBenchQuery.graphql";
 import { EvaluatorMappingSourceEditor } from "@phoenix/components/evaluators/EvaluatorMappingSourceEditor";
+import { EvaluatorInputsView } from "@phoenix/components/evaluators/testBench/EvaluatorInputsView";
 import {
   EvaluatorRecordInspector,
   EvaluatorRecordInspectorSectionTitle,
@@ -35,6 +40,7 @@ import {
   type RecordedRunEntry,
   type RecordedRunRow,
   SAMPLE_ROW_KEY,
+  shortenRecordId,
   summarizeRecordedRuns,
   toReadableValue,
 } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
@@ -49,6 +55,7 @@ import {
   EVALUATOR_MAPPING_SOURCE_DEFAULT,
 } from "@phoenix/store/evaluatorStore";
 import type { DatasetEvaluatorMappingSource } from "@phoenix/types";
+import { assertUnreachable } from "@phoenix/typeUtils";
 import { toContentPreview } from "@phoenix/utils/contentPreviewUtils";
 
 type DatasetMappingSourceField = keyof DatasetEvaluatorMappingSource;
@@ -56,6 +63,8 @@ type DatasetMappingSourceField = keyof DatasetEvaluatorMappingSource;
 /** The PXI test tool to register, for evaluator kinds that have one. */
 export type DatasetEvaluatorAgentTest =
   | { kind: "llm" }
+  | { kind: "decision" }
+  | { kind: "builtin" }
   | { kind: "code"; isDraftMounted: () => boolean };
 
 type DatasetEvaluatorTestBenchProps = Omit<
@@ -235,6 +244,7 @@ function DatasetExamplesBench({
     runError,
     isRunnable,
     runBlocker,
+    inputMapping,
   } = useEvaluatorTestBench({
     ...definition,
     rows,
@@ -250,7 +260,7 @@ function DatasetExamplesBench({
           ? "There is no example to test"
           : getRowTestBlocker({
               entry: focusedEntry,
-              recordNoun: "example",
+              recordKind: "dataset",
               isRunnable,
               runBlocker,
             });
@@ -273,7 +283,10 @@ function DatasetExamplesBench({
         original.row.isSample ? null : (
           <IDBadge
             id={original.row.recordId}
-            label={original.row.recordId}
+            label={shortenRecordId({
+              recordId: original.row.recordId,
+              recordKind: "dataset",
+            })}
             variant="quiet"
             tooltipText="Copy Example ID"
           />
@@ -296,7 +309,7 @@ function DatasetExamplesBench({
               ? formatRecordedRunSummary(summarizeRecordedRuns(entries))
               : null,
             "tested against a sample task output",
-            "previews are not saved",
+            "previews are not saved to the dataset",
           ]}
           blocker={runBlocker}
           runError={runError}
@@ -316,7 +329,7 @@ function DatasetExamplesBench({
         <EvaluatorRecordTable
           entries={entries}
           recordColumns={recordColumns}
-          recordNoun="example"
+          recordKind="dataset"
           aria-label={`Examples in ${datasetName}`}
           focusedRowKey={focusedEntry?.row.key ?? null}
           onFocusRow={setFocusedExampleKey}
@@ -332,18 +345,32 @@ function DatasetExamplesBench({
         focusedEntry ? (
           <EvaluatorRecordInspector
             entry={focusedEntry}
-            recordNoun="example"
+            recordKind="dataset"
             recordToken={<Token size="S">example</Token>}
             details={
-              <ExampleSourceEditor
-                exampleKey={focusedEntry.row.key}
-                source={getExampleSource(focusedEntry.row.key)}
-                onFieldChange={({ field, value }) =>
-                  setDatasetExampleField({
-                    exampleKey: focusedEntry.row.key,
-                    field,
-                    value,
-                  })
+              <EvaluatorInputsView
+                heading={
+                  <EvaluatorRecordInspectorSectionTitle
+                    title="Evaluator inputs"
+                    description="What the evaluator receives from this example."
+                  />
+                }
+                context={focusedEntry.row.context}
+                recordKind="dataset"
+                inputMapping={inputMapping}
+                requiredVariables={definition.requiredVariables}
+                recordDataView={
+                  <ExampleSourceEditor
+                    exampleKey={focusedEntry.row.key}
+                    source={getExampleSource(focusedEntry.row.key)}
+                    onFieldChange={({ field, value }) =>
+                      setDatasetExampleField({
+                        exampleKey: focusedEntry.row.key,
+                        field,
+                        value,
+                      })
+                    }
+                  />
                 }
               />
             }
@@ -408,7 +435,7 @@ function ExampleSourceEditor({
   }) => void;
 }) {
   return (
-    <section>
+    <Flex elementType="section" direction="column" gap="size-100">
       <EvaluatorRecordInspectorSectionTitle
         title="Example data"
         description="Every key is a path a variable can be mapped to. Edits apply only to these tests."
@@ -419,7 +446,7 @@ function ExampleSourceEditor({
         onFieldChange={(field, value) => onFieldChange({ field, value })}
         editorKeyPrefix={exampleKey}
       />
-    </section>
+    </Flex>
   );
 }
 
@@ -446,25 +473,42 @@ function useRegisterAgentTest({
       return undefined;
     }
     const runEvaluatorPreview = () => runLatestFocusedExample();
-    return registerUIOperations({
-      agentStore,
-      operations: [
-        agentTestKind === "code" && isDraftMounted != null
-          ? {
-              descriptor: testCodeEvaluatorDraftOperation,
-              handler: createTestCodeEvaluatorDraftClientAction({
-                isDraftMounted,
-                runEvaluatorPreview,
-              }),
-            }
-          : {
-              descriptor: testLlmEvaluatorDraftOperation,
-              handler: createTestLlmEvaluatorDraftClientAction({
-                isDraftMounted: () => true,
-                runEvaluatorPreview,
-              }),
-            },
-      ],
-    });
+    const getOperation = () => {
+      switch (agentTestKind) {
+        case "code":
+          return {
+            descriptor: testCodeEvaluatorDraftOperation,
+            handler: createTestCodeEvaluatorDraftClientAction({
+              isDraftMounted: isDraftMounted ?? (() => false),
+              runEvaluatorPreview,
+            }),
+          };
+        case "llm":
+          return {
+            descriptor: testLlmEvaluatorDraftOperation,
+            handler: createTestLlmEvaluatorDraftClientAction({
+              isDraftMounted: () => true,
+              runEvaluatorPreview,
+            }),
+          };
+        case "decision":
+          return {
+            descriptor: testDecisionEvaluatorDraftOperation,
+            handler: createTestDecisionEvaluatorDraftClientAction({
+              runEvaluatorPreview,
+            }),
+          };
+        case "builtin":
+          return {
+            descriptor: testBuiltInEvaluatorDraftOperation,
+            handler: createTestBuiltInEvaluatorDraftClientAction({
+              runEvaluatorPreview,
+            }),
+          };
+        default:
+          return assertUnreachable(agentTestKind);
+      }
+    };
+    return registerUIOperations({ agentStore, operations: [getOperation()] });
   }, [agentStore, agentTestKind, isDraftMounted]);
 }

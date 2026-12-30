@@ -8,6 +8,25 @@ You can still open an issue or PR, but please do so knowing there is a good chan
 
 We appreciate the impulse to contribute. This project is used by many people and we are trying to keep scope, quality, and direction tightly controlled. Limiting what we accept is how we do that.
 
+## The Golden Rule
+
+We follow [Ghostty's](https://github.com/ghostty-org/ghostty/blob/main/CONTRIBUTING.md) golden rule: **you must understand the code you contribute.** Use coding agents as much as you like, but you are responsible for showing that you understand what they produced.
+
+You show that understanding when you:
+
+- Write the PR description yourself.
+- Explain the approaches you considered and the tradeoffs you made.
+- Propose clean code with good abstractions. Coding agents rarely produce it without close direction.
+- Fill in the **How this PR was made** section of the PR template: which agent you used, how you steered it, and what you verified.
+
+If you cannot explain a change in your PR when a reviewer asks about it, the PR is not ready.
+
+As models improve, we may relax this rule. Today, we cannot trust agent output that nobody has understood.
+
+### Writing
+
+Agents can write code. People write issues, PR descriptions, and review comments, with AI assistance. **You write the first draft and the last draft. Agents can help in between.**
+
 ## What We Are Most Likely To Accept
 
 - Small, focused bug fixes.
@@ -19,10 +38,17 @@ We appreciate the impulse to contribute. This project is used by many people and
 
 - Large PRs.
 - Drive-by feature work.
+- PRs that fix problems no user can hit. See [Real Bugs Only](#real-bugs-only).
 - Opinionated rewrites.
 - Anything that expands product scope without us asking for it first.
 
 A 1,000+ line PR full of new features is very likely to be closed without review. Please don't put yourself through that.
+
+## Real Bugs Only
+
+A PR from outside the team must fix a real bug that a user of Phoenix can hit, unless it is maintenance work with a clear benefit, such as fixing a flaky test or a broken build, or a maintainer agreed to the work on an issue first. Errors, wrong results, noticeable slowdowns, accessibility problems and wrong or broken docs all count. Say in the PR description who hits the bug, how they reach it through the UI, API, CLI, a package's public API or the docs, and what goes wrong.
+
+A bug you found by reading the code is welcome if a user can reach it, but please do not scan the codebase for code that could be stricter. We close PRs that harden internal helpers against input they never receive, guard against cases that cannot occur, or tidy code for its own sake, even when the change is correct and tested. Each one still takes a maintainer's time to review.
 
 ## Opening A PR
 
@@ -51,11 +77,17 @@ If you are thinking about a non-trivial change, open an issue first.
 
 That does not guarantee we will want the PR, but it gives us a chance to align before you invest the effort.
 
+An issue must show that you understand the problem. It does not need to propose a solution. Now that implementation is cheap, a clear issue is often more useful to us than a PR.
+
+A change to a public API, the database schema, or core logic needs a design that a maintainer agrees to on the issue before you write code.
+
 An open issue is not an invitation to submit a PR. Even if an issue is labeled or acknowledged, please wait for explicit confirmation from a maintainer before starting work on it. We track many issues we are not yet ready to address, and unsolicited PRs for them will likely be closed.
+
+If someone else is assigned to an issue, or has asked on it to work on it, leave it to them and do not open a PR for it. Pick another issue, or, if the earlier contributor has gone quiet, ask on the issue whether they are still working on it and wait for a maintainer to reassign it. We close PRs for an issue that another contributor claimed first.
 
 ### Integration Documentation
 
-We do not accept documentation for a new third-party integration, such as a model provider, a gateway or a framework, unless an issue proposes it and a maintainer has confirmed on that issue that we will support the integration's documentation. Open an issue that proposes the integration, and wait for that confirmation before you open a PR.
+We do not accept documentation for a new third-party integration, such as a model provider, a gateway or a framework, unless an issue proposes it and a maintainer has confirmed on that issue that we will support the integration's documentation. Open an issue that proposes the integration, show that users ask for it (for example, a user comment on the issue), and wait for that confirmation before you open a PR.
 
 ## Expectations
 
@@ -68,7 +100,7 @@ We know that can be frustrating. We would rather be upfront about it than waste 
 Maintainer time is the scarcest resource on this project, so we reserve the right to close a PR without comment in these cases:
 
 - **The PR will take longer to review than it took to produce.** A change that costs you minutes to generate and costs us hours to verify moves the work onto the maintainers.
-- **The PR looks like the unattended output of a coding agent.** You are welcome to use coding agents. You are responsible for what they produce. If a PR shows no sign that a person read the diff, ran the code, and cared about the result, and we judge it too sloppy, we close it. Common signs are changes unrelated to the stated goal, a description that does not match the diff, tests that do not test the change, and code that was never run.
+- **The PR looks like the unattended output of a coding agent.** You are welcome to use coding agents, but [the golden rule](#the-golden-rule) applies. If a PR shows no sign that a person read the diff, ran the code, and cared about the result, and we judge it too sloppy, we close it. Common signs are changes unrelated to the stated goal, a description that does not match the diff, tests that do not test the change, and code that was never run.
 
 ## Code of Conduct
 
@@ -93,6 +125,7 @@ We use GitHub issues to track bugs. We keep a close eye on this and try to make 
 Before submitting a pull request, please make sure the following is done:
 
 - Fork the repository and create your branch from `main`. Open the PR against `main`, never against a feature branch.
+- Enable **Allow edits by maintainers** on the PR. We can then push small fixes directly, so your PR merges sooner.
 - Follow the [development guide](./DEVELOPMENT.md) to setup your local environment.
 - If you've fixed a bug or added code that should be tested, add tests!
 - Ensure test suite passes (`make test-python` and `npm run test` for app changes)

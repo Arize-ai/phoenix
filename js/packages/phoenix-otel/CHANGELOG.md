@@ -1,5 +1,11 @@
 # @arizeai/phoenix-otel
 
+## 3.1.2
+
+### Patch Changes
+
+- ab46816: Remove the roadmap link from the README.
+
 ## 3.1.1
 
 ### Patch Changes

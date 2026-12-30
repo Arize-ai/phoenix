@@ -11,12 +11,19 @@ import {
   Popover,
   Text,
 } from "@phoenix/components";
+import {
+  type EvaluatorDuplicateKind,
+  getDuplicateAsKindLabel,
+  getEvaluatorDuplicateKinds,
+} from "@phoenix/components/evaluators/evaluatorDuplicate";
 import { StopPropagation } from "@phoenix/components/StopPropagation";
 import { DeleteProjectEvaluatorDialog } from "@phoenix/pages/project/evaluators/DeleteProjectEvaluatorDialog";
 import type { EvaluatorKind } from "@phoenix/types";
 
 enum ProjectEvaluatorAction {
   EDIT = "edit",
+  DUPLICATE = "duplicate",
+  DUPLICATE_AS_OTHER_KIND = "duplicateAsOtherKind",
   DELETE = "delete",
 }
 
@@ -27,6 +34,7 @@ export function ProjectEvaluatorActionMenu({
   evaluatorName,
   connectionIds,
   onEdit,
+  onDuplicate,
   onDeleted,
 }: {
   projectEvaluatorId: string;
@@ -42,6 +50,11 @@ export function ProjectEvaluatorActionMenu({
   /** Passed in by the table, so the edit path is derived once per render and
    * not once per row. */
   onEdit: (projectEvaluatorId: string) => void;
+  /** Opens a duplicate of the evaluator, created as `kind`. */
+  onDuplicate: (args: {
+    projectEvaluatorId: string;
+    kind: EvaluatorDuplicateKind;
+  }) => void;
   onDeleted?: () => void;
 }) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -49,6 +62,7 @@ export function ProjectEvaluatorActionMenu({
     evaluatorKind === "LLM" ||
     evaluatorKind === "CODE" ||
     evaluatorKind === "DECISION";
+  const duplicateKinds = getEvaluatorDuplicateKinds(evaluatorKind);
   return (
     <StopPropagation>
       <MenuTrigger>
@@ -64,6 +78,22 @@ export function ProjectEvaluatorActionMenu({
               switch (action) {
                 case ProjectEvaluatorAction.EDIT:
                   onEdit(projectEvaluatorId);
+                  break;
+                case ProjectEvaluatorAction.DUPLICATE:
+                  if (duplicateKinds) {
+                    onDuplicate({
+                      projectEvaluatorId,
+                      kind: duplicateKinds.sameKind,
+                    });
+                  }
+                  break;
+                case ProjectEvaluatorAction.DUPLICATE_AS_OTHER_KIND:
+                  if (duplicateKinds) {
+                    onDuplicate({
+                      projectEvaluatorId,
+                      kind: duplicateKinds.otherKind,
+                    });
+                  }
                   break;
                 case ProjectEvaluatorAction.DELETE:
                   setIsDeleteOpen(true);
@@ -81,6 +111,34 @@ export function ProjectEvaluatorActionMenu({
                 >
                   <Icon svg={<Icons.Edit2 />} />
                   <Text>Edit</Text>
+                </Flex>
+              </MenuItem>
+            ) : null}
+            {duplicateKinds ? (
+              <MenuItem id={ProjectEvaluatorAction.DUPLICATE}>
+                <Flex
+                  direction="row"
+                  gap="size-75"
+                  justifyContent="start"
+                  alignItems="center"
+                >
+                  <Icon svg={<Icons.Duplicate />} />
+                  <Text>Duplicate</Text>
+                </Flex>
+              </MenuItem>
+            ) : null}
+            {duplicateKinds ? (
+              <MenuItem id={ProjectEvaluatorAction.DUPLICATE_AS_OTHER_KIND}>
+                <Flex
+                  direction="row"
+                  gap="size-75"
+                  justifyContent="start"
+                  alignItems="center"
+                >
+                  <Icon svg={<Icons.Duplicate />} />
+                  <Text>
+                    {getDuplicateAsKindLabel(duplicateKinds.otherKind)}
+                  </Text>
                 </Flex>
               </MenuItem>
             ) : null}

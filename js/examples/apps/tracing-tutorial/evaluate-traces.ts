@@ -160,11 +160,15 @@ async function fetchEvaluationSpans({
 
 function getTraceEvaluationSpans(spans: SpanData[]) {
   return {
-    toolSpans: spans.filter((span) => span.name === "ai.toolCall"),
+    toolSpans: spans.filter(
+      (span) => span.name === "execute_tool lookupOrderStatus"
+    ),
+    // AI SDK 7 names the span for each generateText call "invoke_agent <model>"
+    // and records the system prompt in gen_ai.system_instructions, not input.value
     llmSpans: spans.filter(
       (span) =>
-        span.name === "ai.generateText" &&
-        String(span.attributes["input.value"] || "").includes(
+        span.name.startsWith("invoke_agent ") &&
+        String(span.attributes["gen_ai.system_instructions"] || "").includes(
           "Answer the user's question using ONLY the information provided in the context below. Be friendly and concise."
         )
     ),
@@ -270,8 +274,11 @@ async function evaluateTraces() {
   for (const span of llmSpans) {
     const spanId = span.context.span_id;
 
-    // Extract the system prompt (which contains the retrieved context)
-    const input = (span.attributes["input.value"] as string) || "";
+    // The system prompt holds the retrieved context; input.value holds the prompt
+    const input = JSON.stringify({
+      context: span.attributes["gen_ai.system_instructions"],
+      prompt: span.attributes["input.value"],
+    });
 
     try {
       const result = await retrievalRelevanceEvaluator.evaluate({

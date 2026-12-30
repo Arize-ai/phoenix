@@ -46,7 +46,7 @@ await logSpanAnnotations({
     label: result.label,
     score: result.score,
     explanation: result.explanation,
-    annotatorKind: "LLM",
+    annotatorKind: answersQuestion.kind,
   })),
   sync: true,
 });
@@ -60,7 +60,7 @@ await logTraceAnnotations({
     label: result.label,
     score: result.score,
     explanation: result.explanation,
-    annotatorKind: "LLM",
+    annotatorKind: answersQuestion.kind,
   })),
   sync: true,
 });
@@ -77,6 +77,8 @@ await logTraceAnnotations({
   out of the logged annotations instead of logging an empty one.
 - `Promise.all` sends every judge call at once. For more than a few dozen records,
   run them in batches to stay under the provider's rate limit.
+- Pass the evaluator's `kind` as `annotatorKind`, so a decision-model evaluator logs
+  `DECISION` and an LLM judge logs `LLM`.
 - Logging is asynchronous unless `sync: true`. An annotation with the same name on
   the same record replaces the old one unless you set a distinct `identifier`.
 
@@ -104,7 +106,7 @@ const sessionAnnotations = await Promise.all(
       label: result.label,
       score: result.score,
       explanation: result.explanation,
-      annotatorKind: "LLM" as const,
+      annotatorKind: resolvedJudge.kind,
     };
   })
 );

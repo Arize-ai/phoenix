@@ -95,6 +95,8 @@ class ProjectMutationMixin:
                 pass
         except NotFound:
             raise NotFound(f"Unknown project: {input.id}") from None
+        if cache := info.context.cache_for_dataloaders:
+            cache.invalidate_project_span_metrics(project_id=project_id)
         return Query()
 
     @strawberry.mutation(permission_classes=[IsNotReadOnly, IsNotViewer])  # type: ignore

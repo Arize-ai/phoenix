@@ -510,7 +510,7 @@ class TestLDAPGraphQLIntegration:
         # Step 2: Query GraphQL to verify authMethod is 'LDAP'
         graphql_query = """
         query {
-          users {
+          users(first: 50) {
             edges {
               user: node {
                 email

@@ -210,7 +210,7 @@ async def test_span_fields(
         modelName
         numDocuments
         numChildSpans
-        descendants(maxDepth: 3) {
+        descendants(first: 50, maxDepth: 3) {
           edges {
             node {
               id

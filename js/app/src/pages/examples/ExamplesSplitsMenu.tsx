@@ -44,11 +44,7 @@ export const ExamplesSplitsMenu = ({
 }: ExamplesSplitsMenuProps) => {
   return (
     <MenuTrigger>
-      <Button
-        leadingVisual={<Icon svg={<Icons.PieChart />} />}
-        size={size}
-        isDisabled={isDisabled}
-      >
+      <Button size={size} isDisabled={isDisabled}>
         Splits
         {selectedSplitIds.length > 0 ? ` (${selectedSplitIds.length})` : ""}
       </Button>
@@ -79,7 +75,7 @@ const SplitFilterMenu = ({
   const data = useLazyLoadQuery<ExamplesSplitsMenuQuery>(
     graphql`
       query ExamplesSplitsMenuQuery {
-        datasetSplits {
+        datasetSplits(first: 50) {
           edges {
             split: node {
               id

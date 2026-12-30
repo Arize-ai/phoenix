@@ -1,4 +1,5 @@
 import { css } from "@emotion/react";
+import type { ReactNode } from "react";
 
 import { ExternalLink, Flex, Heading, Text, View } from "@phoenix/components";
 import {
@@ -25,6 +26,77 @@ const docsOnlyContainerCSS = css`
   gap: var(--global-dimension-size-100);
 `;
 
+/**
+ * One onboarding step: a heading, optional GitHub and Docs
+ * links beside it, and the step's content.
+ */
+export function OnboardingStep({
+  title,
+  githubHref,
+  docsHref,
+  children,
+}: {
+  title: string;
+  githubHref?: string;
+  docsHref?: string;
+  children: ReactNode;
+}) {
+  const hasLinks = Boolean(githubHref || docsHref);
+  return (
+    <View paddingBottom="size-200">
+      <View paddingBottom="size-100">
+        <Flex direction="row" alignItems="center" gap="size-100">
+          <Heading level={3} weight="heavy">
+            {title}
+          </Heading>
+          {hasLinks && (
+            <Flex
+              direction="row"
+              alignItems="center"
+              gap="size-50"
+              marginStart="auto"
+            >
+              {githubHref && (
+                <ExternalLink href={githubHref}>Github</ExternalLink>
+              )}
+              {githubHref && docsHref && <Separator orientation="vertical" />}
+              {docsHref && <ExternalLink href={docsHref}>Docs</ExternalLink>}
+            </Flex>
+          )}
+        </Flex>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Generates an API key for the onboarding snippets. Shown only when
+ * authentication is enabled.
+ */
+export function OnboardingAPIKeyButton({
+  generatedApiKey,
+  onApiKeyGenerated,
+}: {
+  generatedApiKey: string | null;
+  onApiKeyGenerated: (key: string) => void;
+}) {
+  if (!window.Config.authenticationEnabled) {
+    return null;
+  }
+  return (
+    <View paddingBottom="size-100">
+      <IsAuthenticated>
+        <GenerateAPIKeyButton
+          onApiKeyGenerated={onApiKeyGenerated}
+          keyName="project-setup-generated"
+          isDisabled={!!generatedApiKey}
+        />
+      </IsAuthenticated>
+    </View>
+  );
+}
+
 export function DocsOnlyOnboardingView({
   docsHref,
   githubHref,
@@ -49,33 +121,16 @@ export function DocsOnlyOnboardingView({
 
   return (
     <View paddingTop="size-200">
-      <View paddingBottom="size-200">
-        <View paddingBottom="size-100">
-          <Heading level={3} weight="heavy">
-            Environment variables
-          </Heading>
-        </View>
-        {isAuthEnabled ? (
-          <View paddingBottom="size-100">
-            <IsAuthenticated>
-              <GenerateAPIKeyButton
-                onApiKeyGenerated={onApiKeyGenerated}
-                keyName="project-setup-generated"
-                isDisabled={!!generatedApiKey}
-              />
-            </IsAuthenticated>
-          </View>
-        ) : null}
+      <OnboardingStep title="Environment variables">
+        <OnboardingAPIKeyButton
+          generatedApiKey={generatedApiKey}
+          onApiKeyGenerated={onApiKeyGenerated}
+        />
         <CodeWrap>
           <BashBlockWithCopy value={envVars} />
         </CodeWrap>
-      </View>
-      <View paddingBottom="size-200">
-        <View paddingBottom="size-100">
-          <Heading level={3} weight="heavy">
-            Setup guide
-          </Heading>
-        </View>
+      </OnboardingStep>
+      <OnboardingStep title="Setup guide">
         <div css={docsOnlyContainerCSS}>
           <Text>
             Follow the documentation to set up tracing for this integration.
@@ -88,7 +143,7 @@ export function DocsOnlyOnboardingView({
             )}
           </Flex>
         </div>
-      </View>
+      </OnboardingStep>
     </View>
   );
 }
@@ -123,64 +178,30 @@ export function OnboardingSteps({
 
   return (
     <View paddingTop="size-200">
-      <View paddingBottom="size-200">
-        <View paddingBottom="size-100">
-          <Heading level={3} weight="heavy">
-            Install dependencies
-          </Heading>
-        </View>
+      <OnboardingStep title="Install dependencies">
         <PackageManagerCommandBlock language={language} packages={packages} />
-      </View>
-      <View paddingBottom="size-200">
-        <View paddingBottom="size-100">
-          <Heading level={3} weight="heavy">
-            Environment variables
-          </Heading>
-        </View>
-        {isAuthEnabled ? (
-          <View paddingBottom="size-100">
-            <IsAuthenticated>
-              <GenerateAPIKeyButton
-                onApiKeyGenerated={onApiKeyGenerated}
-                keyName="project-setup-generated"
-                isDisabled={!!generatedApiKey}
-              />
-            </IsAuthenticated>
-          </View>
-        ) : null}
+      </OnboardingStep>
+      <OnboardingStep title="Environment variables">
+        <OnboardingAPIKeyButton
+          generatedApiKey={generatedApiKey}
+          onApiKeyGenerated={onApiKeyGenerated}
+        />
         <CodeWrap>
           <BashBlockWithCopy value={envVars} />
         </CodeWrap>
-      </View>
-      <View paddingBottom="size-200">
-        <View paddingBottom="size-100">
-          <Flex direction="row" alignItems="center" gap="size-100">
-            <Heading level={3} weight="heavy">
-              Implementation
-            </Heading>
-            {(docsHref || githubHref) && (
-              <Flex
-                direction="row"
-                alignItems="center"
-                gap="size-50"
-                marginStart="auto"
-              >
-                {githubHref && (
-                  <ExternalLink href={githubHref}>Github</ExternalLink>
-                )}
-                {githubHref && docsHref && <Separator orientation="vertical" />}
-                {docsHref && <ExternalLink href={docsHref}>Docs</ExternalLink>}
-              </Flex>
-            )}
-          </Flex>
-        </View>
+      </OnboardingStep>
+      <OnboardingStep
+        title="Implementation"
+        githubHref={githubHref}
+        docsHref={docsHref}
+      >
         <CodeWrap>
           <ImplementationCodeBlock
             language={language}
             code={implementationCode}
           />
         </CodeWrap>
-      </View>
+      </OnboardingStep>
     </View>
   );
 }

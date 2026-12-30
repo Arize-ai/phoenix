@@ -211,6 +211,7 @@ export const createToolCallForProvider = (
     case "TOGETHER":
     case "ZAI":
     case "META":
+    case "OPENROUTER":
       return createOpenAIToolCall();
     case "ANTHROPIC":
       return createAnthropicToolCall();

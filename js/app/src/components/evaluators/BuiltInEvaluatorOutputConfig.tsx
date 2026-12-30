@@ -1,4 +1,5 @@
-import { Flex, Heading, Text, View } from "@phoenix/components";
+import { Flex } from "@phoenix/components";
+import { EvaluatorSectionHeader } from "@phoenix/components/evaluators/EvaluatorSectionHeader";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
 
 import { ReadOnlyCategoricalConfig } from "./ReadOnlyCategoricalConfig";
@@ -19,20 +20,16 @@ export const BuiltInEvaluatorOutputConfig = () => {
   const isCategorical = "values" in outputConfig;
 
   return (
-    <View marginBottom="size-200" flex="none">
-      <Flex direction="column" gap="size-100">
-        <Heading level={2} weight="heavy">
-          Evaluator Annotation
-        </Heading>
-        <Text color="text-500">
-          The annotation that this evaluator will create.
-        </Text>
-        {isCategorical ? (
-          <ReadOnlyCategoricalConfig />
-        ) : (
-          <ReadOnlyContinuousConfig />
-        )}
-      </Flex>
-    </View>
+    <Flex direction="column" gap="size-100">
+      <EvaluatorSectionHeader
+        title="Evaluator Annotation"
+        description="The annotation that this evaluator will create."
+      />
+      {isCategorical ? (
+        <ReadOnlyCategoricalConfig />
+      ) : (
+        <ReadOnlyContinuousConfig />
+      )}
+    </Flex>
   );
 };

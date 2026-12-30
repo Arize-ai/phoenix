@@ -37,7 +37,7 @@ Creates a Linux memory snapshot containing memory and disk (`full`). macOS retur
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 202 | Accepted: the sandbox snapshot capture | [AsyncOperation](./schemas.md#asyncoperation) (`application/json`) |
-| 400 | The snapshot name is invalid (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 400 | The snapshot name is invalid, or the sandbox is in a BYOC region another project of the organization runs in (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -49,6 +49,8 @@ Creates a Linux memory snapshot containing memory and disk (`full`). macOS retur
 ## List snapshots
 
 `GET /snapshots`
+
+Deprecated: use `GET /snapshots/search` to list the project's snapshots.
 
 **Auth:** `api_key` (`read:snapshots`), `platform_token` (`read:snapshots`)
 
@@ -86,7 +88,7 @@ Searches the project's snapshots using the supplied filters. Results may be brie
 
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
-| `q` | query | string | No | Free text over the snapshot name. A value that is a snapshot ID matches that snapshot exactly. |
+| `q` | query | string | No | Free text over the snapshot name, including any case-insensitive substring of it. A value that is a snapshot ID matches that snapshot exactly. |
 | `name` | query | string | No | Match this exact snapshot name. |
 | `name_prefix` | query | string | No | `name` starts with this string (case-sensitive). |
 | `status` | query | array of [SnapshotStatus](./schemas.md#snapshotstatus) | No | Comma-separated capture statuses. An unrecognized value answers 400. |

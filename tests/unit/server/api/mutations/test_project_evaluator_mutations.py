@@ -148,7 +148,7 @@ query($id: ID!) {{
     ... on Project {{
       name
       evaluatorCount
-      evaluators {{ edges {{ node {{ {_PROJECT_EVALUATOR_FIELDS} }} }} }}
+      evaluators(first: 30) {{ edges {{ node {{ {_PROJECT_EVALUATOR_FIELDS} }} }} }}
     }}
   }}
 }}
@@ -158,7 +158,7 @@ _FILTERED_PROJECT_EVALUATORS = f"""
 query($id: ID!, $filter: ProjectEvaluatorFilter) {{
   node(id: $id) {{
     ... on Project {{
-      evaluators(filter: $filter) {{ edges {{ node {{ {_PROJECT_EVALUATOR_FIELDS} }} }} }}
+      evaluators(first: 30, filter: $filter) {{ edges {{ node {{ {_PROJECT_EVALUATOR_FIELDS} }} }} }}
     }}
   }}
 }}

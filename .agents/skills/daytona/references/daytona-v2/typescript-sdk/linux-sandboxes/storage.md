@@ -1,0 +1,109 @@
+# Linux Storage (TypeScript SDK)
+
+The disk guarantee and limit of Linux sandboxes.
+
+Storage is the disk space that a sandbox reads and writes, on a disk of its host or on storage that outlives the sandbox. A disk on the host belongs to one sandbox, while network storage can keep files beyond any one sandbox and be shared between them.
+
+Daytona gives each Linux sandbox a disk of its own, which holds its system and the files that its programs write. Code inside the sandbox sees that disk as the root file system of its machine.
+
+Use Linux storage to give a sandbox room for its packages and data. To keep files beyond one sandbox or share them between sandboxes, attach [volumes](../volumes.md) instead. A disk sized to the work holds the packages and outputs of a task in the sandbox where its code runs.
+
+| **Linux** | **Default** | **Minimum** | **Maximum** |
+| --- | --- | --- | --- |
+| **Disk guarantee** | 0.5 GiB<br />10 GiB when CPU or memory is set | 10 GiB | The disk limit |
+| **Disk limit** | 256 GiB | 0.5 GiB | [Limits](../limits.md#sandbox-limits) |
+
+## Contents
+
+- [Disk guarantee](#disk-guarantee)
+- [Disk limit](#disk-limit)
+- [Fixed disk](#fixed-disk)
+- [FUSE mounts](#fuse-mounts)
+
+## Disk guarantee
+
+A disk guarantee is the disk space reserved for a sandbox, which it always gets whatever other sandboxes on its host use.
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+const sandbox = await daytona.v2.create({ // [!code highlight]
+  resources: { diskMib: 20480 }, // [!code highlight] [!code word:diskMib:1]
+}) // [!code highlight]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
+| `resources.diskMib` | Sets the guaranteed writable disk in MiB.<br />**Default:** `512`, or `10240` when the CPU or memory guarantee is set<br />**Minimum:** `10240`<br />**Maximum:** the disk limit |
+
+> **Notes:**
+>
+> - **Effects:** A disk guarantee below the minimum is raised to the minimum, so set only the disk limit to keep the disk smaller.
+
+## Disk limit
+
+A disk limit is the most disk space that a sandbox can use, even when its host has space to spare.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Open the **Advanced** section
+4. Enter the **Max disk**
+5. Click **Create Sandbox**
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+const sandbox = await daytona.v2.create({ // [!code highlight]
+  resources: { diskMaxMib: 40960 }, // [!code highlight] [!code word:diskMaxMib:1]
+}) // [!code highlight]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
+| `resources.diskMaxMib` | Sets the writable disk limit in MiB.<br />**Default:** `262144`, or the disk guarantee when that is larger<br />**Minimum:** `512`, or `10240` with resources.diskMib<br />**Maximum:** the [sandbox limit](../limits.md#sandbox-limits) |
+
+> **Notes:**
+>
+> - **Effects:** The root file system reports the disk limit as its size, so `df` shows the limit, not the guarantee.
+
+## Fixed disk
+
+A fixed disk is a disk whose guarantee and limit are equal, so a sandbox always has a disk of the same size.
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+const sandbox = await daytona.v2.create({ // [!code highlight]
+  // [!code word:diskMaxMib:1]
+  resources: { diskMib: 20480, diskMaxMib: 20480 }, // [!code highlight] [!code word:diskMib:1]
+}) // [!code highlight]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
+| `resources.diskMib` | Sets the guaranteed writable disk in MiB.<br />**Default:** `512`, or `10240` when the CPU or memory guarantee is set<br />**Minimum:** `10240`<br />**Maximum:** the disk limit |
+| `resources.diskMaxMib` | Sets the writable disk limit in MiB.<br />**Default:** `262144`, or the disk guarantee when that is larger<br />**Minimum:** `512`, or `10240` with resources.diskMib<br />**Maximum:** the [sandbox limit](../limits.md#sandbox-limits) |
+
+> **Notes:**
+>
+> - **Effects:** A disk guarantee below the minimum is raised to the minimum, so a fixed disk below the minimum is refused.
+
+## FUSE mounts
+
+A FUSE filesystem is a filesystem that a program in user space serves, in place of a driver in the kernel. The kernel passes each file operation on the mount to that program, so a client of a remote store can show the store as a directory.
+
+The FUSE support of a Linux sandbox is part of its kernel, and every Linux sandbox has the FUSE device. A client that the image installs mounts its filesystem at a path in the sandbox, with root rights.
+
+Run a FUSE client in a sandbox to mount storage that Daytona does not manage. For a bucket whose access keys must stay out of the sandbox, use an [external bucket volume](../volumes.md#external-bucket-volumes) instead. The code then reads and writes the remote store as files.
+
+| **FUSE** | **Value** |
+| --- | --- |
+| **Device** | `/dev/fuse` |
+| **User** | `root` |
+| **Client** | Installed in the image, such as `mount-s3`, or `rclone` with the `fuse3` package |

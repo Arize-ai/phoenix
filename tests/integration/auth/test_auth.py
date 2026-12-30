@@ -957,7 +957,7 @@ class TestGraphQLQuery:
         u = _get_user(_app, role_or_user)
         logged_in_user = u.log_in(_app)
         with expectation:
-            logged_in_user.gql(_app, "query{users{edges{node{id}}}}")
+            logged_in_user.gql(_app, "query{users(first:50){edges{node{id}}}}")
 
     @pytest.mark.parametrize("role_or_user", list(UserRoleInput) + [_DEFAULT_ADMIN])
     def test_can_query_user_node_for_self(
@@ -1420,7 +1420,7 @@ class TestPrompts:
               mutation CreateChatPromptMutation($input: CreateChatPromptInput!) {
                 createChatPrompt(input: $input) {
                   id
-                  promptVersions {
+                  promptVersions(first: 50) {
                     edges {
                       promptVersion: node {
                         user {
@@ -1467,7 +1467,7 @@ class TestPrompts:
             query="""
               mutation CreateChatPromptVersionMutation($input: CreateChatPromptVersionInput!) {
                 createChatPromptVersion(input: $input) {
-                  promptVersions {
+                  promptVersions(first: 50) {
                     edges {
                       promptVersion: node {
                         user {

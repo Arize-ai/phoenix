@@ -66,7 +66,7 @@ Describes the API key presented on this request.
 
 `POST /orgs/{org_id}/api-keys`
 
-Only some organization permissions can be held by an organization API key, and only ones the current member holds; a request that names any other is refused, naming the permissions at fault.
+Keys can hold only eligible permissions their creator holds. Only an Admin can grant `copy:images` on an expiring person-owned key, which covers restricted projects and is revoked if the creator loses Admin. Service account keys must expire within 365 days, are limited to the account's permissions and require a creator who can manage service accounts and is either an Admin or a member of all the account's projects except the default project.
 
 **Auth:** `user_jwt` (`write:org_api_keys`)
 
@@ -82,9 +82,11 @@ Only some organization permissions can be held by an organization API key, and o
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `expires_at` | string (date-time) \| null | No | Optional expiry; must be in the future. Absent means it never expires. |
+| `assignable_project_permissions` | array of string \| null | No | The project permissions the key may grant to the project API keys it creates. Required with `service_account_id`, and not allowed without it. |
+| `expires_at` | string (date-time) \| null | No | Future expiration time. Required for `copy:images` and for keys owned by service accounts. A service account key must expire within 365 days. Other keys never expire if omitted. |
 | `name` | string | Yes | The key's display name: at most 128 characters after trimming, with no control characters. |
 | `org_permissions` | array of string | Yes | The organization permissions the key holds. Required, with at least one entry: a key never gets a default or implied permission set. A project permission is not a valid value here. |
+| `service_account_id` | string (uuid) \| null | No | The service account that owns the key. A key owned by a service account can also create projects for that service account and manage project API keys in the projects it is a member of. Creating one also requires permission to manage service accounts. |
 
 ### Responses
 
@@ -94,7 +96,8 @@ Only some organization permissions can be held by an organization API key, and o
 | 400 | The request body is invalid (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Organization or service account not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The service account is archived (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
@@ -154,6 +157,8 @@ Describes the organization API key presented on this request, with the permissio
 
 `DELETE /orgs/{org_id}/api-keys/{key_id}`
 
+Revoking a key that a service account owns can also revoke every active project API key that key created, for example after a leak. That option works on a key that is already revoked or expired.
+
 **Auth:** `user_jwt` (`delete:org_api_keys`)
 
 ### Parameters
@@ -162,12 +167,14 @@ Describes the organization API key presented on this request, with the permissio
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
 | `key_id` | path | string (uuid) | Yes | The API key ID |
+| `revoke_minted_keys` | query | boolean | No | Also revoke every active project API key this key created. Only for a key owned by a service account, and also requires permission to delete service accounts. Works on a key that is already revoked or expired. |
 
 ### Responses
 
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 204 | Organization API key revoked |  |
+| 400 | The option to revoke the keys it created was set on a key a person owns (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization API key not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -179,7 +186,7 @@ Describes the organization API key presented on this request, with the permissio
 
 `GET /projects/{project_id}/api-keys`
 
-**Auth:** `user_jwt` (`read:project_api_keys`)
+**Auth:** `user_jwt` (`read:project_api_keys`), `org_key` (`read:project_api_keys`)
 
 ### Parameters
 
@@ -206,9 +213,9 @@ Describes the organization API key presented on this request, with the permissio
 
 `POST /projects/{project_id}/api-keys`
 
-The requested project permissions must be grantable by the current member. A service-account key is also limited by that account's permissions.
+The requested project permissions must be grantable by the current member. A service-account key is also limited by that account's permissions. With an organization API key owned by a service account, the new key belongs to that service account, must be named, and is limited by the organization API key's assignable project permissions and the service account's permissions.
 
-**Auth:** `user_jwt` (`write:project_api_keys`)
+**Auth:** `user_jwt` (`write:project_api_keys`), `org_key` (`write:project_api_keys`)
 
 ### Parameters
 
@@ -246,7 +253,7 @@ The requested project permissions must be grantable by the current member. A ser
 
 `GET /projects/{project_id}/api-keys/{key_id}`
 
-**Auth:** `user_jwt` (`read:project_api_keys`)
+**Auth:** `user_jwt` (`read:project_api_keys`), `org_key` (`read:project_api_keys`)
 
 ### Parameters
 
@@ -308,7 +315,7 @@ Changes whether this key is configured to be copied to Daytona v0. The copy itse
 
 `DELETE /projects/{project_id}/api-keys/{key_id}`
 
-**Auth:** `user_jwt` (`delete:project_api_keys`)
+**Auth:** `user_jwt` (`delete:project_api_keys`), `org_key` (`delete:project_api_keys`)
 
 ### Parameters
 
