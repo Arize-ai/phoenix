@@ -1199,11 +1199,18 @@ def create_evaluator(
         # bool is a subclass of int, so it must be classified before numbers.
         # A number is the score and a bool is the label, in either order.
         # A bool supplies the score only when the tuple has no number.
+        # Only the first bool counts: later bools must not partially
+        # overwrite the score, or (True, False) would yield the
+        # contradictory label="True", score=0.0 (#19291).
         if isinstance(result, tuple):
             tuple_score_data: Dict[str, Any] = {}
             saw_number = False
+            saw_bool = False
             for item in result:
                 if isinstance(item, bool):
+                    if saw_bool:
+                        continue
+                    saw_bool = True
                     if "label" not in tuple_score_data:
                         tuple_score_data["label"] = str(item)
                     if not saw_number:
