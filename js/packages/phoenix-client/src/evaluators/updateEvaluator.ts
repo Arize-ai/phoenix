@@ -29,11 +29,9 @@ export interface UpdateEvaluatorParams extends ClientFn {
  * evaluator. Code is immutable per version: to change a code evaluator's
  * source, use {@link createCodeEvaluatorVersion}. Prompt content is edited through
  * the prompts API: create a version with `createPrompt` and select it with
- * `prompt: { selector: { type: "version", prompt_version_id } }`. On Phoenix
- * server 23.5.0 or later, a patch to an LLM evaluator's prompt or output configs
- * is refused with 422 `invalid_argument`, and nothing changes, if the prompt
- * version has no function tool that the model can call for each output config.
- * Nothing checks the `description` against the prompt.
+ * `prompt: { selector: { type: "version", prompt_version_id } }`.
+ * Each LLM evaluator output must match the name of a function tool the
+ * model can call in the selected prompt version.
  *
  * @param params - The evaluator and the fields to change.
  * @param params.evaluatorId - The evaluator GlobalID.

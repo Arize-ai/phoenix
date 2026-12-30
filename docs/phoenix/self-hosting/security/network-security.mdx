@@ -113,7 +113,7 @@ Configure your proxy server to:
 
 ### Option 3: Restrict Available Providers
 
-Use the `PHOENIX_ALLOWED_PROVIDERS` environment variable to limit which AI providers appear in the Playground UI. This prevents users from selecting providers your organization hasn't approved.
+Set `PHOENIX_ALLOWED_PROVIDERS` to a comma-separated list of [provider names](/docs/phoenix/self-hosting/configuration#phoenix-allowed-providers) to limit which providers appear in the Playground.
 
 ```bash
 # Only allow OpenAI and Anthropic
@@ -122,8 +122,6 @@ export PHOENIX_ALLOWED_PROVIDERS=OPENAI,ANTHROPIC
 # Disable all providers (evaluation/playground features won't work)
 export PHOENIX_ALLOWED_PROVIDERS=NONE
 ```
-
-Supported values: `OPENAI`, `ANTHROPIC`, `AZURE_OPENAI`, `GOOGLE`, `DEEPSEEK`, `XAI`, `OLLAMA`, `AWS`, `CEREBRAS`, `FIREWORKS`, `GROQ`, `MOONSHOT`, `MINIMAX`, `PERPLEXITY`, `TOGETHER`, `ZAI`, `META`, `OPENROUTER`, `TYPESAFE`.
 
 <Info>
 `PHOENIX_ALLOWED_PROVIDERS` controls which providers are shown in the UI, but it does not gate every API path. Combine this with network policies for defense in depth.

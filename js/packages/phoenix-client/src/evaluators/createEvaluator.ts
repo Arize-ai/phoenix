@@ -30,11 +30,8 @@ export interface CreateEvaluatorParams extends ClientFn {
  * `problem.existing_id` names the evaluator holding the name. Bind the result
  * to a project or dataset afterwards by its `id`.
  *
- * An LLM evaluator's prompt version must define a function tool named after
- * each output config, with a tool choice that lets the model call all of them,
- * such as `one_or_more`. On Phoenix server 23.5.0 or later, a prompt version
- * that breaks this is refused with 422 and an `HttpError` whose `problem.code`
- * is `invalid_argument`.
+ * For LLM evaluators, define a function tool named after each output in the
+ * prompt version. Set `tool_choice` to allow calls to all of them.
  *
  * @param params - The evaluator to create.
  * @param params.evaluator - The definition, discriminated by `type`.
