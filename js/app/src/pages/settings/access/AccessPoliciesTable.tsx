@@ -3,7 +3,7 @@ import { flexRender, useTable } from "@tanstack/react-table";
 import { useMemo } from "react";
 import { graphql, readInlineData, usePaginationFragment } from "react-relay";
 
-import { Text } from "@phoenix/components";
+import { Flex, Text } from "@phoenix/components";
 import { tableCSS } from "@phoenix/components/table/styles";
 import { TableEmpty } from "@phoenix/components/table/TableEmpty";
 import {
@@ -18,6 +18,7 @@ import type {
   AccessPoliciesTable_accessPolicy$key,
 } from "./__generated__/AccessPoliciesTable_accessPolicy.graphql";
 import type { AccessPoliciesTableAccessPoliciesQuery } from "./__generated__/AccessPoliciesTableAccessPoliciesQuery.graphql";
+import { AccessPolicyActionMenu } from "./AccessPolicyActionMenu";
 import type {
   AccessPolicyScopeDisplay,
   AccessPolicySubjectDisplay,
@@ -265,6 +266,16 @@ export function AccessPoliciesTable({
           <Text size="XS" color="text-700">
             {getAppliesToText({ row: row.original, users, projectCount })}
           </Text>
+        ),
+      },
+      {
+        header: "",
+        id: "actions",
+        size: 56,
+        cell: () => (
+          <Flex direction="row" justifyContent="end" width="100%">
+            <AccessPolicyActionMenu />
+          </Flex>
         ),
       },
     ],
