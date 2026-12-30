@@ -4,7 +4,10 @@ import { useMemo } from "react";
 import { graphql, readInlineData, usePaginationFragment } from "react-relay";
 
 import { Flex, Text } from "@phoenix/components";
-import { tableCSS } from "@phoenix/components/table/styles";
+import {
+  getCommonPinningStyles,
+  tableCSS,
+} from "@phoenix/components/table/styles";
 import { TableEmpty } from "@phoenix/components/table/TableEmpty";
 import {
   appTableFeatures,
@@ -189,10 +192,10 @@ function getAppliesToText({
   return `${peopleText} · ${getProjectsText({ scope: row.scope, projectCount })}`;
 }
 
-const roomyRowsCSS = css`
-  tbody {
-    --global-table-cell-padding-y: var(--global-dimension-size-150);
-  }
+const ACCESS_POLICY_ROW_HEIGHT = 55;
+
+const accessPolicyRowCSS = css`
+  height: ${ACCESS_POLICY_ROW_HEIGHT}px;
 `;
 
 export function AccessPoliciesTable({
@@ -286,17 +289,37 @@ export function AccessPoliciesTable({
     features: appTableFeatures,
     columns,
     data: tableData,
+    state: {
+      columnPinning: {
+        start: [],
+        end: ["actions"],
+      },
+    },
     getRowId: (row) => row.id,
   });
   const rows = table.getRowModel().rows;
 
   return (
-    <table css={[tableCSS, roomyRowsCSS]}>
+    <table css={tableCSS}>
       <thead>
         {table.getHeaderGroups().map((headerGroup) => (
           <tr key={headerGroup.id}>
             {headerGroup.headers.map((header) => (
-              <th colSpan={header.colSpan} key={header.id}>
+              <th
+                colSpan={header.colSpan}
+                key={header.id}
+                style={
+                  header.column.getIsPinned()
+                    ? {
+                        ...getCommonPinningStyles(header.column),
+                        // The other columns size to fit, so a 1% width keeps
+                        // the table's spare width out of the actions column.
+                        width: "1%",
+                        zIndex: 3,
+                      }
+                    : undefined
+                }
+              >
                 {header.isPlaceholder
                   ? null
                   : flexRender(
@@ -313,9 +336,19 @@ export function AccessPoliciesTable({
       ) : (
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id}>
+            <tr key={row.id} css={accessPolicyRowCSS}>
               {row.getVisibleCells().map((cell) => (
-                <td key={cell.id}>
+                <td
+                  key={cell.id}
+                  style={
+                    cell.column.getIsPinned()
+                      ? {
+                          ...getCommonPinningStyles(cell.column),
+                          width: "1%",
+                        }
+                      : undefined
+                  }
+                >
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </td>
               ))}

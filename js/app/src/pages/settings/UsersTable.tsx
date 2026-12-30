@@ -150,7 +150,7 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
   const columns = useMemo((): ColumnDef<TableRow>[] => {
     return [
       {
-        header: "user",
+        header: "User",
         accessorKey: "username",
         size: 300,
         cell: ({ row }) => {
@@ -200,13 +200,13 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
         ),
       },
       {
-        header: "authentication",
+        header: "Authentication",
         accessorKey: "authMethod",
         size: 140,
         cell: ({ row }) => row.original.authMethod.toLowerCase(),
       },
       {
-        header: "role",
+        header: "Role",
         accessorKey: "role",
         size: 160,
         cell: ({ row }) => {
@@ -242,7 +242,7 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
         },
       },
       {
-        header: "created at",
+        header: "Created at",
         accessorKey: "createdAt",
         size: 220,
         cell: TimestampCell,

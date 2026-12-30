@@ -19,6 +19,10 @@ const pageCSS = css`
   max-width: 1200px;
 `;
 
+const tabPanelCSS = css`
+  padding-top: var(--global-dimension-size-200);
+`;
+
 const ACCESS_CONTROL_TABS = [
   { id: "users", label: "Users" },
   { id: "policies", label: "Policies" },
@@ -70,7 +74,7 @@ export function SettingsAccessControlPage() {
               </Tab>
             ))}
           </TabList>
-          <TabPanel id={selectedTab} padded>
+          <TabPanel id={selectedTab} css={tabPanelCSS}>
             <Suspense fallback={<SettingsCardSkeleton />}>
               <Outlet />
             </Suspense>

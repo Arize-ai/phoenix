@@ -16,7 +16,7 @@ test.describe("Settings Tables", () => {
 
     await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
 
-    const userHeader = page.getByRole("columnheader", { name: "user" }).first();
+    const userHeader = page.getByRole("columnheader", { name: "User" }).first();
     await clickSortableHeaderAndExpect(userHeader, "ascending");
   });
 
