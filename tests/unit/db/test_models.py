@@ -204,7 +204,7 @@ class TestCaseInsensitiveContains:
 
 
 class TestJsonSerialization:
-    """Comprehensive validation of orjson serialization behavior across all JSON columns.
+    """Comprehensive validation of meteorjson serialization behavior across all JSON columns.
 
     This suite ensures proper handling of all serialization scenarios across all
     JsonDict/JsonList columns:
@@ -215,7 +215,7 @@ class TestJsonSerialization:
     1. Special object conversion via _default function:
        - numpy arrays → lists, numpy scalars → Python scalars
        - Enum objects → their .value
-       - datetime objects → ISO strings (orjson native handling)
+       - datetime objects → ISO strings (meteorjson native handling)
     2. NaN/Inf sanitization:
        - float("nan"), float("inf"), float("-inf") → null
        - Cross-dialect compatibility (SQLite vs PostgreSQL)
@@ -224,11 +224,11 @@ class TestJsonSerialization:
     raw SQL and ORM operations.
     """
 
-    async def test_comprehensive_orjson_serialization(
+    async def test_comprehensive_meteorjson_serialization(
         self,
         db: DbSessionFactory,
     ) -> None:
-        """Test comprehensive orjson serialization of all special object types across JSON columns.
+        """Test comprehensive meteorjson serialization of all special object types across JSON columns.
 
         This single comprehensive test validates all serialization scenarios:
         1. Special objects via _default function (numpy, datetime, enum)
