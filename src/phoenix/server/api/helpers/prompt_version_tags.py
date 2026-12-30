@@ -71,31 +71,32 @@ async def insert_or_lock_prompt_version_tag(
     """Insert the prompt's tag of this name with these values unless it exists, and lock it
     until the transaction ends. Returns the tag as it is under the lock, and whether this
     call inserted it."""
-    inserted_id = await session.scalar(
-        insert_on_conflict(
-            dict(
-                name=name,
-                description=description,
-                prompt_id=prompt_id,
-                prompt_version_id=prompt_version_id,
-                user_id=user_id,
-            ),
-            table=models.PromptVersionTag,
-            dialect=SupportedSQLDialect(session.get_bind().dialect.name),
-            unique_by=("name", "prompt_id"),
-            on_conflict=OnConflict.DO_NOTHING,
-        ).returning(models.PromptVersionTag.id)
-    )
-    tag = await session.scalar(
-        select(models.PromptVersionTag)
-        .where(
-            models.PromptVersionTag.prompt_id == prompt_id,
-            models.PromptVersionTag.name == name,
+    while True:
+        inserted_id = await session.scalar(
+            insert_on_conflict(
+                dict(
+                    name=name,
+                    description=description,
+                    prompt_id=prompt_id,
+                    prompt_version_id=prompt_version_id,
+                    user_id=user_id,
+                ),
+                table=models.PromptVersionTag,
+                dialect=SupportedSQLDialect(session.get_bind().dialect.name),
+                unique_by=("name", "prompt_id"),
+                on_conflict=OnConflict.DO_NOTHING,
+            ).returning(models.PromptVersionTag.id)
         )
-        .with_for_update()
-    )
-    assert tag is not None
-    return tag, inserted_id is not None
+        tag = await session.scalar(
+            select(models.PromptVersionTag)
+            .where(
+                models.PromptVersionTag.prompt_id == prompt_id,
+                models.PromptVersionTag.name == name,
+            )
+            .with_for_update()
+        )
+        if tag is not None:
+            return tag, inserted_id is not None
 
 
 async def publish_deleted_prompt_version_tags(

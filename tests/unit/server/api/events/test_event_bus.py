@@ -383,6 +383,23 @@ async def test_destination_deleted_while_a_tag_change_is_open_does_not_fail_the_
         assert await session.get(models.EventDestination, destination_id) is None
 
 
+async def _set_tag(
+    httpx_client: httpx2.AsyncClient, *, api: Literal["rest", "graphql"], prompt_version_id: str
+) -> Optional[int]:
+    """Point the tag at a version, and return the status code of a REST response."""
+    if api == "rest":
+        response = await httpx_client.post(
+            f"v1/prompt_versions/{prompt_version_id}/tags", json={"name": "production"}
+        )
+        assert response.is_success, response.text
+        return response.status_code
+    result = await AsyncGraphQLClient(httpx_client).execute(
+        _SET_TAG, {"input": {"promptVersionId": prompt_version_id, "name": "production"}}
+    )
+    assert not result.errors, result.errors
+    return None
+
+
 @pytest.mark.parametrize("dialect", ["postgresql"], indirect=True)
 @pytest.mark.usefixtures("webhooks_enabled")
 @pytest.mark.parametrize("second_write_starts_after", ["read", "write"])
@@ -418,20 +435,9 @@ async def test_a_tag_write_that_waits_on_another_records_the_change_it_makes(
     await _add_destination(db)
 
     async def set_tag(version_index: int) -> Optional[int]:
-        """Point the tag at a version, and return the status code of a REST response."""
-        if api == "rest":
-            response = await httpx_client.post(
-                f"v1/prompt_versions/{prompt_version_ids[version_index]}/tags",
-                json={"name": "production"},
-            )
-            assert response.is_success, response.text
-            return response.status_code
-        result = await AsyncGraphQLClient(httpx_client).execute(
-            _SET_TAG,
-            {"input": {"promptVersionId": prompt_version_ids[version_index], "name": "production"}},
+        return await _set_tag(
+            httpx_client, api=api, prompt_version_id=prompt_version_ids[version_index]
         )
-        assert not result.errors, result.errors
-        return None
 
     if tagged:
         await set_tag(0)
@@ -612,6 +618,55 @@ async def test_a_delete_that_waits_on_a_move_reports_the_version_the_tag_moved_t
 
     assert await delete_after_the_move
     assert await _list_recorded_changes(db, tag=tag) == [("updated", 1), ("deleted", 1)]
+
+
+@pytest.mark.parametrize("dialect", ["postgresql"], indirect=True)
+@pytest.mark.usefixtures("webhooks_enabled")
+@pytest.mark.parametrize("api, expected_status_code", [("rest", 201), ("graphql", None)])
+async def test_a_tag_write_that_waits_on_a_delete_of_the_tag_creates_it_again(
+    api: Literal["rest", "graphql"],
+    expected_status_code: Optional[int],
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+    tag: models.PromptVersionTag,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _add_destination(db)
+    second_version_id = tag.prompt.prompt_versions[1].id
+    write: Optional["asyncio.Task[Optional[int]]"] = None
+
+    async def start_the_write_then_read_the_time(
+        session: AsyncSession, dialect: SupportedSQLDialect
+    ) -> datetime:
+        nonlocal write
+        if write is None:
+            write = asyncio.create_task(
+                _set_tag(
+                    httpx_client,
+                    api=api,
+                    prompt_version_id=str(GlobalID("PromptVersion", str(second_version_id))),
+                )
+            )
+            await _wait_until_waiting_on_a_lock_or_done(
+                db, task=write, query_pattern="%prompt_version_tags%"
+            )
+        return await current_database_time(session, dialect)
+
+    monkeypatch.setattr(
+        event_bus_module, "current_database_time", start_the_write_then_read_the_time
+    )
+    assert await _delete(httpx_client, tag=tag, deletion="rest_tag")
+    assert write is not None
+    assert await write == expected_status_code
+
+    assert await _list_recorded_changes(db, tag=tag) == [("deleted", 0), ("created", 1)]
+    async with db() as session:
+        (row,) = await session.scalars(
+            select(models.PromptVersionTag).where(
+                models.PromptVersionTag.prompt_id == tag.prompt_id
+            )
+        )
+    assert row.prompt_version_id == second_version_id
 
 
 @pytest.mark.usefixtures("webhooks_enabled")
