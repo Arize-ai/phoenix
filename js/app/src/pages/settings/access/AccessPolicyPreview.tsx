@@ -14,6 +14,7 @@ import type { AccessPolicyDraft } from "./accessPolicyUtils";
 import {
   formatCount,
   getAccessVerb,
+  getAccessVerbPhrase,
   listUsersMatchingSubject,
 } from "./accessPolicyUtils";
 
@@ -202,7 +203,7 @@ export function AccessPolicyPreview({
           </span>
         ) : (
           <span className="access-preview__verdict">
-            {`${formatCount({ count: matchedUsers.length, singular: "person", plural: "people" })} can ${permissionSet ? getAccessVerb(permissionSet.permissions) : "access"} ${formatCount({ count: numProjects, singular: "project", plural: "projects" })}.`}
+            {`${formatCount({ count: matchedUsers.length, singular: "person", plural: "people" })} can ${permissionSet ? getAccessVerbPhrase(getAccessVerb(permissionSet.permissions)) : "access"} ${formatCount({ count: numProjects, singular: "project", plural: "projects" })}.`}
           </span>
         )}
         {matchedUsers != null && <MatchedPeople users={matchedUsers} />}

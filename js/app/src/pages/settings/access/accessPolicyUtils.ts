@@ -119,6 +119,23 @@ export function getAccessVerbRank(verb: AccessVerb): number {
   return ACCESS_VERB_RANK[verb];
 }
 
+const ACCESS_VERB_LABEL: Record<AccessVerb, string> = {
+  view: "view",
+  edit: "edit",
+  manage: "manage access",
+};
+
+export function getAccessVerbLabel(verb: AccessVerb): string {
+  return ACCESS_VERB_LABEL[verb];
+}
+
+/**
+ * The verb as it reads before a project: "view", "edit" or "manage access to".
+ */
+export function getAccessVerbPhrase(verb: AccessVerb): string {
+  return verb === "manage" ? "manage access to" : ACCESS_VERB_LABEL[verb];
+}
+
 const ACCESS_PERMISSION_WORDS = [
   ["READ", "view"],
   ["WRITE", "edit"],

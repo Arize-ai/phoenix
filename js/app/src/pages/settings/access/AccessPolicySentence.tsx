@@ -6,7 +6,7 @@ import { normalizeUserRole } from "@phoenix/constants";
 import { assertUnreachable } from "@phoenix/typeUtils";
 
 import type { AccessVerb } from "./accessPolicyUtils";
-import { getAccessVerbRank } from "./accessPolicyUtils";
+import { getAccessVerbLabel, getAccessVerbRank } from "./accessPolicyUtils";
 
 export type AccessPolicySubjectDisplay =
   | { kind: "everyone" }
@@ -53,12 +53,15 @@ const sentenceCSS = css`
   }
 
   .access-sentence__slot {
+    border-color: var(--global-color-gray-300);
     border-radius: var(--global-rounding-small);
     padding-left: var(--global-dimension-size-100);
+    background-color: var(--global-color-gray-100);
   }
 
   .access-sentence__slot[data-unset="true"] {
     border-style: dashed;
+    background-color: transparent;
     color: var(--global-text-color-500);
   }
 
@@ -94,7 +97,14 @@ const accessLevelCSS = css`
   display: inline-flex;
   align-items: center;
   gap: var(--global-dimension-size-65);
-  font-weight: 600;
+  height: 22px;
+  padding: 0 var(--global-dimension-size-100);
+  border: 1px solid var(--global-color-gray-300);
+  border-radius: var(--global-rounding-small);
+  background-color: var(--global-color-gray-100);
+  color: var(--global-text-color-900);
+  font-size: var(--global-font-size-xs);
+  font-weight: 500;
   white-space: nowrap;
 
   .access-level__meter {
@@ -111,7 +121,7 @@ const accessLevelCSS = css`
   }
 
   .access-level__bar[data-filled="true"] {
-    background-color: var(--global-color-primary);
+    background-color: currentColor;
   }
 `;
 
@@ -134,7 +144,7 @@ export function AccessLevel({ verb }: { verb: AccessVerb }) {
           />
         ))}
       </span>
-      {verb}
+      {getAccessVerbLabel(verb)}
     </span>
   );
 }
@@ -235,7 +245,7 @@ export function getScopeDisplayLabel(scope: AccessPolicyScopeDisplay): string {
 }
 
 /**
- * Reads a policy as "[who] can [view] on [which projects]".
+ * Reads a policy as "[who] can [view] [which projects]".
  */
 export function AccessPolicySentence({
   subject,
@@ -263,7 +273,9 @@ export function AccessPolicySentence({
           do what?
         </span>
       )}
-      <span className="access-sentence__word">on</span>
+      {verb === "manage" ? (
+        <span className="access-sentence__word">to</span>
+      ) : null}
       <span
         className="access-sentence__slot"
         data-unset={scope.kind === "unset"}

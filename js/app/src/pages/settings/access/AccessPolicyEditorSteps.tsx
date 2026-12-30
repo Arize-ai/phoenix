@@ -36,6 +36,7 @@ import {
   describeIncludedPermissions,
   formatCount,
   getAccessVerb,
+  getAccessVerbPhrase,
   getAccessVerbRank,
   listUsersMatchingSubject,
 } from "./accessPolicyUtils";
@@ -829,7 +830,7 @@ export function getDraftSentenceText({
     return null;
   }
   const scope = getDraftScopeDisplay({ scope: draft.scope, options });
-  return `${getSubjectDisplayLabel(subject)} can ${getAccessVerb(permissionSet.permissions)} ${getScopeDisplayLabel(scope)}`;
+  return `${getSubjectDisplayLabel(subject)} can ${getAccessVerbPhrase(getAccessVerb(permissionSet.permissions))} ${getScopeDisplayLabel(scope)}`;
 }
 
 export function DraftSentence({

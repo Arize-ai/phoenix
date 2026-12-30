@@ -2,6 +2,7 @@ import {
   createEmptyAccessPolicyDraft,
   describeIncludedPermissions,
   getAccessVerb,
+  getAccessVerbPhrase,
   listUsersMatchingSubject,
   parseAccessPolicyDraft,
 } from "../accessPolicyUtils";
@@ -116,5 +117,13 @@ describe("listUsersMatchingSubject", () => {
         users: USERS,
       })
     ).toBeNull();
+  });
+});
+
+describe("getAccessVerbPhrase", () => {
+  it("reads manage as managing access to a project", () => {
+    expect(getAccessVerbPhrase("view")).toBe("view");
+    expect(getAccessVerbPhrase("edit")).toBe("edit");
+    expect(getAccessVerbPhrase("manage")).toBe("manage access to");
   });
 });
