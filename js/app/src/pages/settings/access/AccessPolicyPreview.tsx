@@ -45,25 +45,6 @@ const previewCardCSS = css`
     gap: var(--global-dimension-size-100);
     min-width: 0;
   }
-
-  .access-preview__row {
-    margin: 0;
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: var(--global-dimension-size-50) var(--global-dimension-size-150);
-    font-family: var(--global-font-family-mono);
-    font-size: var(--global-font-size-xs);
-  }
-
-  .access-preview__row dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  summary {
-    cursor: pointer;
-    font-size: var(--global-font-size-s);
-  }
 `;
 
 function MatchedPeople({
@@ -104,57 +85,6 @@ function MatchedPeople({
   );
 }
 
-function getStoredSubjectColumns(draft: AccessPolicyDraft): {
-  userId: string;
-  userRoleId: string;
-} {
-  switch (draft.subject?.kind) {
-    case "user":
-      return { userId: draft.subject.userId, userRoleId: "null" };
-    case "role":
-      return { userId: "null", userRoleId: draft.subject.userRoleId };
-    default:
-      return { userId: "null", userRoleId: "null" };
-  }
-}
-
-function StoredRow({
-  draft,
-  permissionSetName,
-}: {
-  draft: AccessPolicyDraft;
-  permissionSetName: string | null;
-}) {
-  const { userId, userRoleId } = getStoredSubjectColumns(draft);
-  const name = draft.name.trim();
-  const description = draft.description.trim();
-  const columns: [string, string][] = [
-    ["user_id", userId],
-    ["user_role_id", userRoleId],
-    ["user_group_id", "null"],
-    ["permission_set", permissionSetName ?? "null"],
-    ["resource_type", "projects"],
-    [
-      "project_id",
-      draft.scope.kind === "oneProject"
-        ? (draft.scope.projectId ?? "null")
-        : "null",
-    ],
-    ["name", name ? JSON.stringify(name) : "null"],
-    ["description", description ? JSON.stringify(description) : "null"],
-  ];
-  return (
-    <dl className="access-preview__row">
-      {columns.map(([column, value]) => (
-        <div key={column} style={{ display: "contents" }}>
-          <dt>{column}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 function countDraftProjects({
   draft,
   options,
@@ -173,7 +103,7 @@ function countDraftProjects({
 }
 
 /**
- * Who the draft would match today, and the row it would store.
+ * Who the draft would match today.
  */
 export function AccessPolicyPreview({
   draft,
@@ -192,29 +122,20 @@ export function AccessPolicyPreview({
   const numProjects = countDraftProjects({ draft, options });
 
   return (
-    <Flex direction="column" gap="size-150">
-      <div css={previewCardCSS} aria-live="polite">
-        <Text size="XS" color="text-500" weight="heavy">
-          Preview
-        </Text>
-        {matchedUsers == null ? (
-          <span className="access-preview__verdict" data-muted="true">
-            Choose who gets access. You see who it matches before you save.
-          </span>
-        ) : (
-          <span className="access-preview__verdict">
-            {`${formatCount({ count: matchedUsers.length, singular: "person", plural: "people" })} can ${permissionSet ? getAccessVerbPhrase(getAccessVerb(permissionSet.permissions)) : "access"} ${formatCount({ count: numProjects, singular: "project", plural: "projects" })}.`}
-          </span>
-        )}
-        {matchedUsers != null && <MatchedPeople users={matchedUsers} />}
-      </div>
-      <details css={previewCardCSS}>
-        <summary>Database row (for engineers)</summary>
-        <StoredRow
-          draft={draft}
-          permissionSetName={permissionSet?.name ?? null}
-        />
-      </details>
-    </Flex>
+    <div css={previewCardCSS} aria-live="polite">
+      <Text size="XS" color="text-500" weight="heavy">
+        Preview
+      </Text>
+      {matchedUsers == null ? (
+        <span className="access-preview__verdict" data-muted="true">
+          Choose who gets access. You see who it matches before you save.
+        </span>
+      ) : (
+        <span className="access-preview__verdict">
+          {`${formatCount({ count: matchedUsers.length, singular: "person", plural: "people" })} can ${permissionSet ? getAccessVerbPhrase(getAccessVerb(permissionSet.permissions)) : "access"} ${formatCount({ count: numProjects, singular: "project", plural: "projects" })}.`}
+        </span>
+      )}
+      {matchedUsers != null && <MatchedPeople users={matchedUsers} />}
+    </div>
   );
 }

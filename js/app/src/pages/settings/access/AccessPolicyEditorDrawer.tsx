@@ -276,7 +276,6 @@ function AccessPolicyEditor({ onClose }: { onClose: () => void }) {
             <StepCard
               stepNumber={1}
               question="Who gets access?"
-              help="Prefer roles over people: access follows people as their role changes."
               answer={
                 subjectDisplay && (
                   <span css={accessSentencePartsCSS}>
