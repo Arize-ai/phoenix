@@ -15,9 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      # contents: read is all Claude can reach: the read-only workflow token is
-      # passed to the action below (so no write-scoped App token is minted via
-      # OIDC), and publishing is done by later steps with a PAT.
+      # Claude audits with the read-only workflow token. Only the publisher
+      # needs the factory app's write access.
       contents: read
       # id-token: write lets the action exchange the GitHub OIDC token for a
       # Claude API token (workload identity federation). It is job-wide, so
@@ -60,10 +59,6 @@ jobs:
           anthropic_service_account_id: svac_01Hn6a4CZgGZyobSwenfUf5b
           anthropic_workspace_id: wrkspc_019uQCzw86YfY8Li79ZLtsom
 
-          # Hand the action the read-only workflow token instead of letting it
-          # mint a write-scoped Claude App token via OIDC. Claude never writes
-          # to GitHub here (a later step publishes with a PAT), so the GH_TOKEN
-          # in its environment stays read-only.
           github_token: ${{ github.token }}
 
           # Surface the full Claude SDK message stream in the step log instead of
@@ -118,17 +113,13 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Commit and open pull request
+      - name: Prepare documentation changes
+        id: prepare
         if: steps.claude.outcome == 'success'
         env:
-          # Separate publishing token; the claude-code-action app token has
-          # already been revoked by this point.
-          GH_TOKEN: ${{ secrets.MY_RELEASE_PLEASE_TOKEN }}
           GIT_CONFIG_GLOBAL: /dev/null
           GIT_CONFIG_NOSYSTEM: "1"
         run: |
-          GH_CONFIG_DIR="$(mktemp -d)"
-          export GH_CONFIG_DIR
           source_root="$(realpath "$GITHUB_WORKSPACE")"
           publish_root="$source_root/.publish"
 
@@ -197,8 +188,33 @@ jobs:
             cat "$BODY_FILE" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Mint factory app token
+        id: factory-token
+        if: steps.prepare.outputs.changed == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Commit and open pull request
+        if: steps.prepare.outputs.changed == 'true'
+        working-directory: .publish
+        env:
+          GH_TOKEN: ${{ steps.factory-token.outputs.token }}
+          FACTORY_LOGIN: ${{ steps.factory-token.outputs.app-slug }}[bot]
+          GIT_CONFIG_GLOBAL: /dev/null
+          GIT_CONFIG_NOSYSTEM: "1"
+        run: |
+          GH_CONFIG_DIR="$(mktemp -d)"
+          export GH_CONFIG_DIR
+          BODY_FILE="$RUNNER_TEMP/pr-body.md"
+          bot_id="$(gh api "users/$FACTORY_LOGIN" --jq .id)"
+          git config user.name "$FACTORY_LOGIN"
+          git config user.email "${bot_id}+${FACTORY_LOGIN}@users.noreply.github.com"
           git checkout -b "$BRANCH"
           git add -A
           TITLE="docs: close weekly docs gap audit — $(date -u +%Y-%m-%d)"
