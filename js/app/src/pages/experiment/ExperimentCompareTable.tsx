@@ -55,7 +55,7 @@ import {
 } from "@phoenix/components/experiment/decisionRunOutput";
 import { ExperimentActionMenu } from "@phoenix/components/experiment/ExperimentActionMenu";
 import type { AnnotationScoreRange } from "@phoenix/components/experiment/experimentScoreUtils";
-import { ANNOTATION_ITEM_HEIGHT } from "@phoenix/components/experiment/experimentTableUtils";
+import { ANNOTATION_SUMMARY_ITEM_HEIGHT } from "@phoenix/components/experiment/experimentTableUtils";
 import {
   CellTop,
   PaddedCell,
@@ -444,7 +444,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
   const renderCollapsibleSummary = (summary: ReactNode) =>
     canToggleEvaluators ? (
       <ExpandableContent
-        height={MAX_COLLAPSED_EVALUATOR_COUNT * ANNOTATION_ITEM_HEIGHT}
+        height={MAX_COLLAPSED_EVALUATOR_COUNT * ANNOTATION_SUMMARY_ITEM_HEIGHT}
         expandedBehavior="grow"
         overlayBackgroundColor="var(--global-table-header-background-color)"
         isExpanded={areAllEvaluatorsVisible}

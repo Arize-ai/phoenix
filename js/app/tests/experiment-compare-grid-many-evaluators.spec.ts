@@ -10,8 +10,10 @@ import { expect, test } from "@playwright/test";
 const NUM_EXAMPLES = 3;
 // the reference output column and the one experiment each get a summary
 const NUM_SUMMARY_COLUMNS = 2;
-// each evaluator adds about 40px to a summary; the collapsed summary shows 8
-const MAX_COLLAPSED_SUMMARY_HEIGHT_PX = 400;
+// the grid summarizes this many evaluators before it offers "Show all"
+const NUM_COLLAPSED_EVALUATORS = 8;
+// each evaluator adds about 33px to a summary, so 9 or more would exceed this
+const MAX_COLLAPSED_SUMMARY_HEIGHT_PX = 300;
 
 function getEvaluatorName(evaluatorIndex: number): string {
   return `sdk_eval_${String(evaluatorIndex + 1).padStart(2, "0")}`;
@@ -204,21 +206,29 @@ test.describe("Experiment compare grid with many evaluators", () => {
     expect(await getSummaryRowHeight({ table })).toBe(collapsedHeight);
   });
 
-  test("shows every evaluator without a toggle when there are few", async ({
-    page,
-    request,
-  }) => {
-    const compareUrl = await seedExperimentWithEvaluators({
+  // the toggle appears exactly when the evaluators no longer fit the cap
+  for (const { numEvaluators, hasToggle } of [
+    { numEvaluators: NUM_COLLAPSED_EVALUATORS, hasToggle: false },
+    { numEvaluators: NUM_COLLAPSED_EVALUATORS + 1, hasToggle: true },
+  ]) {
+    test(`${hasToggle ? "offers" : "does not offer"} Show all with ${numEvaluators} evaluators`, async ({
+      page,
       request,
-      numEvaluators: 3,
+    }) => {
+      const compareUrl = await seedExperimentWithEvaluators({
+        request,
+        numEvaluators,
+      });
+      await page.goto(compareUrl);
+      const { table } = locateGrid({ page });
+      await expect(
+        table
+          .getByText(getEvaluatorName(numEvaluators - 1), { exact: true })
+          .first()
+      ).toBeAttached();
+      await expect(table.getByRole("button", { name: "Show all" })).toHaveCount(
+        hasToggle ? NUM_SUMMARY_COLUMNS : 0
+      );
     });
-    await page.goto(compareUrl);
-    const { table } = locateGrid({ page });
-    await expect(
-      table.getByText(getEvaluatorName(2), { exact: true }).first()
-    ).toBeVisible();
-    await expect(table.getByRole("button", { name: "Show all" })).toHaveCount(
-      0
-    );
-  });
+  }
 });
