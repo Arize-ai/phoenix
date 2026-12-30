@@ -198,7 +198,7 @@ function getAppliesToText({
     numUsers == null
       ? "--"
       : formatCount({ count: numUsers, singular: "user", plural: "users" });
-  return `${usersText} · ${getProjectsText({ scope: row.scope, projectCount })}`;
+  return `${usersText}, ${getProjectsText({ scope: row.scope, projectCount })}`;
 }
 
 const ACCESS_POLICY_ROW_HEIGHT = 55;
