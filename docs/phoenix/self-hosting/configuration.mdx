@@ -106,6 +106,10 @@ The following environment variables will control how your phoenix server runs.
 
 * **PHOENIX\_ALLOWED\_SANDBOX\_PROVIDERS:** A comma-separated, case-insensitive list of code-execution sandbox providers that Phoenix is permitted to use. When unset, all providers are allowed. Set to `NONE` to disable every sandbox provider. Unrecognized provider names will cause a startup error. Supported values: `WASM`, `DENO`, `MONTY`, `E2B`, `DAYTONA`, `VERCEL`, `MODAL`, `DOCKER`. Example: `PHOENIX_ALLOWED_SANDBOX_PROVIDERS=WASM,DENO`. See [Sandbox Backends](/docs/phoenix/self-hosting/features/sandbox-runtimes#restricting-which-providers-are-allowed) for details.
 
+* **PHOENIX\_WEBHOOKS\_ENABLED:** Whether Phoenix records events and sends them to webhooks. Defaults to `false`.
+
+* **PHOENIX\_WEBHOOKS\_ALLOWED\_HOSTS:** A comma-separated list of host names, IP addresses, and CIDR ranges that webhooks can send to even though they are not public. When unset, webhooks send only to `https` URLs on public addresses. A listed host or address can also use `http`. Link-local and cloud metadata addresses stay blocked even when they are listed. Example: `PHOENIX_WEBHOOKS_ALLOWED_HOSTS=receiver.internal,10.0.0.0/8`.
+
 ### Project Evaluators
 
 | Environment variable | Default | Effect |
@@ -121,6 +125,15 @@ To see whether the queue keeps up, see [Monitor project evaluators](/docs/phoeni
 | `phoenix_online_eval_oldest_pending_age_seconds` | The wait of the oldest evaluation that has not started. Above 600 seconds, the **Evaluators** tab shows the queue as **Degraded**. |
 | `phoenix_online_eval_queue_to_result_seconds` | The time from queue to result, by `outcome`. The **lag p95** column shows the same time. |
 | `phoenix_online_eval_completed_work_units_total` | Evaluations that left the queue, by `outcome`: `evaluated`, `failed`, `expired`, `content_lost`, `cleared`, or `evaluator_disabled`. |
+
+### Webhooks
+
+With `PHOENIX_WEBHOOKS_ENABLED` and `PHOENIX_ENABLE_PROMETHEUS` on, Phoenix exports these webhook metrics:
+
+| Metric | Description |
+| --- | --- |
+| `phoenix_webhook_pending_deliveries` | Deliveries that are not yet delivered or failed, including those that wait for a retry. Each replica reports the same value, so aggregate with `max()`. |
+| `phoenix_webhook_delivery_attempts_total` | Delivery attempts, by `result`: `delivered`, `http_error`, `timeout`, `connection_error`, `tls_error`, or `blocked_address`. Each replica counts its own attempts, so aggregate with `sum()`. |
 
 ### Logging
 

@@ -36,7 +36,7 @@ from sqlalchemy.orm import InstrumentedAttribute
 from typing_extensions import TypeAlias, assert_never
 
 from phoenix.db import models
-from phoenix.db.helpers import SupportedSQLDialect, is_lock_contention
+from phoenix.db.helpers import SupportedSQLDialect, current_database_time, is_lock_contention
 from phoenix.server.cleanup.primitives import (
     CLEANUP_BATCH_ROWS,
     PrimitiveResult,
@@ -47,7 +47,6 @@ from phoenix.server.cleanup.primitives import (
     drain_trace_scope_step,
     set_local_timeouts,
 )
-from phoenix.server.online_eval.clock import current_database_time
 from phoenix.server.types import DbSessionFactory
 
 logger = logging.getLogger(__name__)

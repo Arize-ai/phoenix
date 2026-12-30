@@ -290,6 +290,22 @@ ONLINE_EVAL_EVALUATOR_CONCURRENCY_LIMIT = Gauge(
     f"divided by sum(phoenix_online_eval_evaluator_concurrency_limit). {_SUMS_ACROSS_REPLICAS}",
 )
 
+WEBHOOK_PENDING_DELIVERIES = Gauge(
+    namespace="phoenix",
+    name="webhook_pending_deliveries",
+    documentation="Current number of webhook deliveries in pending status, including those that "
+    f"wait for a retry. {_SAME_ON_EVERY_REPLICA}",
+)
+WEBHOOK_DELIVERY_ATTEMPTS = Counter(
+    namespace="phoenix",
+    name="webhook_delivery_attempts_total",
+    documentation="Total number of recorded webhook delivery attempts, by result: delivered (a "
+    "2xx response), http_error (any other response), timeout, connection_error, tls_error, or "
+    "blocked_address (a URL that webhooks may not send to). "
+    f"{_SUMS_ACROSS_REPLICAS}",
+    labelnames=["result"],
+)
+
 
 def _join_paths(prefix: str, path: str) -> str:
     if not prefix:

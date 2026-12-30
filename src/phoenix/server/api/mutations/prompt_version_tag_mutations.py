@@ -11,6 +11,7 @@ from phoenix.db import models
 from phoenix.db.types.identifier import Identifier
 from phoenix.server.api.auth import IsLocked, IsNotReadOnly, IsNotViewer
 from phoenix.server.api.context import Context
+from phoenix.server.api.events.event_types import EventType
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
 from phoenix.server.api.helpers.prompt_version_tags import upsert_prompt_version_tag
 from phoenix.server.api.queries import Query
@@ -57,18 +58,21 @@ class PromptVersionTagMutationMixin:
             )
             stmt = (
                 select(models.PromptVersionTag, models.Prompt)
-                .join(
-                    models.PromptVersion,
-                    models.PromptVersion.id == models.PromptVersionTag.prompt_version_id,
-                )
-                .join(models.Prompt, models.Prompt.id == models.PromptVersion.prompt_id)
+                .join(models.Prompt, models.Prompt.id == models.PromptVersionTag.prompt_id)
                 .where(models.PromptVersionTag.id == prompt_version_tag_id)
+                .with_for_update(of=models.PromptVersionTag)
             )
             row = (await session.execute(stmt)).one_or_none()
             if row is None:
                 raise NotFound(f"PromptVersionTag with ID {input.prompt_version_tag_id} not found")
             prompt_version_tag, prompt = row
 
+            await info.context.event_bus.publish_event(
+                session,
+                event_type=EventType.PROMPT_VERSION_TAG_DELETED,
+                row=prompt_version_tag,
+                principal=info.context.principal,
+            )
             await session.delete(prompt_version_tag)
             await session.commit()
             return PromptVersionTagMutationPayload(
@@ -98,14 +102,16 @@ class PromptVersionTagMutationMixin:
             if not prompt:
                 raise BadRequest("All prompt version tags must belong to a prompt")
 
-            updated_tag = await upsert_prompt_version_tag(
-                session, prompt_id, prompt_version_id, input.name, input.description
-            )
-
-            if not updated_tag:
-                raise BadRequest("Failed to create or update PromptVersionTag.")
-
             try:
+                updated_tag = await upsert_prompt_version_tag(
+                    session,
+                    prompt_id,
+                    prompt_version_id,
+                    input.name,
+                    input.description,
+                    event_bus=info.context.event_bus,
+                    principal=info.context.principal,
+                )
                 await session.commit()
             except (PostgreSQLIntegrityError, SQLiteIntegrityError):
                 raise Conflict("Failed to update PromptVersionTag.")

@@ -51,8 +51,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from phoenix.config import get_env_enable_prometheus, get_env_online_eval_retention_seconds
 from phoenix.db import models
 from phoenix.db.eval_work import terminal_index_predicate
+from phoenix.db.helpers import current_database_time
 from phoenix.db.insertion.helpers import OnConflict, insert_on_conflict
-from phoenix.server.online_eval.clock import VISIBILITY_LAG_SECONDS, current_database_time
+from phoenix.server.online_eval.clock import VISIBILITY_LAG_SECONDS
 from phoenix.server.online_eval.derivation import sample_key
 from phoenix.server.online_eval.leases import ScanLease
 from phoenix.server.online_eval.project_evaluator_resolution import (
