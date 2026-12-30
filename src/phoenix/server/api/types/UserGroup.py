@@ -45,3 +45,11 @@ class UserGroup(Node):
             (self.id, models.UserGroup.display_name),
         )
         return display_name
+
+    @strawberry.field(description="How many users belong to the group.")  # type: ignore[untyped-decorator]
+    async def member_count(self, info: Info[Context, None]) -> int:
+        return await info.context.data_loaders.user_group_member_counts.load(self.id)
+
+
+def to_gql_user_group(user_group: models.UserGroup) -> UserGroup:
+    return UserGroup(id=user_group.id, db_record=user_group)

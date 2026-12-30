@@ -24,6 +24,7 @@ mutation ($input: CreateAccessPolicyInput!) {
         __typename
         ... on User { id }
         ... on UserRole { id name }
+        ... on UserGroup { id displayName memberCount }
       }
       permissionSet { id name permissions }
       project { id }
@@ -174,6 +175,83 @@ async def test_create_access_policy_for_role_and_everyone(db: DbSessionFactory) 
         )
 
 
+LIST_USER_GROUPS = """
+query {
+  userGroups(first: 100) {
+    edges { node { id groupKey displayName provider memberCount } }
+  }
+}
+"""
+
+
+async def test_create_access_policy_for_user_group(db: DbSessionFactory) -> None:
+    async with _auth_app(db) as (app, client):
+        admin = await _add_user(db, "ADMIN")
+        member = await _add_user(db, "MEMBER")
+        other_member = await _add_user(db, "MEMBER")
+        store = app.state.get_token_store()
+        admin_headers = _bearer(await _api_key(store, admin))
+        member_headers = _bearer(await _api_key(store, member))
+        async with db() as session:
+            project = models.Project(name="search")
+            group = models.UserGroup(provider="local", group_key="ml", display_name="ML team")
+            empty_group = models.UserGroup(provider="ldap", group_key="ops", display_name=None)
+            session.add_all([project, group, empty_group])
+            await session.flush()
+            session.add_all(
+                [
+                    models.UserGroupMembership(user_group_id=group.id, user_id=member.id),
+                    models.UserGroupMembership(user_group_id=group.id, user_id=other_member.id),
+                ]
+            )
+        group_id = str(GlobalID("UserGroup", str(group.id)))
+
+        listed = await _execute(client, admin_headers, LIST_USER_GROUPS)
+        assert "errors" not in listed
+        assert [edge["node"] for edge in listed["data"]["userGroups"]["edges"]] == [
+            {
+                "id": group_id,
+                "groupKey": "ml",
+                "displayName": "ML team",
+                "provider": "local",
+                "memberCount": 2,
+            },
+            {
+                "id": str(GlobalID("UserGroup", str(empty_group.id))),
+                "groupKey": "ops",
+                "displayName": None,
+                "provider": "ldap",
+                "memberCount": 0,
+            },
+        ]
+        member_listed = await _execute(client, member_headers, LIST_USER_GROUPS)
+        assert member_listed["errors"][0]["message"] == "Only admin can perform this action"
+        assert (await client.get("v1/projects/search", headers=member_headers)).status_code == 404
+
+        result = await _execute(
+            client,
+            admin_headers,
+            CREATE_ACCESS_POLICY,
+            {
+                "input": {
+                    "subject": {"userGroupId": group_id},
+                    "permissionSetId": await _built_in_permission_set_id(db, "Resource Viewer"),
+                    "resourceType": "PROJECTS",
+                    "projectId": str(GlobalID("Project", str(project.id))),
+                }
+            },
+        )
+
+        assert "errors" not in result
+        assert result["data"]["createAccessPolicy"]["node"]["subject"] == {
+            "__typename": "UserGroup",
+            "id": group_id,
+            "displayName": "ML team",
+            "memberCount": 2,
+        }
+        assert (await client.get("v1/projects/search", headers=member_headers)).status_code == 200
+
+
 async def test_create_access_policy_rejects_bad_references(db: DbSessionFactory) -> None:
     async with _auth_app(db) as (app, client):
         admin = await _add_user(db, "ADMIN")
@@ -199,6 +277,10 @@ async def test_create_access_policy_rejects_bad_references(db: DbSessionFactory)
             ),
             ({"subject": {"userRoleId": await _user_role_id(db, "SYSTEM")}}, "Unknown user role"),
             ({"subject": {"userId": str(GlobalID("User", "999999"))}}, "Unknown user"),
+            (
+                {"subject": {"userGroupId": str(GlobalID("UserGroup", "999999"))}},
+                "Unknown user group",
+            ),
             ({"subject": {"everyone": False}}, "everyone must be true"),
             ({"subject": {"everyone": True}, "name": "   "}, "Name cannot be empty"),
         ]

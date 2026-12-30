@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<7b59dd9f18a0ef823481cc8b252525b9>>
+ * @generated SignedSource<<77ac927e786d095aa62bc34bd5c33b00>>
  * @lightSyntaxTransform
  */
 
@@ -20,14 +20,22 @@ export type CreateAccessPolicyInput = {
 };
 export type AccessPolicySubjectInput = {
   everyone?: never;
+  userGroupId?: never;
   userId: string;
   userRoleId?: never;
 } | {
   everyone?: never;
+  userGroupId: string;
+  userId?: never;
+  userRoleId?: never;
+} | {
+  everyone?: never;
+  userGroupId?: never;
   userId?: never;
   userRoleId: string;
 } | {
   everyone: boolean;
+  userGroupId?: never;
   userId?: never;
   userRoleId?: never;
 };

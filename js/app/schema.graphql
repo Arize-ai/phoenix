@@ -141,10 +141,11 @@ enum AccessPolicyOperator {
 union AccessPolicySubject = User | UserRole | UserGroup
 
 """
-Who an access policy grants access to: one user, one role, or everyone.
+Who an access policy grants access to: a user, group or role, or everyone.
 """
 input AccessPolicySubjectInput @oneOf {
   userId: ID
+  userGroupId: ID
   userRoleId: ID
   everyone: Boolean
 }
@@ -6266,6 +6267,7 @@ type Query {
   userRoles: [UserRole!]!
   accessPolicies(first: Int!, after: String): AccessPolicyConnection!
   permissionSets(first: Int!, after: String): PermissionSetConnection!
+  userGroups(first: Int!, after: String): UserGroupConnection!
   userApiKeys: [UserApiKey!]!
   oauth2Grants: [OAuth2Grant!]!
   systemApiKeys: [SystemApiKey!]!
@@ -7937,6 +7939,27 @@ type UserGroup implements Node {
   provider: String!
   groupKey: String!
   displayName: String
+
+  """How many users belong to the group."""
+  memberCount: Int!
+}
+
+"""A connection to a list of items."""
+type UserGroupConnection {
+  """Pagination data for this connection"""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection"""
+  edges: [UserGroupEdge!]!
+}
+
+"""An edge in a connection."""
+type UserGroupEdge {
+  """A cursor for use in pagination"""
+  cursor: String!
+
+  """The item at the end of the edge"""
+  node: UserGroup!
 }
 
 type UserMutationPayload {

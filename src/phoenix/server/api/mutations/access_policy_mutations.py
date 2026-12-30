@@ -22,15 +22,17 @@ from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.api.types.PermissionSet import PermissionSet
 from phoenix.server.api.types.Project import Project
 from phoenix.server.api.types.User import User
+from phoenix.server.api.types.UserGroup import UserGroup
 from phoenix.server.api.types.UserRole import UserRole
 
 
 @strawberry.input(
     one_of=True,
-    description="Who an access policy grants access to: one user, one role, or everyone.",
+    description="Who an access policy grants access to: a user, group or role, or everyone.",
 )
 class AccessPolicySubjectInput:
     user_id: Optional[GlobalID] = UNSET
+    user_group_id: Optional[GlobalID] = UNSET
     user_role_id: Optional[GlobalID] = UNSET
     everyone: Optional[bool] = UNSET
 
@@ -80,6 +82,11 @@ class AccessPolicyMutationMixin:
             if isinstance(subject.user_id, GlobalID)
             else None
         )
+        user_group_id = (
+            from_global_id_with_expected_type(subject.user_group_id, UserGroup.__name__)
+            if isinstance(subject.user_group_id, GlobalID)
+            else None
+        )
         user_role_id = (
             from_global_id_with_expected_type(subject.user_role_id, UserRole.__name__)
             if isinstance(subject.user_role_id, GlobalID)
@@ -100,6 +107,9 @@ class AccessPolicyMutationMixin:
                 )
                 if user_role_name is None or user_role_name == "SYSTEM":
                     raise NotFound(f"Unknown user: {subject.user_id}")
+            if user_group_id is not None:
+                if await session.get(models.UserGroup, user_group_id) is None:
+                    raise NotFound(f"Unknown user group: {subject.user_group_id}")
             if user_role_id is not None:
                 user_role_name = await session.scalar(
                     select(models.UserRole.name).where(models.UserRole.id == user_role_id)
@@ -116,6 +126,7 @@ class AccessPolicyMutationMixin:
                 name=input.name or None,
                 description=input.description or None,
                 user_id=user_id,
+                user_group_id=user_group_id,
                 user_role_id=user_role_id,
                 permission_set_id=permission_set_id,
                 resource_type=input.resource_type.value,

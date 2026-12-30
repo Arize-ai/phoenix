@@ -188,7 +188,7 @@ from phoenix.server.api.types.Trace import Trace
 from phoenix.server.api.types.TraceAnnotation import TraceAnnotation
 from phoenix.server.api.types.User import User
 from phoenix.server.api.types.UserApiKey import UserApiKey
-from phoenix.server.api.types.UserGroup import UserGroup
+from phoenix.server.api.types.UserGroup import UserGroup, to_gql_user_group
 from phoenix.server.api.types.UserRole import UserRole
 from phoenix.server.api.types.ValidationResult import ValidationResult
 from phoenix.server.bearer_auth import PhoenixUser
@@ -591,6 +591,25 @@ class Query:
             data = [
                 to_gql_permission_set(permission_set) async for permission_set in permission_sets
             ]
+        return connection_from_list(data=data, args=args)
+
+    @strawberry.field(
+        extensions=[RequireForwardPaginationExtension()], permission_classes=[IsAdmin]
+    )  # type: ignore
+    async def user_groups(
+        self,
+        info: Info[Context, None],
+        first: int,
+        after: Optional[CursorString] = UNSET,
+    ) -> Connection[UserGroup]:
+        args = ConnectionArgs(
+            first=first,
+            after=after if isinstance(after, CursorString) else None,
+        )
+        stmt = select(models.UserGroup).order_by(models.UserGroup.id)
+        async with info.context.db.read() as session:
+            user_groups = await session.stream_scalars(stmt)
+            data = [to_gql_user_group(user_group) async for user_group in user_groups]
         return connection_from_list(data=data, args=args)
 
     @strawberry.field(permission_classes=[IsAdmin])  # type: ignore
