@@ -81,14 +81,18 @@ function makeProject({
 
 /** Policies with the projects each one holds, as the server lists them. */
 function makePolicies(
-  policies: { policy: MockPolicy; projectIds: string[] }[]
+  policies: {
+    policy: MockPolicy;
+    projectIds: string[];
+    projectCount?: number;
+  }[]
 ) {
   return {
-    edges: policies.map(({ policy, projectIds }) => ({
+    edges: policies.map(({ policy, projectIds, projectCount }) => ({
       node: {
         __typename: "ProjectTraceRetentionPolicy",
         ...policy,
-        projectCount: projectIds.length,
+        projectCount: projectCount ?? projectIds.length,
         projects: {
           edges: projectIds.map((projectId) => ({
             node: makeProject({ id: projectId, policy }),
@@ -149,9 +153,14 @@ afterEach(() => {
 async function renderCard({
   environment,
   alphaStartTime = null,
+  policies = makePolicies([
+    { policy: DEFAULT_POLICY, projectIds: ["alpha"] },
+    { policy: WEEKLY_POLICY, projectIds: ["beta"] },
+  ]),
 }: {
   environment: MockEnvironment;
   alphaStartTime?: string | null;
+  policies?: ReturnType<typeof makePolicies>;
 }) {
   await act(async () => {
     root.render(
@@ -185,10 +194,7 @@ async function renderCard({
               { node: makeProject({ id: "beta", policy: WEEKLY_POLICY }) },
             ],
           },
-          projectTraceRetentionPolicies: makePolicies([
-            { policy: DEFAULT_POLICY, projectIds: ["alpha"] },
-            { policy: WEEKLY_POLICY, projectIds: ["beta"] },
-          ]),
+          projectTraceRetentionPolicies: policies,
           defaultProjectTraceRetentionPolicy: {
             ...DEFAULT_POLICY,
             projectCount: 1,
@@ -441,5 +447,22 @@ describe("UsageByProjectCard", () => {
     );
     expect(getProjectRow("beta").textContent).toContain("Infinite");
     expect(container.textContent).toContain("Applies to 2 projects ");
+  });
+
+  it("counts the projects a policy holds beyond those it lists", async () => {
+    const environment = createMockEnvironment();
+    await renderCard({
+      environment,
+      policies: makePolicies([
+        { policy: DEFAULT_POLICY, projectIds: ["alpha"] },
+        {
+          policy: WEEKLY_POLICY,
+          projectIds: ["beta", "gamma", "delta", "epsilon", "zeta", "eta"],
+          projectCount: 1200,
+        },
+      ]),
+    });
+
+    expect(container.textContent).toContain("and 1195 more");
   });
 });
