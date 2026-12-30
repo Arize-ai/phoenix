@@ -64,16 +64,7 @@ export function UsageStats({
               maxCount
             }
           }
-          projects(first: 1000) {
-            pageInfo {
-              hasNextPage
-            }
-            edges {
-              node {
-                id
-              }
-            }
-          }
+          projectCount
         }
       }
     `,
@@ -97,10 +88,7 @@ export function UsageStats({
       capacityBytes={data.dbStorageCapacityBytes ?? null}
       defaultRetentionRuleText={createPolicyRuleSummaryText(defaultPolicy.rule)}
       isDefaultRetentionInfinite={isRetentionRuleInfinite(defaultPolicy.rule)}
-      numDefaultRetentionProjects={defaultPolicy.projects.edges.length}
-      hasMoreDefaultRetentionProjects={
-        defaultPolicy.projects.pageInfo.hasNextPage
-      }
+      numDefaultRetentionProjects={defaultPolicy.projectCount}
     />
   );
 }

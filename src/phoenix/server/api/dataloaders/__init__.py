@@ -74,6 +74,9 @@ from .min_start_or_max_end_times import MinStartOrMaxEndTimeCache, MinStartOrMax
 from .num_child_spans import NumChildSpansDataLoader
 from .num_spans_per_trace import NumSpansPerTraceDataLoader
 from .project_by_name import ProjectByNameDataLoader
+from .project_counts_by_trace_retention_policy_id import (
+    ProjectCountsByTraceRetentionPolicyIdDataLoader,
+)
 from .project_evaluation_queues import ProjectEvaluationQueueDataLoader
 from .project_evaluator_by_id import ProjectEvaluatorByIdDataLoader
 from .project_evaluator_lags import ProjectEvaluatorLagsDataLoader
@@ -277,6 +280,7 @@ class DataLoaders:
     project_evaluator_run_counts: ProjectEvaluatorRunCountsDataLoader
     project_trace_retention_policy_fields: TableFieldsDataLoader
     projects_by_evaluator: ProjectsByEvaluatorDataLoader
+    project_counts_by_trace_retention_policy_id: ProjectCountsByTraceRetentionPolicyIdDataLoader
     projects_by_trace_retention_policy_id: ProjectIdsByTraceRetentionPolicyIdDataLoader
     prompt_fields: TableFieldsDataLoader
     prompt_label_fields: TableFieldsDataLoader
@@ -487,6 +491,9 @@ def build_data_loaders(
         project_evaluator_lags=ProjectEvaluatorLagsDataLoader(db),
         project_evaluator_run_counts=ProjectEvaluatorRunCountsDataLoader(db),
         projects_by_evaluator=ProjectsByEvaluatorDataLoader(db),
+        project_counts_by_trace_retention_policy_id=ProjectCountsByTraceRetentionPolicyIdDataLoader(
+            db
+        ),
         projects_by_trace_retention_policy_id=ProjectIdsByTraceRetentionPolicyIdDataLoader(db),
         prompt_fields=TableFieldsDataLoader(db, models.Prompt),
         prompt_label_fields=TableFieldsDataLoader(db, models.PromptLabel),

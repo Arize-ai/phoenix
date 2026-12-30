@@ -2310,6 +2310,28 @@ class Query:
         async with info.context.db.read() as session:
             return await session.scalar(stmt) or 0
 
+    @strawberry.field(permission_classes=[IsAdmin])  # type: ignore
+    async def system_api_key_count(self, info: Info[Context, None]) -> int:
+        stmt = (
+            select(func.count(models.ApiKey.id))
+            .join(models.User)
+            .join(models.UserRole)
+            .where(models.UserRole.name == "SYSTEM")
+        )
+        async with info.context.db.read() as session:
+            return await session.scalar(stmt) or 0
+
+    @strawberry.field(permission_classes=[IsAdmin])  # type: ignore
+    async def user_api_key_count(self, info: Info[Context, None]) -> int:
+        stmt = (
+            select(func.count(models.ApiKey.id))
+            .join(models.User)
+            .join(models.UserRole)
+            .where(models.UserRole.name != "SYSTEM")
+        )
+        async with info.context.db.read() as session:
+            return await session.scalar(stmt) or 0
+
     @strawberry.field
     async def dataset_count(self, info: Info[Context, None]) -> int:
         async with info.context.db.read() as session:

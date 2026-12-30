@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<273dcf18b9754fb3c47627de421fd2c1>>
+ * @generated SignedSource<<62c03a02d581682da026dcafed15719c>>
  * @lightSyntaxTransform
  */
 
@@ -159,28 +159,35 @@ v8 = {
   ],
   "storageKey": null
 },
-v9 = [
+v9 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "projectCount",
+  "storageKey": null
+},
+v10 = [
   {
     "kind": "Literal",
     "name": "first",
     "value": 1000
   }
 ],
-v10 = {
+v11 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "gradientStartColor",
   "storageKey": null
 },
-v11 = {
+v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "gradientEndColor",
   "storageKey": null
 },
-v12 = {
+v13 = {
   "alias": null,
   "args": null,
   "concreteType": "ProjectTraceRetentionPolicy",
@@ -194,7 +201,7 @@ v12 = {
   ],
   "storageKey": null
 },
-v13 = {
+v14 = {
   "alias": null,
   "args": null,
   "concreteType": "ProjectTraceRetentionPolicy",
@@ -210,9 +217,10 @@ v13 = {
         (v4/*:: as any*/),
         (v5/*:: as any*/),
         (v8/*:: as any*/),
+        (v9/*:: as any*/),
         {
           "alias": null,
-          "args": (v9/*:: as any*/),
+          "args": (v10/*:: as any*/),
           "concreteType": "ProjectConnection",
           "kind": "LinkedField",
           "name": "projects",
@@ -236,13 +244,13 @@ v13 = {
                   "selections": [
                     (v4/*:: as any*/),
                     (v3/*:: as any*/),
-                    (v10/*:: as any*/),
                     (v11/*:: as any*/),
+                    (v12/*:: as any*/),
                     {
                       "kind": "InlineDataFragmentSpread",
                       "name": "UsageByProjectCard_projectRetentionPolicy",
                       "selections": [
-                        (v12/*:: as any*/)
+                        (v13/*:: as any*/)
                       ],
                       "args": null,
                       "argumentDefinitions": ([]/*:: as any*/)
@@ -263,7 +271,7 @@ v13 = {
   ],
   "storageKey": null
 },
-v14 = {
+v15 = {
   "alias": null,
   "args": null,
   "concreteType": "ProjectTraceRetentionPolicy",
@@ -275,9 +283,10 @@ v14 = {
     (v4/*:: as any*/),
     (v5/*:: as any*/),
     (v8/*:: as any*/),
+    (v9/*:: as any*/),
     {
       "alias": null,
-      "args": (v9/*:: as any*/),
+      "args": (v10/*:: as any*/),
       "concreteType": "ProjectConnection",
       "kind": "LinkedField",
       "name": "projects",
@@ -301,9 +310,9 @@ v14 = {
               "selections": [
                 (v4/*:: as any*/),
                 (v3/*:: as any*/),
-                (v10/*:: as any*/),
                 (v11/*:: as any*/),
-                (v12/*:: as any*/)
+                (v12/*:: as any*/),
+                (v13/*:: as any*/)
               ],
               "storageKey": null
             }
@@ -334,7 +343,7 @@ return {
         "name": "createProjectTraceRetentionPolicy",
         "plural": false,
         "selections": [
-          (v13/*:: as any*/),
+          (v14/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -345,7 +354,7 @@ return {
             "selections": [
               {
                 "alias": null,
-                "args": (v9/*:: as any*/),
+                "args": (v10/*:: as any*/),
                 "concreteType": "ProjectTraceRetentionPolicyConnection",
                 "kind": "LinkedField",
                 "name": "projectTraceRetentionPolicies",
@@ -359,7 +368,7 @@ return {
                     "name": "edges",
                     "plural": true,
                     "selections": [
-                      (v13/*:: as any*/)
+                      (v14/*:: as any*/)
                     ],
                     "storageKey": null
                   }
@@ -393,7 +402,7 @@ return {
         "name": "createProjectTraceRetentionPolicy",
         "plural": false,
         "selections": [
-          (v14/*:: as any*/),
+          (v15/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -431,7 +440,7 @@ return {
             "selections": [
               {
                 "alias": null,
-                "args": (v9/*:: as any*/),
+                "args": (v10/*:: as any*/),
                 "concreteType": "ProjectTraceRetentionPolicyConnection",
                 "kind": "LinkedField",
                 "name": "projectTraceRetentionPolicies",
@@ -445,7 +454,7 @@ return {
                     "name": "edges",
                     "plural": true,
                     "selections": [
-                      (v14/*:: as any*/)
+                      (v15/*:: as any*/)
                     ],
                     "storageKey": null
                   }
@@ -461,12 +470,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "c855e92eb620887e9a7a169b0d8ad169",
+    "cacheID": "8d080e74111254c5845521ddfa2fd5fa",
     "id": null,
     "metadata": {},
     "name": "CreateRetentionPolicyMutation",
     "operationKind": "mutation",
-    "text": "mutation CreateRetentionPolicyMutation(\n  $input: CreateProjectTraceRetentionPolicyInput!\n) {\n  createProjectTraceRetentionPolicy(input: $input) {\n    node {\n      ...RetentionPoliciesTable_retentionPolicy\n      id\n    }\n    query {\n      projectTraceRetentionPolicies(first: 1000) {\n        edges {\n          node {\n            ...RetentionPoliciesTable_retentionPolicy\n            id\n          }\n        }\n      }\n    }\n  }\n}\n\nfragment RetentionPoliciesTable_retentionPolicy on ProjectTraceRetentionPolicy {\n  id\n  name\n  cronExpression\n  rule {\n    __typename\n    ... on TraceRetentionRuleMaxCount {\n      maxCount\n    }\n    ... on TraceRetentionRuleMaxDays {\n      maxDays\n    }\n    ... on TraceRetentionRuleMaxDaysOrCount {\n      maxDays\n      maxCount\n    }\n  }\n  projects(first: 1000) {\n    edges {\n      node {\n        name\n        id\n        gradientStartColor\n        gradientEndColor\n        ...UsageByProjectCard_projectRetentionPolicy\n      }\n    }\n  }\n}\n\nfragment UsageByProjectCard_projectRetentionPolicy on Project {\n  traceRetentionPolicy {\n    id\n    name\n    rule {\n      __typename\n      ... on TraceRetentionRuleMaxCount {\n        maxCount\n      }\n      ... on TraceRetentionRuleMaxDays {\n        maxDays\n      }\n      ... on TraceRetentionRuleMaxDaysOrCount {\n        maxDays\n        maxCount\n      }\n    }\n  }\n}\n"
+    "text": "mutation CreateRetentionPolicyMutation(\n  $input: CreateProjectTraceRetentionPolicyInput!\n) {\n  createProjectTraceRetentionPolicy(input: $input) {\n    node {\n      ...RetentionPoliciesTable_retentionPolicy\n      id\n    }\n    query {\n      projectTraceRetentionPolicies(first: 1000) {\n        edges {\n          node {\n            ...RetentionPoliciesTable_retentionPolicy\n            id\n          }\n        }\n      }\n    }\n  }\n}\n\nfragment RetentionPoliciesTable_retentionPolicy on ProjectTraceRetentionPolicy {\n  id\n  name\n  cronExpression\n  rule {\n    __typename\n    ... on TraceRetentionRuleMaxCount {\n      maxCount\n    }\n    ... on TraceRetentionRuleMaxDays {\n      maxDays\n    }\n    ... on TraceRetentionRuleMaxDaysOrCount {\n      maxDays\n      maxCount\n    }\n  }\n  projectCount\n  projects(first: 1000) {\n    edges {\n      node {\n        name\n        id\n        gradientStartColor\n        gradientEndColor\n        ...UsageByProjectCard_projectRetentionPolicy\n      }\n    }\n  }\n}\n\nfragment UsageByProjectCard_projectRetentionPolicy on Project {\n  traceRetentionPolicy {\n    id\n    name\n    rule {\n      __typename\n      ... on TraceRetentionRuleMaxCount {\n        maxCount\n      }\n      ... on TraceRetentionRuleMaxDays {\n        maxDays\n      }\n      ... on TraceRetentionRuleMaxDaysOrCount {\n        maxDays\n        maxCount\n      }\n    }\n  }\n}\n"
   }
 };
 })();

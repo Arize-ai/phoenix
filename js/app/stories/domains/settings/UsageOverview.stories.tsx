@@ -18,7 +18,6 @@ const meta: Meta<typeof UsageOverview> = {
     defaultRetentionRuleText: "Infinite",
     isDefaultRetentionInfinite: true,
     numDefaultRetentionProjects: 3,
-    hasMoreDefaultRetentionProjects: false,
   },
   decorators: [
     (Story) => (
@@ -62,8 +61,7 @@ export const ManyProjects: Story = {
   name: "Many Projects",
   tags: ["!dev"],
   args: {
-    numDefaultRetentionProjects: 1000,
-    hasMoreDefaultRetentionProjects: true,
+    numDefaultRetentionProjects: 12_345,
   },
 };
 
