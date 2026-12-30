@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<9fd0ac2571ec41cabf7b87fcdfdc9cb6>>
+ * @generated SignedSource<<d087b8c93f3b845746a244306471029b>>
  * @lightSyntaxTransform
  */
 
@@ -11,6 +11,17 @@ import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
 export type SettingsAccessPageQuery$variables = Record<PropertyKey, never>;
 export type SettingsAccessPageQuery$data = {
+  readonly projectCount: number;
+  readonly users: {
+    readonly edges: ReadonlyArray<{
+      readonly node: {
+        readonly id: string;
+        readonly role: {
+          readonly id: string;
+        };
+      };
+    }>;
+  };
   readonly " $fragmentSpreads": FragmentRefs<"AccessPoliciesTable_accessPolicies">;
 };
 export type SettingsAccessPageQuery = {
@@ -33,20 +44,78 @@ v1 = {
   "name": "id",
   "storageKey": null
 },
-v2 = {
+v2 = [
+  (v1/*:: as any*/)
+],
+v3 = {
+  "alias": null,
+  "args": (v0/*:: as any*/),
+  "concreteType": "UserConnection",
+  "kind": "LinkedField",
+  "name": "users",
+  "plural": false,
+  "selections": [
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "UserEdge",
+      "kind": "LinkedField",
+      "name": "edges",
+      "plural": true,
+      "selections": [
+        {
+          "alias": null,
+          "args": null,
+          "concreteType": "User",
+          "kind": "LinkedField",
+          "name": "node",
+          "plural": false,
+          "selections": [
+            (v1/*:: as any*/),
+            {
+              "alias": null,
+              "args": null,
+              "concreteType": "UserRole",
+              "kind": "LinkedField",
+              "name": "role",
+              "plural": false,
+              "selections": (v2/*:: as any*/),
+              "storageKey": null
+            }
+          ],
+          "storageKey": null
+        }
+      ],
+      "storageKey": null
+    }
+  ],
+  "storageKey": "users(first:1000)"
+},
+v4 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "projectCount",
+  "storageKey": null
+},
+v5 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "name",
   "storageKey": null
 },
-v3 = {
+v6 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "__typename",
   "storageKey": null
-};
+},
+v7 = [
+  (v1/*:: as any*/),
+  (v5/*:: as any*/)
+];
 return {
   "fragment": {
     "argumentDefinitions": [],
@@ -58,7 +127,9 @@ return {
         "args": null,
         "kind": "FragmentSpread",
         "name": "AccessPoliciesTable_accessPolicies"
-      }
+      },
+      (v3/*:: as any*/),
+      (v4/*:: as any*/)
     ],
     "type": "Query",
     "abstractKey": null
@@ -94,7 +165,7 @@ return {
                 "plural": false,
                 "selections": [
                   (v1/*:: as any*/),
-                  (v2/*:: as any*/),
+                  (v5/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -110,15 +181,23 @@ return {
                     "name": "subject",
                     "plural": false,
                     "selections": [
-                      (v3/*:: as any*/),
+                      (v6/*:: as any*/),
                       {
                         "kind": "InlineFragment",
                         "selections": [
+                          (v1/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
                             "kind": "ScalarField",
                             "name": "username",
+                            "storageKey": null
+                          },
+                          {
+                            "alias": null,
+                            "args": null,
+                            "kind": "ScalarField",
+                            "name": "profilePictureUrl",
                             "storageKey": null
                           }
                         ],
@@ -127,15 +206,14 @@ return {
                       },
                       {
                         "kind": "InlineFragment",
-                        "selections": [
-                          (v2/*:: as any*/)
-                        ],
+                        "selections": (v7/*:: as any*/),
                         "type": "UserRole",
                         "abstractKey": null
                       },
                       {
                         "kind": "InlineFragment",
                         "selections": [
+                          (v1/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -156,9 +234,7 @@ return {
                       },
                       {
                         "kind": "InlineFragment",
-                        "selections": [
-                          (v1/*:: as any*/)
-                        ],
+                        "selections": (v2/*:: as any*/),
                         "type": "Node",
                         "abstractKey": "__isNode"
                       }
@@ -173,7 +249,14 @@ return {
                     "name": "permissionSet",
                     "plural": false,
                     "selections": [
-                      (v2/*:: as any*/),
+                      (v5/*:: as any*/),
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "permissions",
+                        "storageKey": null
+                      },
                       (v1/*:: as any*/)
                     ],
                     "storageKey": null
@@ -185,24 +268,7 @@ return {
                     "kind": "LinkedField",
                     "name": "project",
                     "plural": false,
-                    "selections": [
-                      (v1/*:: as any*/),
-                      (v2/*:: as any*/),
-                      {
-                        "alias": null,
-                        "args": null,
-                        "kind": "ScalarField",
-                        "name": "gradientStartColor",
-                        "storageKey": null
-                      },
-                      {
-                        "alias": null,
-                        "args": null,
-                        "kind": "ScalarField",
-                        "name": "gradientEndColor",
-                        "storageKey": null
-                      }
-                    ],
+                    "selections": (v7/*:: as any*/),
                     "storageKey": null
                   },
                   {
@@ -223,7 +289,7 @@ return {
                     ],
                     "storageKey": null
                   },
-                  (v3/*:: as any*/)
+                  (v6/*:: as any*/)
                 ],
                 "storageKey": null
               },
@@ -273,20 +339,22 @@ return {
         "key": "AccessPoliciesTable_accessPolicies",
         "kind": "LinkedHandle",
         "name": "accessPolicies"
-      }
+      },
+      (v3/*:: as any*/),
+      (v4/*:: as any*/)
     ]
   },
   "params": {
-    "cacheID": "1d15bbd088e623ec3a738ffb7613275c",
+    "cacheID": "6596b69b3ea05f3827286c900a314743",
     "id": null,
     "metadata": {},
     "name": "SettingsAccessPageQuery",
     "operationKind": "query",
-    "text": "query SettingsAccessPageQuery {\n  ...AccessPoliciesTable_accessPolicies\n}\n\nfragment AccessPoliciesTable_accessPolicies on Query {\n  accessPolicies(first: 1000) {\n    edges {\n      node {\n        ...AccessPoliciesTable_accessPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  description\n  subject {\n    __typename\n    ... on User {\n      username\n    }\n    ... on UserRole {\n      name\n    }\n    ... on UserGroup {\n      groupKey\n      displayName\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    name\n    id\n  }\n  project {\n    id\n    name\n    gradientStartColor\n    gradientEndColor\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
+    "text": "query SettingsAccessPageQuery {\n  ...AccessPoliciesTable_accessPolicies\n  users(first: 1000) {\n    edges {\n      node {\n        id\n        role {\n          id\n        }\n      }\n    }\n  }\n  projectCount\n}\n\nfragment AccessPoliciesTable_accessPolicies on Query {\n  accessPolicies(first: 1000) {\n    edges {\n      node {\n        ...AccessPoliciesTable_accessPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  description\n  subject {\n    __typename\n    ... on User {\n      id\n      username\n      profilePictureUrl\n    }\n    ... on UserRole {\n      id\n      name\n    }\n    ... on UserGroup {\n      id\n      groupKey\n      displayName\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    name\n    permissions\n    id\n  }\n  project {\n    id\n    name\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "e13518b9418bfc118fa3886a7c84c72b";
+(node as any).hash = "42a505a473de6907b7048e47cb386d0c";
 
 export default node;

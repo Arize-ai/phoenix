@@ -1558,9 +1558,9 @@ export const appRouteObjects = createRoutesFromElements(
             path="access"
             element={<SettingsAccessPage />}
             handle={{
-              crumb: () => "Access",
+              crumb: () => "Access control",
               agentRoute: {
-                label: "Access Policies",
+                label: "Access control",
                 description:
                   "Manage access policies: see who can read or edit which projects, and grant a user, a role, or everyone access to one project or every project.",
               },

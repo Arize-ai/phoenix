@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<6f7794ee933698b836401eaa2fc5810f>>
+ * @generated SignedSource<<ccb12684cbab896b3454187e1982835b>>
  * @lightSyntaxTransform
  */
 
@@ -8,6 +8,7 @@
 // @ts-nocheck
 
 import { ReaderInlineDataFragment } from 'relay-runtime';
+export type AccessPermission = "MANAGE_ACCESS" | "READ" | "WRITE";
 import { FragmentRefs } from "relay-runtime";
 export type AccessPoliciesTable_accessPolicy$data = {
   readonly conditions: ReadonlyArray<{
@@ -18,22 +19,25 @@ export type AccessPoliciesTable_accessPolicy$data = {
   readonly name: string | null;
   readonly permissionSet: {
     readonly name: string;
+    readonly permissions: ReadonlyArray<AccessPermission>;
   };
   readonly project: {
-    readonly gradientEndColor: string;
-    readonly gradientStartColor: string;
     readonly id: string;
     readonly name: string;
   } | null;
   readonly subject: {
     readonly __typename: "User";
+    readonly id: string;
+    readonly profilePictureUrl: string | null;
     readonly username: string;
   } | {
     readonly __typename: "UserGroup";
     readonly displayName: string | null;
     readonly groupKey: string;
+    readonly id: string;
   } | {
     readonly __typename: "UserRole";
+    readonly id: string;
     readonly name: string;
   } | {
     // This will never be '%other', but we need some
@@ -52,6 +56,6 @@ const node: ReaderInlineDataFragment = {
   "name": "AccessPoliciesTable_accessPolicy"
 };
 
-(node as any).hash = "5ab5559c07f4636100529bb6adab252a";
+(node as any).hash = "6d9d103a08afbb7aebdaa0b2a7e0a3d2";
 
 export default node;

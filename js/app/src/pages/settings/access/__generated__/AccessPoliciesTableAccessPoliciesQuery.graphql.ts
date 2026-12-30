@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<d2c696769113f7a7f79f7c2116a2375d>>
+ * @generated SignedSource<<d6791aca03fe921270c3f5074ed9a4b9>>
  * @lightSyntaxTransform
  */
 
@@ -66,7 +66,11 @@ v4 = {
   "kind": "ScalarField",
   "name": "__typename",
   "storageKey": null
-};
+},
+v5 = [
+  (v2/*:: as any*/),
+  (v3/*:: as any*/)
+];
 return {
   "fragment": {
     "argumentDefinitions": (v0/*:: as any*/),
@@ -134,11 +138,19 @@ return {
                       {
                         "kind": "InlineFragment",
                         "selections": [
+                          (v2/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
                             "kind": "ScalarField",
                             "name": "username",
+                            "storageKey": null
+                          },
+                          {
+                            "alias": null,
+                            "args": null,
+                            "kind": "ScalarField",
+                            "name": "profilePictureUrl",
                             "storageKey": null
                           }
                         ],
@@ -147,15 +159,14 @@ return {
                       },
                       {
                         "kind": "InlineFragment",
-                        "selections": [
-                          (v3/*:: as any*/)
-                        ],
+                        "selections": (v5/*:: as any*/),
                         "type": "UserRole",
                         "abstractKey": null
                       },
                       {
                         "kind": "InlineFragment",
                         "selections": [
+                          (v2/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -194,6 +205,13 @@ return {
                     "plural": false,
                     "selections": [
                       (v3/*:: as any*/),
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "permissions",
+                        "storageKey": null
+                      },
                       (v2/*:: as any*/)
                     ],
                     "storageKey": null
@@ -205,24 +223,7 @@ return {
                     "kind": "LinkedField",
                     "name": "project",
                     "plural": false,
-                    "selections": [
-                      (v2/*:: as any*/),
-                      (v3/*:: as any*/),
-                      {
-                        "alias": null,
-                        "args": null,
-                        "kind": "ScalarField",
-                        "name": "gradientStartColor",
-                        "storageKey": null
-                      },
-                      {
-                        "alias": null,
-                        "args": null,
-                        "kind": "ScalarField",
-                        "name": "gradientEndColor",
-                        "storageKey": null
-                      }
-                    ],
+                    "selections": (v5/*:: as any*/),
                     "storageKey": null
                   },
                   {
@@ -297,12 +298,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "4d6e2c9e9114e72126f726697e73ad70",
+    "cacheID": "5675eb800aad69ff9d6c5cbc64ac356d",
     "id": null,
     "metadata": {},
     "name": "AccessPoliciesTableAccessPoliciesQuery",
     "operationKind": "query",
-    "text": "query AccessPoliciesTableAccessPoliciesQuery(\n  $after: String = null\n  $first: Int = 1000\n) {\n  ...AccessPoliciesTable_accessPolicies_2HEEH6\n}\n\nfragment AccessPoliciesTable_accessPolicies_2HEEH6 on Query {\n  accessPolicies(first: $first, after: $after) {\n    edges {\n      node {\n        ...AccessPoliciesTable_accessPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  description\n  subject {\n    __typename\n    ... on User {\n      username\n    }\n    ... on UserRole {\n      name\n    }\n    ... on UserGroup {\n      groupKey\n      displayName\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    name\n    id\n  }\n  project {\n    id\n    name\n    gradientStartColor\n    gradientEndColor\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
+    "text": "query AccessPoliciesTableAccessPoliciesQuery(\n  $after: String = null\n  $first: Int = 1000\n) {\n  ...AccessPoliciesTable_accessPolicies_2HEEH6\n}\n\nfragment AccessPoliciesTable_accessPolicies_2HEEH6 on Query {\n  accessPolicies(first: $first, after: $after) {\n    edges {\n      node {\n        ...AccessPoliciesTable_accessPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  description\n  subject {\n    __typename\n    ... on User {\n      id\n      username\n      profilePictureUrl\n    }\n    ... on UserRole {\n      id\n      name\n    }\n    ... on UserGroup {\n      id\n      groupKey\n      displayName\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    name\n    permissions\n    id\n  }\n  project {\n    id\n    name\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
   }
 };
 })();

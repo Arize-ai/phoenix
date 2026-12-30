@@ -72,7 +72,7 @@ const settingsTabPanelCSS = css`
 const TABS = [
   { id: "general", label: "General", icon: <Icons.Settings /> },
   { id: "users", label: "Users", icon: <Icons.Person /> },
-  { id: "access", label: "Access", icon: <Icons.Shield /> },
+  { id: "access", label: "Access control", icon: <Icons.Shield /> },
   { id: "api-keys", label: "API Keys", icon: <Icons.Key /> },
   { id: "providers", label: "AI Providers", icon: <Icons.Sparkle /> },
   { id: "sandboxes", label: "Sandboxes", icon: <Icons.Console /> },

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<dbcc1c638248395e9bb2dbc6e399577f>>
+ * @generated SignedSource<<fcc730290a8978835afac5cd91bfe7ed>>
  * @lightSyntaxTransform
  */
 
@@ -9,8 +9,8 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 export type AccessPermission = "MANAGE_ACCESS" | "READ" | "WRITE";
-export type NewAccessPolicyDialogOptionsQuery$variables = Record<PropertyKey, never>;
-export type NewAccessPolicyDialogOptionsQuery$data = {
+export type AccessPolicyEditorDrawerOptionsQuery$variables = Record<PropertyKey, never>;
+export type AccessPolicyEditorDrawerOptionsQuery$data = {
   readonly permissionSets: {
     readonly edges: ReadonlyArray<{
       readonly node: {
@@ -20,6 +20,7 @@ export type NewAccessPolicyDialogOptionsQuery$data = {
       };
     }>;
   };
+  readonly projectCount: number;
   readonly projects: {
     readonly edges: ReadonlyArray<{
       readonly node: {
@@ -37,14 +38,18 @@ export type NewAccessPolicyDialogOptionsQuery$data = {
       readonly node: {
         readonly email: string | null;
         readonly id: string;
+        readonly profilePictureUrl: string | null;
+        readonly role: {
+          readonly id: string;
+        };
         readonly username: string;
       };
     }>;
   };
 };
-export type NewAccessPolicyDialogOptionsQuery = {
-  response: NewAccessPolicyDialogOptionsQuery$data;
-  variables: NewAccessPolicyDialogOptionsQuery$variables;
+export type AccessPolicyEditorDrawerOptionsQuery = {
+  response: AccessPolicyEditorDrawerOptionsQuery$data;
+  variables: AccessPolicyEditorDrawerOptionsQuery$variables;
 };
 
 const node: ConcreteRequest = (function(){
@@ -164,6 +169,25 @@ v4 = [
                 "kind": "ScalarField",
                 "name": "email",
                 "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "profilePictureUrl",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "concreteType": "UserRole",
+                "kind": "LinkedField",
+                "name": "role",
+                "plural": false,
+                "selections": [
+                  (v1/*:: as any*/)
+                ],
+                "storageKey": null
               }
             ],
             "storageKey": null
@@ -205,6 +229,13 @@ v4 = [
       }
     ],
     "storageKey": "projects(first:1000)"
+  },
+  {
+    "alias": null,
+    "args": null,
+    "kind": "ScalarField",
+    "name": "projectCount",
+    "storageKey": null
   }
 ];
 return {
@@ -212,7 +243,7 @@ return {
     "argumentDefinitions": [],
     "kind": "Fragment",
     "metadata": null,
-    "name": "NewAccessPolicyDialogOptionsQuery",
+    "name": "AccessPolicyEditorDrawerOptionsQuery",
     "selections": (v4/*:: as any*/),
     "type": "Query",
     "abstractKey": null
@@ -221,20 +252,20 @@ return {
   "operation": {
     "argumentDefinitions": [],
     "kind": "Operation",
-    "name": "NewAccessPolicyDialogOptionsQuery",
+    "name": "AccessPolicyEditorDrawerOptionsQuery",
     "selections": (v4/*:: as any*/)
   },
   "params": {
-    "cacheID": "d62606168fced3013ec7fa7a08e6a707",
+    "cacheID": "e02d2c8767739b1cc87ebb1daa19b46f",
     "id": null,
     "metadata": {},
-    "name": "NewAccessPolicyDialogOptionsQuery",
+    "name": "AccessPolicyEditorDrawerOptionsQuery",
     "operationKind": "query",
-    "text": "query NewAccessPolicyDialogOptionsQuery {\n  permissionSets(first: 1000) {\n    edges {\n      node {\n        id\n        name\n        permissions\n      }\n    }\n  }\n  userRoles {\n    id\n    name\n  }\n  users(first: 1000) {\n    edges {\n      node {\n        id\n        username\n        email\n      }\n    }\n  }\n  projects(first: 1000) {\n    edges {\n      node {\n        id\n        name\n      }\n    }\n  }\n}\n"
+    "text": "query AccessPolicyEditorDrawerOptionsQuery {\n  permissionSets(first: 1000) {\n    edges {\n      node {\n        id\n        name\n        permissions\n      }\n    }\n  }\n  userRoles {\n    id\n    name\n  }\n  users(first: 1000) {\n    edges {\n      node {\n        id\n        username\n        email\n        profilePictureUrl\n        role {\n          id\n        }\n      }\n    }\n  }\n  projects(first: 1000) {\n    edges {\n      node {\n        id\n        name\n      }\n    }\n  }\n  projectCount\n}\n"
   }
 };
 })();
 
-(node as any).hash = "4c7fb024dc5a573ae54865e78c622924";
+(node as any).hash = "ce8a6dad0ebbe2fc4286be5a83fe9377";
 
 export default node;

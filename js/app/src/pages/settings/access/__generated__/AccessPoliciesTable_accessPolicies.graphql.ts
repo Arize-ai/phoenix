@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<400a6d0b1e1cc8ff918b316d74c2073f>>
+ * @generated SignedSource<<06be3e997aeccf1ad1461ceb54cfa93e>>
  * @lightSyntaxTransform
  */
 
@@ -52,6 +52,7 @@ v3 = {
   "storageKey": null
 },
 v4 = [
+  (v1/*:: as any*/),
   (v2/*:: as any*/)
 ];
 return {
@@ -141,11 +142,19 @@ return {
                         {
                           "kind": "InlineFragment",
                           "selections": [
+                            (v1/*:: as any*/),
                             {
                               "alias": null,
                               "args": null,
                               "kind": "ScalarField",
                               "name": "username",
+                              "storageKey": null
+                            },
+                            {
+                              "alias": null,
+                              "args": null,
+                              "kind": "ScalarField",
+                              "name": "profilePictureUrl",
                               "storageKey": null
                             }
                           ],
@@ -161,6 +170,7 @@ return {
                         {
                           "kind": "InlineFragment",
                           "selections": [
+                            (v1/*:: as any*/),
                             {
                               "alias": null,
                               "args": null,
@@ -189,7 +199,16 @@ return {
                       "kind": "LinkedField",
                       "name": "permissionSet",
                       "plural": false,
-                      "selections": (v4/*:: as any*/),
+                      "selections": [
+                        (v2/*:: as any*/),
+                        {
+                          "alias": null,
+                          "args": null,
+                          "kind": "ScalarField",
+                          "name": "permissions",
+                          "storageKey": null
+                        }
+                      ],
                       "storageKey": null
                     },
                     {
@@ -199,24 +218,7 @@ return {
                       "kind": "LinkedField",
                       "name": "project",
                       "plural": false,
-                      "selections": [
-                        (v1/*:: as any*/),
-                        (v2/*:: as any*/),
-                        {
-                          "alias": null,
-                          "args": null,
-                          "kind": "ScalarField",
-                          "name": "gradientStartColor",
-                          "storageKey": null
-                        },
-                        {
-                          "alias": null,
-                          "args": null,
-                          "kind": "ScalarField",
-                          "name": "gradientEndColor",
-                          "storageKey": null
-                        }
-                      ],
+                      "selections": (v4/*:: as any*/),
                       "storageKey": null
                     },
                     {

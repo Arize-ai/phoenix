@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<a1017cd4ef3028ff399f00f42be6201a>>
+ * @generated SignedSource<<28608d4df13fe80543bb2e9b5f30e288>>
  * @lightSyntaxTransform
  */
 
@@ -31,20 +31,20 @@ export type AccessPolicySubjectInput = {
   userId?: never;
   userRoleId?: never;
 };
-export type NewAccessPolicyDialogMutation$variables = {
+export type AccessPolicyEditorDrawerMutation$variables = {
   connections: ReadonlyArray<string>;
   input: CreateAccessPolicyInput;
 };
-export type NewAccessPolicyDialogMutation$data = {
+export type AccessPolicyEditorDrawerMutation$data = {
   readonly createAccessPolicy: {
     readonly node: {
       readonly " $fragmentSpreads": FragmentRefs<"AccessPoliciesTable_accessPolicy">;
     };
   };
 };
-export type NewAccessPolicyDialogMutation = {
-  response: NewAccessPolicyDialogMutation$data;
-  variables: NewAccessPolicyDialogMutation$variables;
+export type AccessPolicyEditorDrawerMutation = {
+  response: AccessPolicyEditorDrawerMutation$data;
+  variables: AccessPolicyEditorDrawerMutation$variables;
 };
 
 const node: ConcreteRequest = (function(){
@@ -96,11 +96,19 @@ v6 = {
 v7 = {
   "kind": "InlineFragment",
   "selections": [
+    (v3/*:: as any*/),
     {
       "alias": null,
       "args": null,
       "kind": "ScalarField",
       "name": "username",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "profilePictureUrl",
       "storageKey": null
     }
   ],
@@ -108,6 +116,7 @@ v7 = {
   "abstractKey": null
 },
 v8 = [
+  (v3/*:: as any*/),
   (v4/*:: as any*/)
 ],
 v9 = {
@@ -119,6 +128,7 @@ v9 = {
 v10 = {
   "kind": "InlineFragment",
   "selections": [
+    (v3/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -140,31 +150,21 @@ v10 = {
 v11 = {
   "alias": null,
   "args": null,
+  "kind": "ScalarField",
+  "name": "permissions",
+  "storageKey": null
+},
+v12 = {
+  "alias": null,
+  "args": null,
   "concreteType": "Project",
   "kind": "LinkedField",
   "name": "project",
   "plural": false,
-  "selections": [
-    (v3/*:: as any*/),
-    (v4/*:: as any*/),
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "gradientStartColor",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "gradientEndColor",
-      "storageKey": null
-    }
-  ],
+  "selections": (v8/*:: as any*/),
   "storageKey": null
 },
-v12 = {
+v13 = {
   "alias": null,
   "args": null,
   "concreteType": "AccessPolicyCondition",
@@ -190,7 +190,7 @@ return {
     ],
     "kind": "Fragment",
     "metadata": null,
-    "name": "NewAccessPolicyDialogMutation",
+    "name": "AccessPolicyEditorDrawerMutation",
     "selections": [
       {
         "alias": null,
@@ -237,11 +237,14 @@ return {
                     "kind": "LinkedField",
                     "name": "permissionSet",
                     "plural": false,
-                    "selections": (v8/*:: as any*/),
+                    "selections": [
+                      (v4/*:: as any*/),
+                      (v11/*:: as any*/)
+                    ],
                     "storageKey": null
                   },
-                  (v11/*:: as any*/),
-                  (v12/*:: as any*/)
+                  (v12/*:: as any*/),
+                  (v13/*:: as any*/)
                 ],
                 "args": null,
                 "argumentDefinitions": []
@@ -263,7 +266,7 @@ return {
       (v0/*:: as any*/)
     ],
     "kind": "Operation",
-    "name": "NewAccessPolicyDialogMutation",
+    "name": "AccessPolicyEditorDrawerMutation",
     "selections": [
       {
         "alias": null,
@@ -316,12 +319,13 @@ return {
                 "plural": false,
                 "selections": [
                   (v4/*:: as any*/),
+                  (v11/*:: as any*/),
                   (v3/*:: as any*/)
                 ],
                 "storageKey": null
               },
-              (v11/*:: as any*/),
-              (v12/*:: as any*/)
+              (v12/*:: as any*/),
+              (v13/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -352,16 +356,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "82124c4f79e84909fe4de429f4b4eaa9",
+    "cacheID": "e307349a96eebe8fba1c7f78dd695a00",
     "id": null,
     "metadata": {},
-    "name": "NewAccessPolicyDialogMutation",
+    "name": "AccessPolicyEditorDrawerMutation",
     "operationKind": "mutation",
-    "text": "mutation NewAccessPolicyDialogMutation(\n  $input: CreateAccessPolicyInput!\n) {\n  createAccessPolicy(input: $input) {\n    node {\n      ...AccessPoliciesTable_accessPolicy\n      id\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  description\n  subject {\n    __typename\n    ... on User {\n      username\n    }\n    ... on UserRole {\n      name\n    }\n    ... on UserGroup {\n      groupKey\n      displayName\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    name\n    id\n  }\n  project {\n    id\n    name\n    gradientStartColor\n    gradientEndColor\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
+    "text": "mutation AccessPolicyEditorDrawerMutation(\n  $input: CreateAccessPolicyInput!\n) {\n  createAccessPolicy(input: $input) {\n    node {\n      ...AccessPoliciesTable_accessPolicy\n      id\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  description\n  subject {\n    __typename\n    ... on User {\n      id\n      username\n      profilePictureUrl\n    }\n    ... on UserRole {\n      id\n      name\n    }\n    ... on UserGroup {\n      id\n      groupKey\n      displayName\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    name\n    permissions\n    id\n  }\n  project {\n    id\n    name\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "36199c8bed327405045ad77dda67c2fc";
+(node as any).hash = "08f8299fb5296601c64f11f96c2273c8";
 
 export default node;
