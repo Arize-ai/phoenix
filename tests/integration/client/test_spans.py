@@ -1219,6 +1219,44 @@ class TestClientForSpanCreation:
         finally:
             random.setstate(original_state)
 
+    def test_uniquify_spans_dataframe_with_plain_span_id_column(self) -> None:
+        import pandas as pd
+
+        from phoenix.client.helpers.spans import (
+            dataframe_to_spans,
+            uniquify_spans_dataframe,
+        )
+
+        timestamp = pd.Timestamp("2026-01-01", tz="UTC")
+        df = pd.DataFrame(
+            [
+                {
+                    "span_id": "a" * 16,
+                    "parent_id": None,
+                    "context.trace_id": "1" * 32,
+                    "name": "root",
+                    "start_time": timestamp,
+                    "end_time": timestamp,
+                },
+                {
+                    "span_id": "b" * 16,
+                    "parent_id": "a" * 16,
+                    "context.trace_id": "1" * 32,
+                    "name": "child",
+                    "start_time": timestamp,
+                    "end_time": timestamp,
+                },
+            ]
+        )
+
+        unique_df = uniquify_spans_dataframe(df)
+        spans = dataframe_to_spans(unique_df)
+
+        assert len({span["context"]["span_id"] for span in spans}) == 2
+        assert "a" * 16 not in {span["context"]["span_id"] for span in spans}
+        assert spans[1]["parent_id"] == spans[0]["context"]["span_id"]
+        assert list(unique_df.index) == [0, 1]
+
     @pytest.mark.parametrize("is_async", [True, False])
     async def test_batch_creation_and_retrieval(
         self,

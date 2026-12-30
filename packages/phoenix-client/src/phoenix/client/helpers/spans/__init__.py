@@ -203,13 +203,18 @@ def uniquify_spans_dataframe(
     # Add span IDs from index - check if index contains span IDs
     index_name = df.index.name  # pyright: ignore
     index_has_span_ids = False
-    if index_name is None or index_name == "span_id" or "span" in str(index_name).lower():  # pyright: ignore
-        # Assume index contains span IDs
+    if index_name is not None and (
+        index_name == "span_id" or "span" in str(index_name).lower()  # pyright: ignore
+    ):
+        # Assume index contains span IDs (a default RangeIndex does not)
         index_has_span_ids = True
         span_ids_to_map.update(str(idx) for idx in df.index if pd.notna(idx))  # pyright: ignore
 
     if "context.span_id" in df.columns:
         span_ids_to_map.update(str(sid) for sid in df["context.span_id"].dropna() if pd.notna(sid))  # pyright: ignore
+
+    if "span_id" in df.columns:
+        span_ids_to_map.update(str(sid) for sid in df["span_id"].dropna() if pd.notna(sid))  # pyright: ignore
 
     for old_span_id in span_ids_to_map:
         if old_span_id and old_span_id not in span_id_mapping:
@@ -222,6 +227,11 @@ def uniquify_spans_dataframe(
 
     if "context.span_id" in df.columns:
         df["context.span_id"] = df["context.span_id"].map(  # pyright: ignore
+            lambda x: span_id_mapping.get(str(x), x) if pd.notna(x) else x  # pyright: ignore
+        )
+
+    if "span_id" in df.columns:
+        df["span_id"] = df["span_id"].map(  # pyright: ignore
             lambda x: span_id_mapping.get(str(x), x) if pd.notna(x) else x  # pyright: ignore
         )
 
