@@ -17,8 +17,10 @@ from phoenix.server.api.events.event_payloads import (
     ParentReference,
     PromptVersionTagEvent,
     PromptVersionTagEventData,
+    WebhookTestEvent,
+    WebhookTestEventData,
 )
-from phoenix.server.api.events.event_types import EventResource, EventType
+from phoenix.server.api.events.event_types import EventAction, EventResource, EventType
 from phoenix.server.api.routers.v1.prompt_models import PromptVersionTag
 from phoenix.server.bearer_auth import PhoenixUser
 
@@ -81,15 +83,7 @@ class EventBus:
             actor=await get_actor(session, principal=principal),
             row=row,
         )
-        event_row_id = await session.scalar(
-            insert(models.Event)
-            .values(
-                event_type=event_type,
-                payload=event.model_dump(mode="json"),
-                created_at=timestamp,
-            )
-            .returning(models.Event.id)
-        )
+        event_row_id = await _insert_event(session, event=event)
         await session.execute(
             insert(models.Delivery),
             [
@@ -103,6 +97,42 @@ class EventBus:
                 for destination_id in destination_ids
             ],
         )
+
+
+async def publish_test_event(
+    session: AsyncSession, *, destination_id: int, principal: Optional[PhoenixUser]
+) -> models.Delivery:
+    """Publish a test event to one destination only, whichever event types it receives."""
+    dialect = SupportedSQLDialect(session.get_bind().dialect.name)
+    timestamp = await current_database_time(session, dialect)
+    event = WebhookTestEvent(
+        id=str(uuid4()),
+        type=EventType.WEBHOOK_TEST,
+        resource_type=EventResource.WEBHOOK,
+        action=EventAction.TEST,
+        timestamp=timestamp,
+        actor=await get_actor(session, principal=principal),
+        data=WebhookTestEventData(),
+    )
+    delivery = models.Delivery(
+        event_id=await _insert_event(session, event=event),
+        destination_id=destination_id,
+        next_attempt_at=timestamp,
+    )
+    session.add(delivery)
+    await session.flush()
+    return delivery
+
+
+async def _insert_event(session: AsyncSession, *, event: Event) -> int:
+    row = models.Event(
+        event_type=event.type,
+        payload=event.model_dump(mode="json"),
+        created_at=event.timestamp,
+    )
+    session.add(row)
+    await session.flush()
+    return row.id
 
 
 class _BuildPayload(Protocol):
@@ -150,3 +180,8 @@ async def _build_prompt_version_tag_payload(
 _PAYLOAD_BUILDERS: Mapping[EventResource, _BuildPayload] = {
     EventResource.PROMPT_VERSION_TAG: _build_prompt_version_tag_payload,
 }
+
+WEBHOOK_EVENT_TYPES: tuple[EventType, ...] = tuple(
+    event_type for event_type in EventType if event_type.resource in _PAYLOAD_BUILDERS
+)
+"""The event types a webhook may receive."""

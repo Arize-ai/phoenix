@@ -1,10 +1,15 @@
 import hashlib
 import hmac
 from base64 import b64decode, b64encode
+from secrets import token_bytes
 
 _SECRET_PREFIX = "whsec_"
 _MIN_KEY_BYTES = 24
 _MAX_KEY_BYTES = 64
+
+
+def generate_signing_secret() -> str:
+    return _SECRET_PREFIX + b64encode(token_bytes(32)).decode("ascii")
 
 
 def decode_signing_secret(secret: str) -> bytes:
