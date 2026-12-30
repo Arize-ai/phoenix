@@ -56,7 +56,11 @@ PHOENIX_API_KEY=your-api-key
 Explicit arguments and environment variables always win — the file never
 overrides anything already set. An environment variable that is empty after
 trimming counts as unset, so `export PHOENIX_API_KEY=` doesn't hide the file's
-value. Set `PHOENIX_DISCOVER_CONFIG=false` to disable
+value. When `api_key` or `headers` is passed to `register()` without `endpoint`
+and the endpoint comes from the file, those credentials go to the file's endpoint,
+and a one-time warning naming the file is logged; pass `endpoint` to pin it.
+`api_key` adds an `authorization` header on top of `PHOENIX_CLIENT_HEADERS`, so
+the other environment headers are still sent. Set `PHOENIX_DISCOVER_CONFIG=false` to disable
 discovery. Discovery is cached per working directory for the process lifetime;
 long-running processes (e.g. notebooks) can call
 `phoenix.otel.settings.clear_env_file_cache()` after creating or changing the
