@@ -302,6 +302,65 @@ class Projects:
         response = self._client.delete(url)
         response.raise_for_status()
 
+    def set_retention_policy(
+        self,
+        *,
+        project_id: Optional[str] = None,
+        project_name: Optional[str] = None,
+        policy_id: Optional[str],
+    ) -> v1.ProjectRetentionPolicyData:
+        """Assign a trace retention policy to a project, or reset it to the default.
+
+        This method only changes which existing retention policy the project points
+        at. It never creates, edits, or deletes a retention policy.
+
+        Args:
+            project_id (Optional[str]): The ID of the project to update.
+            project_name (Optional[str]): The name of the project to update.
+            policy_id (Optional[str]): The GlobalID of an existing retention policy to
+                assign, or ``None`` to reset the project to the default policy.
+
+        Returns:
+            The project's retention policy assignment. ``policy_id`` is ``None`` when
+            the project falls back to the default policy.
+
+        Raises:
+            httpx.HTTPError: If the request fails.
+            ValueError: If neither project_id nor project_name is provided, or if both
+                are provided.
+
+        Example::
+
+            from phoenix.client import Client
+            client = Client()
+
+            assignment = client.projects.set_retention_policy(
+                project_name="My Project",
+                policy_id="UHJvamVjdFRyYWNlUmV0ZW50aW9uUG9saWN5OjI=",
+            )
+            print(assignment["policy_id"])
+
+            # Reset the project to the default policy
+            client.projects.set_retention_policy(
+                project_name="My Project",
+                policy_id=None,
+            )
+        """  # noqa: E501
+        if not project_id and not project_name:
+            raise ValueError("Either project_id or project_name must be provided.")
+        if project_id and project_name:
+            raise ValueError("Only one of project_id or project_name can be provided.")
+        if project_name:
+            project_identifier = project_name
+        else:
+            assert project_id
+            project_identifier = project_id
+        url = f"v1/projects/{encode_path_param(project_identifier)}/retention"
+        json_ = v1.SetProjectRetentionPolicyRequestBody(policy_id=policy_id)
+        response = self._client.patch(url=url, json=json_)
+        response.raise_for_status()
+        return cast(v1.SetProjectRetentionPolicyResponseBody, response.json())["data"]
+
 
 class AsyncProjects:
     """Asynchronous client for interacting with the Projects API endpoints.
@@ -584,3 +643,62 @@ class AsyncProjects:
         url = f"v1/projects/{encode_path_param(project_identifier)}"
         response = await self._client.delete(url)
         response.raise_for_status()
+
+    async def set_retention_policy(
+        self,
+        *,
+        project_id: Optional[str] = None,
+        project_name: Optional[str] = None,
+        policy_id: Optional[str],
+    ) -> v1.ProjectRetentionPolicyData:
+        """Assign a trace retention policy to a project, or reset it to the default.
+
+        This method only changes which existing retention policy the project points
+        at. It never creates, edits, or deletes a retention policy.
+
+        Args:
+            project_id (Optional[str]): The ID of the project to update.
+            project_name (Optional[str]): The name of the project to update.
+            policy_id (Optional[str]): The GlobalID of an existing retention policy to
+                assign, or ``None`` to reset the project to the default policy.
+
+        Returns:
+            The project's retention policy assignment. ``policy_id`` is ``None`` when
+            the project falls back to the default policy.
+
+        Raises:
+            httpx.HTTPError: If the request fails.
+            ValueError: If neither project_id nor project_name is provided, or if both
+                are provided.
+
+        Example::
+
+            from phoenix.client import AsyncClient
+            async_client = AsyncClient()
+
+            assignment = await async_client.projects.set_retention_policy(
+                project_name="My Project",
+                policy_id="UHJvamVjdFRyYWNlUmV0ZW50aW9uUG9saWN5OjI=",
+            )
+            print(assignment["policy_id"])
+
+            # Reset the project to the default policy
+            await async_client.projects.set_retention_policy(
+                project_name="My Project",
+                policy_id=None,
+            )
+        """  # noqa: E501
+        if not project_id and not project_name:
+            raise ValueError("Either project_id or project_name must be provided.")
+        if project_id and project_name:
+            raise ValueError("Only one of project_id or project_name can be provided.")
+        if project_name:
+            project_identifier = project_name
+        else:
+            assert project_id
+            project_identifier = project_id
+        url = f"v1/projects/{encode_path_param(project_identifier)}/retention"
+        json_ = v1.SetProjectRetentionPolicyRequestBody(policy_id=policy_id)
+        response = await self._client.patch(url=url, json=json_)
+        response.raise_for_status()
+        return cast(v1.SetProjectRetentionPolicyResponseBody, response.json())["data"]
