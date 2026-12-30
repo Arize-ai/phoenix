@@ -424,9 +424,9 @@ class Evaluators:
         Args:
             name (str): A name unique among evaluators.
             prompt_version_id (str): The ID of the prompt version to run.
-            output_configs (Sequence[v1.CategoricalAnnotationConfigData]): The
-                categorical outputs the evaluator produces: at least one, each
-                with its own name. They are not checked against the prompt.
+            output_configs (Sequence[v1.CategoricalAnnotationConfigData]): One or
+                more uniquely named categorical outputs. For each output, the prompt
+                version must let the model call a function tool with the same name.
             description (Optional[str]): A description of the evaluator.
 
         Returns:
@@ -491,9 +491,9 @@ class Evaluators:
                 it.
             prompt_version_id (str): The ID of the prompt version to run. A
                 version of another prompt moves the evaluator to that prompt.
-            output_configs (Sequence[v1.CategoricalAnnotationConfigData]): The
-                categorical outputs the evaluator produces: at least one, each
-                with its own name. They are not checked against the prompt.
+            output_configs (Sequence[v1.CategoricalAnnotationConfigData]): One or
+                more uniquely named categorical outputs. For each output, the prompt
+                version must let the model call a function tool with the same name.
 
         Returns:
             The updated LLM evaluator definition.
@@ -996,9 +996,9 @@ class AsyncEvaluators:
         Args:
             name (str): A name unique among evaluators.
             prompt_version_id (str): The ID of the prompt version to run.
-            output_configs (Sequence[v1.CategoricalAnnotationConfigData]): The
-                categorical outputs the evaluator produces: at least one, each
-                with its own name. They are not checked against the prompt.
+            output_configs (Sequence[v1.CategoricalAnnotationConfigData]): One or
+                more uniquely named categorical outputs. For each output, the prompt
+                version must let the model call a function tool with the same name.
             description (Optional[str]): A description of the evaluator.
 
         Returns:
@@ -1063,9 +1063,9 @@ class AsyncEvaluators:
                 it.
             prompt_version_id (str): The ID of the prompt version to run. A
                 version of another prompt moves the evaluator to that prompt.
-            output_configs (Sequence[v1.CategoricalAnnotationConfigData]): The
-                categorical outputs the evaluator produces: at least one, each
-                with its own name. They are not checked against the prompt.
+            output_configs (Sequence[v1.CategoricalAnnotationConfigData]): One or
+                more uniquely named categorical outputs. For each output, the prompt
+                version must let the model call a function tool with the same name.
 
         Returns:
             The updated LLM evaluator definition.

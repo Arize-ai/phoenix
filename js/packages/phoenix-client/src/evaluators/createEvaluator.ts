@@ -30,6 +30,9 @@ export interface CreateEvaluatorParams extends ClientFn {
  * `problem.existing_id` names the evaluator holding the name. Bind the result
  * to a project or dataset afterwards by its `id`.
  *
+ * For LLM evaluators, define a function tool named after each output in the
+ * prompt version. Set `tool_choice` to allow calls to all of them.
+ *
  * @param params - The evaluator to create.
  * @param params.evaluator - The definition, discriminated by `type`.
  * @param params.client - An optional Phoenix client instance.
