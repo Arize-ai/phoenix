@@ -87,4 +87,25 @@ describe("settingsGeneralPageLoader", () => {
     });
     expect(names).toEqual(["AIProviders", "Sandboxes"]);
   });
+
+  it("fails each card without an unhandled rejection when the role doesn't load", async () => {
+    const environment = createMockEnvironment();
+    relay.environment = environment;
+    window.Config = { ...originalConfig, authenticationEnabled: true };
+    const unhandledReasons: unknown[] = [];
+    const recordReason = (reason: unknown) => {
+      unhandledReasons.push(reason);
+    };
+    process.on("unhandledRejection", recordReason);
+    try {
+      const { queryRefs } = settingsGeneralPageLoader();
+      environment.mock.rejectMostRecentOperation(new Error("offline"));
+      // Node reports unhandled rejections once the microtasks are done.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(unhandledReasons).toEqual([]);
+      await expect(queryRefs.providers).rejects.toThrow("offline");
+    } finally {
+      process.off("unhandledRejection", recordReason);
+    }
+  });
 });

@@ -79,14 +79,19 @@ export function settingsGeneralPageLoader() {
     query: GraphQLTaggedNode;
     isVisible: (access: OverviewAccess) => boolean;
     variables?: TQuery["variables"];
-  }): OverviewQueryRef<TQuery> =>
-    overviewAccess.then((access) =>
+  }): OverviewQueryRef<TQuery> => {
+    const queryRef = overviewAccess.then((access) =>
       isVisible(access)
         ? loadQuery<TQuery>(RelayEnvironment, query, variables, {
             fetchPolicy: "store-and-network",
           })
         : null
     );
+    // Nothing reads the promise of a hidden card, so its failure would count
+    // as an unhandled rejection. A visible card still gets the error.
+    queryRef.catch(() => {});
+    return queryRef;
+  };
 
   const isUsageVisible = ({ viewerAccess }: OverviewAccess) =>
     canViewUsage(viewerAccess);

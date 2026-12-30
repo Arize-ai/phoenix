@@ -1,4 +1,8 @@
-import { isDatabaseUsageHigh, rankTableSizes } from "../databaseSize";
+import {
+  isDatabaseUsageHigh,
+  isRetentionFillingDatabase,
+  rankTableSizes,
+} from "../databaseSize";
 
 describe("rankTableSizes", () => {
   it("orders tables by size, then name", () => {
@@ -71,4 +75,23 @@ describe("isDatabaseUsageHigh", () => {
       false
     );
   });
+});
+
+describe("isRetentionFillingDatabase", () => {
+  it.each([
+    { isRetentionInfinite: true, usedBytes: 95, isFilling: true },
+    { isRetentionInfinite: true, usedBytes: 50, isFilling: false },
+    { isRetentionInfinite: false, usedBytes: 95, isFilling: false },
+  ])(
+    "is $isFilling when retention is infinite $isRetentionInfinite and $usedBytes% is used",
+    ({ isRetentionInfinite, usedBytes, isFilling }) => {
+      expect(
+        isRetentionFillingDatabase({
+          isRetentionInfinite,
+          usedBytes,
+          capacityBytes: 100,
+        })
+      ).toBe(isFilling);
+    }
+  );
 });

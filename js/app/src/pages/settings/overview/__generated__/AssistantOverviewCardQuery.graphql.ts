@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<d017e6c888b549aec5b0736b32bb7dd8>>
+ * @generated SignedSource<<19d32eb87ee0217ad6abe600f7ec8b78>>
  * @lightSyntaxTransform
  */
 
@@ -16,6 +16,7 @@ export type AssistantOverviewCardQuery$data = {
     readonly edges: ReadonlyArray<{
       readonly node: {
         readonly id: string;
+        readonly name: string;
         readonly provider: string;
         readonly sdk: GenerativeModelSDK;
       };
@@ -107,6 +108,13 @@ var v0 = [
                 "alias": null,
                 "args": null,
                 "kind": "ScalarField",
+                "name": "name",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
                 "name": "provider",
                 "storageKey": null
               },
@@ -145,16 +153,16 @@ return {
     "selections": (v0/*:: as any*/)
   },
   "params": {
-    "cacheID": "8ebbd23e4122cf562ad9c9d3a3b65448",
+    "cacheID": "05f11c561ad61dcb6b38d02dedd469bd",
     "id": null,
     "metadata": {},
     "name": "AssistantOverviewCardQuery",
     "operationKind": "query",
-    "text": "query AssistantOverviewCardQuery {\n  modelProviders {\n    key\n    dependenciesInstalled\n    credentialsSet\n  }\n  generativeModelCustomProviders(first: 1000) {\n    edges {\n      node {\n        id\n        provider\n        sdk\n      }\n    }\n  }\n}\n"
+    "text": "query AssistantOverviewCardQuery {\n  modelProviders {\n    key\n    dependenciesInstalled\n    credentialsSet\n  }\n  generativeModelCustomProviders(first: 1000) {\n    edges {\n      node {\n        id\n        name\n        provider\n        sdk\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "8aef4dbe43f721bbd0be793d2d60a688";
+(node as any).hash = "2748c21b3f6aa9ebab59415e6ad3540b";
 
 export default node;

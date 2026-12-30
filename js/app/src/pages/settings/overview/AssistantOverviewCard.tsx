@@ -24,6 +24,7 @@ export const assistantOverviewCardGql = graphql`
       edges {
         node {
           id
+          name
           provider
           sdk
         }
@@ -89,7 +90,10 @@ function AssistantSummary({
         items={[
           {
             id: iconKey,
-            label: customProvider?.name ?? getProviderName(iconKey),
+            label:
+              savedCustomProvider?.name ??
+              customProvider?.name ??
+              getProviderName(iconKey),
             visual: <GenerativeProviderIcon provider={iconKey} />,
           },
         ]}

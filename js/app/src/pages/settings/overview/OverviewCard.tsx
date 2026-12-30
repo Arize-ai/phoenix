@@ -1,6 +1,7 @@
 import { css } from "@emotion/react";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
+import { useLocation } from "react-router";
 
 import {
   Icon,
@@ -184,12 +185,12 @@ function OverviewCardBody({ summary }: { summary: OverviewSummary }) {
           className="overview-card__value"
           size={isWord ? "M" : "L"}
           weight="heavy"
-          color={isDimmed ? "text-500" : "text-900"}
+          color={isDimmed ? "text-700" : "text-900"}
         >
           {value}
         </Text>
         {qualifier ? (
-          <Text className="overview-card__qualifier" size="XS" color="text-500">
+          <Text className="overview-card__qualifier" size="XS" color="text-700">
             {qualifier}
           </Text>
         ) : null}
@@ -273,6 +274,9 @@ export function OverviewCard({
   linkLabel,
   renderSummary,
 }: OverviewCardProps) {
+  // Opening the page again loads new queries without remounting its cards, so
+  // each navigation clears an error from the queries before.
+  const { key: navigationKey } = useLocation();
   return (
     <div className="overview-card" css={overviewCardCSS}>
       <div className="overview-card__header">
@@ -287,6 +291,7 @@ export function OverviewCard({
             )}
             // The body reads the same summary and reports the error.
             isExpectedError={() => true}
+            resetKey={navigationKey}
           >
             <Suspense
               fallback={<OverviewCardLinkText name={name} text={linkLabel} />}
@@ -302,7 +307,7 @@ export function OverviewCard({
           </ErrorBoundary>
         </Link>
       </div>
-      <ErrorBoundary fallback={FailedOverviewCardBody}>
+      <ErrorBoundary fallback={FailedOverviewCardBody} resetKey={navigationKey}>
         <Suspense fallback={<OverviewCardBodySkeleton name={name} />}>
           {renderSummary((summary) => (
             <OverviewCardBody summary={summary} />
