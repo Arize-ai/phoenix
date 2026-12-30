@@ -230,7 +230,7 @@ export function SubjectChip({
 export function getScopeDisplayLabel(scope: AccessPolicyScopeDisplay): string {
   switch (scope.kind) {
     case "allProjects":
-      return "All projects";
+      return "all projects";
     case "oneProject":
       return scope.projectName;
     case "conditions":
