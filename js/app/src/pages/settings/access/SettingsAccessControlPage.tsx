@@ -20,7 +20,7 @@ const pageCSS = css`
 `;
 
 const ACCESS_CONTROL_TABS = [
-  { id: "members", label: "Members" },
+  { id: "users", label: "Users" },
   { id: "policies", label: "Policies" },
 ] as const;
 
@@ -33,13 +33,13 @@ function isAccessControlTabId(
 }
 
 /**
- * Shell of the access control page: the Members and Policies tabs, each a
+ * Shell of the access control page: the Users and Policies tabs, each a
  * nested route under /settings/access.
  */
 export function SettingsAccessControlPage() {
   const tabParam = useMatch("/settings/access/:tab/*")?.params.tab;
   const navigate = useNavigate();
-  const selectedTab = isAccessControlTabId(tabParam) ? tabParam : "members";
+  const selectedTab = isAccessControlTabId(tabParam) ? tabParam : "users";
   const onSelectionChange = (key: Key) => {
     if (
       typeof key !== "string" ||

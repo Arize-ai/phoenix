@@ -1550,12 +1550,12 @@ export const appRouteObjects = createRoutesFromElements(
               agentRoute: {
                 label: "Access control",
                 description:
-                  "Manage who can see and change projects, across two tabs: Members (add or invite a user, change a user's role, reset a password, or delete a user) and Policies (see who can view or edit which projects, and grant a user, a role, or everyone access to one project or every project).",
+                  "Manage who can see and change projects, across two tabs: Users (add or invite a user, change a user's role, reset a password, or delete a user) and Policies (see who can view or edit which projects, and grant a user, a role, or everyone access to one project or every project).",
               },
             }}
           >
-            <Route index element={<Navigate to="members" replace />} />
-            <Route path="members" element={<SettingsUsersPage />}>
+            <Route index element={<Navigate to="users" replace />} />
+            <Route path="users" element={<SettingsUsersPage />}>
               <Route path=":userId" element={<UserDetailsDrawer />} />
             </Route>
             <Route path="policies" element={<SettingsAccessPoliciesPage />} />

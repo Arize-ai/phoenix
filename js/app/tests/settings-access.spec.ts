@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function expectAdminSettingsAreInaccessible({ page }: { page: Page }) {
-  for (const path of ["/settings/access/members", "/settings/api-keys"]) {
+  for (const path of ["/settings/access/users", "/settings/api-keys"]) {
     await page.goto(path);
     await page.waitForURL("**/settings/general");
   }

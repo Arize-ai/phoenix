@@ -92,7 +92,7 @@ const TABS = [
 ] as const satisfies readonly { id: string; label: string; icon: ReactNode }[];
 
 /**
- * Users now live under Access control > Members; old links still resolve.
+ * Users now live under Access control > Users; old links still resolve.
  */
 const LEGACY_USERS_TAB_ID = "users";
 
@@ -105,7 +105,7 @@ function isSettingsTabId(value: string | undefined): value is SettingsTabId {
 export function SettingsPage() {
   const navigate = useNavigate();
   const isLargeScreen = useMediaQuery(VERTICAL_TABS_MEDIA_QUERY);
-  // Matches nested routes (e.g. /settings/access/members/:userId) so the tab stays
+  // Matches nested routes (e.g. /settings/access/users/:userId) so the tab stays
   // selected while a child route like the user details drawer is open.
   const tab = useMatch("/settings/:tab/*")?.params.tab;
   const { pathname } = useLocation();
@@ -131,7 +131,7 @@ export function SettingsPage() {
       <Navigate
         to={pathname.replace(
           `/settings/${LEGACY_USERS_TAB_ID}`,
-          "/settings/access/members"
+          "/settings/access/users"
         )}
         replace
       />

@@ -75,7 +75,7 @@ async function renderSettingsPage(
 }
 
 describe("SettingsPage access control without authentication", () => {
-  it.each(["/settings/access/members", "/settings/api-keys"])(
+  it.each(["/settings/access/users", "/settings/api-keys"])(
     "redirects %s to general settings",
     async (initialEntry) => {
       await renderSettingsPage(initialEntry);
@@ -91,8 +91,8 @@ describe("SettingsPage access control without authentication", () => {
 
 describe("SettingsPage legacy users links", () => {
   it.each([
-    ["/settings/users", "/settings/access/members"],
-    ["/settings/users/user-1", "/settings/access/members/user-1"],
+    ["/settings/users", "/settings/access/users"],
+    ["/settings/users/user-1", "/settings/access/users/user-1"],
   ])("sends an admin from %s to %s", async (initialEntry, expectedPath) => {
     window.Config.authenticationEnabled = true;
     await renderSettingsPage(initialEntry, ADMIN_VIEWER_CONTEXT);

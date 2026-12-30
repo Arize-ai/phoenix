@@ -179,8 +179,8 @@ setup(
       newPassword: "admin123",
     });
     const userEmails = await getUserEmails({ page, baseURL });
-    await page.goto(`${baseURL}/settings/access/members`);
-    await page.waitForURL("**/settings/access/members");
+    await page.goto(`${baseURL}/settings/access/users`);
+    await page.waitForURL("**/settings/access/users");
 
     if (!userEmails.has("member@localhost.com")) {
       await page.getByRole("button", { name: "Add User" }).click();

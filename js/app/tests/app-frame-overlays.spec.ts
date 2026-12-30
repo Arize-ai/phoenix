@@ -282,7 +282,7 @@ test.describe("application frame overlays", () => {
   test("a drawer belongs to the page-content row and never crosses the rail", async ({
     page,
   }) => {
-    await page.goto("/settings/access/members");
+    await page.goto("/settings/access/users");
     const rail = await openAssistant(page);
     const collapseSideNavigation = page.getByRole("button", {
       name: "Collapse side navigation",
