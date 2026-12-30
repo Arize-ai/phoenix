@@ -497,6 +497,27 @@ def test_token_bucket_preserves_default_floor_for_typical_rates():
     assert bucket.minimum_rate == 0.1
 
 
+def test_token_bucket_default_floor_scales_for_initial_rates_below_point_eight_rps():
+    # The default floor is min(0.1, initial * rate_reduction_factor**3), so it
+    # also changes for initial rates between 0.1 and 0.8 RPS at the default
+    # factor: 0.5 RPS settles at 0.0625 RPS after repeated errors instead of
+    # stopping at the old 0.1 RPS floor, while 0.8 RPS keeps the 0.1 RPS floor.
+    boundary_bucket = AdaptiveTokenBucket(initial_per_second_request_rate=0.8)
+    assert isclose(boundary_bucket.minimum_rate, 0.1)
+
+    with warp_time(time.time()):
+        bucket = AdaptiveTokenBucket(
+            initial_per_second_request_rate=0.5,
+            rate_reduction_factor=0.5,
+            cooldown_seconds=0,
+        )
+        assert isclose(bucket.minimum_rate, 0.0625)
+        for _ in range(6):
+            bucket.on_rate_limit_error(request_start_time=time.time())
+
+    assert isclose(bucket.rate, 0.0625)
+
+
 def test_rate_limiter_reduces_slow_initial_rate():
     class _RateLimitError(Exception):
         pass
