@@ -1034,7 +1034,7 @@ jobs:
           # the repository afterwards, so there is no pyproject.toml for setup-uv
           # to read. Keep equal to the lower bound of [tool.uv] required-version in
           # pyproject.toml.
-          version: "0.13.7"
+          version: "0.14.0"
           python-version: "3.11"
       - name: Install arize-phoenix and database dependencies
         run: |
