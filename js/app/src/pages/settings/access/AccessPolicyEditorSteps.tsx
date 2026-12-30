@@ -31,7 +31,6 @@ import {
   accessSentencePartsCSS,
   formatRoleLabel,
   formatRoleName,
-  getScopeDisplayLabel,
   getSubjectDisplayLabel,
   SubjectChip,
   SubjectIcon,
@@ -45,7 +44,6 @@ import {
   describeIncludedPermissions,
   formatCount,
   getAccessVerb,
-  getAccessVerbPhrase,
   getAccessVerbRank,
   listUsersMatchingSubject,
 } from "./accessPolicyUtils";
@@ -1002,22 +1000,6 @@ const sentenceBoxCSS = css`
   background-color: var(--global-color-gray-75);
 `;
 
-export function getDraftSentenceText({
-  draft,
-  options,
-}: {
-  draft: AccessPolicyDraft;
-  options: AccessPolicyEditorOptions;
-}): string | null {
-  const subject = getDraftSubjectDisplay({ subject: draft.subject, options });
-  const permissionSet = getDraftPermissionSet({ draft, options });
-  if (subject == null || permissionSet == null) {
-    return null;
-  }
-  const scope = getDraftScopeDisplay({ scope: draft.scope, options });
-  return `${getSubjectDisplayLabel(subject)} can ${getAccessVerbPhrase(getAccessVerb(permissionSet.permissions))} ${getScopeDisplayLabel(scope)}`;
-}
-
 export function DraftSentence({
   draft,
   options,
@@ -1051,15 +1033,8 @@ export function ReviewStep({
       </div>
       <TextField value={draft.name} onChange={(name) => onChange({ name })}>
         <Label>Name</Label>
-        <Input
-          placeholder={
-            getDraftSentenceText({ draft, options }) ??
-            "For example: Engineers edit every project"
-          }
-        />
-        <Text slot="description">
-          Optional. Leave empty to use the sentence above.
-        </Text>
+        <Input />
+        <Text slot="description">Optional.</Text>
       </TextField>
       <TextField
         value={draft.description}
