@@ -11,12 +11,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^4.0.136",
+    "@ai-sdk/openai": "^4.0.144",
     "@arizeai/openinference-instrumentation-openai": "catalog:",
     "@arizeai/phoenix-client": "workspace:*",
     "@arizeai/phoenix-evals": "workspace:*",
     "@arizeai/phoenix-otel": "workspace:*",
-    "ai": "^7.1.7",
+    "ai": "^7.1.20",
     "openai": "catalog:"
   },
   "devDependencies": {
