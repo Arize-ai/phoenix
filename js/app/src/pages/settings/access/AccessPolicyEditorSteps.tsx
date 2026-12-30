@@ -1065,7 +1065,7 @@ export function ReviewStep({
         value={draft.description}
         onChange={(description) => onChange({ description })}
       >
-        <Label>Why does this access exist?</Label>
+        <Label>Description</Label>
         <TextArea placeholder="For example: Engineers debug production traces." />
         <Text slot="description">Optional.</Text>
       </TextField>
