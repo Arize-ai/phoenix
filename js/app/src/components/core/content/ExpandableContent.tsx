@@ -107,6 +107,16 @@ export interface ExpandableContentProps extends PropsWithChildren {
    * Use this with `isExpanded` for controlled mode.
    */
   onExpandedChange?: (isExpanded: boolean) => void;
+  /**
+   * Text of the button that expands the content. Also its accessible name, so
+   * it replaces the default "Expand" text and "Show more" label.
+   */
+  expandLabel?: string;
+  /**
+   * Text of the button that collapses grown content. Also its accessible name,
+   * so it replaces the default "Collapse" text and "Show less" label.
+   */
+  collapseLabel?: string;
 }
 
 export function ExpandableContent({
@@ -116,6 +126,8 @@ export function ExpandableContent({
   overlayBackgroundColor = "var(--global-background-color-default)",
   isExpanded: controlledExpanded,
   onExpandedChange,
+  expandLabel,
+  collapseLabel,
 }: ExpandableContentProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -166,10 +178,10 @@ export function ExpandableContent({
           className="expand-button button--reset"
           css={expandButtonCSS}
           onClick={() => setExpanded(true)}
-          aria-label="Show more"
+          aria-label={expandLabel ?? "Show more"}
           aria-expanded={false}
         >
-          <span>Expand</span>
+          <span>{expandLabel ?? "Expand"}</span>
           <Icon svg={<Icons.ChevronDownSmall />} />
         </button>
       )}
@@ -178,10 +190,10 @@ export function ExpandableContent({
           className="expand-button button--reset"
           css={[expandButtonCSS, collapseButtonCSS]}
           onClick={() => setExpanded(false)}
-          aria-label="Show less"
+          aria-label={collapseLabel ?? "Show less"}
           aria-expanded={true}
         >
-          <span>Collapse</span>
+          <span>{collapseLabel ?? "Collapse"}</span>
           <Icon svg={<Icons.ChevronUpSmall />} />
         </button>
       )}
