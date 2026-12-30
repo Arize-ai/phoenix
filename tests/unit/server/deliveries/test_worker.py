@@ -779,6 +779,31 @@ async def test_per_destination_limit_holds_while_another_destination_keeps_sendi
     assert len(slow_receiver.requests) == 2 * MAX_REQUESTS_IN_FLIGHT_PER_DESTINATION
 
 
+async def test_delivery_of_a_turned_off_destination_waits_until_it_is_turned_on(
+    db: DbSessionFactory,
+) -> None:
+    clock = _DatabaseClock()
+    destination_id = await _add_destination(db, enabled=False)
+    (delivery_id,) = await _add_deliveries(
+        db, destination_id=destination_id, next_attempt_at=clock.now
+    )
+    receiver = _Receiver(_respond(200))
+    worker = _worker(db, clock=clock, receiver=receiver)
+    await _send_due_deliveries(worker)
+    assert receiver.requests == []
+    assert await _get_delivery(db, delivery_id) == ("pending", 0, clock.now)
+
+    async with db() as session:
+        await session.execute(
+            sa.update(models.EventDestination)
+            .where(models.EventDestination.id == destination_id)
+            .values(enabled=True)
+        )
+    await _send_due_deliveries(worker)
+    assert len(receiver.requests) == 1
+    assert await _get_delivery(db, delivery_id) == ("delivered", 1, None)
+
+
 async def test_delivery_deleted_while_sending_is_dropped(db: DbSessionFactory) -> None:
     clock = _DatabaseClock()
     destination_id = await _add_destination(db)

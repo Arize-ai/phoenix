@@ -158,7 +158,13 @@ class DeliveryWorker(DaemonTask):
                     models.Delivery.destination_id,
                     models.Delivery.num_attempts,
                 )
-                .where(is_due, models.Delivery.destination_id.not_in(busy_destination_ids))
+                .where(
+                    is_due,
+                    models.Delivery.destination_id.in_(
+                        select(models.EventDestination.id).where(models.EventDestination.enabled)
+                    ),
+                    models.Delivery.destination_id.not_in(busy_destination_ids),
+                )
                 .order_by(models.Delivery.next_attempt_at, models.Delivery.id)
                 .limit(num_free)
             )
