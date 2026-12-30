@@ -1,3 +1,4 @@
+import { css } from "@emotion/react";
 import { flexRender, useTable } from "@tanstack/react-table";
 import { useMemo } from "react";
 import { graphql, readInlineData, usePaginationFragment } from "react-relay";
@@ -187,6 +188,12 @@ function getAppliesToText({
   return `${peopleText} · ${getProjectsText({ scope: row.scope, projectCount })}`;
 }
 
+const roomyRowsCSS = css`
+  tbody {
+    --global-table-cell-padding-y: var(--global-dimension-size-150);
+  }
+`;
+
 export function AccessPoliciesTable({
   query,
   users,
@@ -273,7 +280,7 @@ export function AccessPoliciesTable({
   const rows = table.getRowModel().rows;
 
   return (
-    <table css={tableCSS}>
+    <table css={[tableCSS, roomyRowsCSS]}>
       <thead>
         {table.getHeaderGroups().map((headerGroup) => (
           <tr key={headerGroup.id}>
