@@ -139,19 +139,16 @@ function TracingCard() {
     agentsConfig,
     observability,
   });
+  const emailQualifier = isEmailAttached ? "with email" : undefined;
+  const summary: OverviewSummary =
+    recordingText === "Off"
+      ? OFF_SUMMARY
+      : { value: recordingText, isWord: true, qualifier: emailQualifier };
   return (
     <AssistantTabCard
       tabId="tracing"
       icon={<Icons.Trace />}
-      summary={
-        recordingText === "Off"
-          ? OFF_SUMMARY
-          : {
-              value: recordingText,
-              isWord: true,
-              qualifier: isEmailAttached ? "with email" : undefined,
-            }
-      }
+      summary={summary}
     />
   );
 }
