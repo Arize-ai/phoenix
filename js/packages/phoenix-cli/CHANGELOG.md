@@ -1,5 +1,25 @@
 # @arizeai/phoenix-cli
 
+## 1.29.0
+
+### Minor Changes
+
+- b366d79: `px profile edit` now opens the editor with every supported profile field, set to `null` when the profile doesn't set it, and prints what each field is for before opening the editor. A profile made with a bare `px profile create <name>` no longer opens as `{}`. Fields left `null` are unset on save. OAuth tokens from `px auth login` are no longer shown in the editor and are kept on save, including tokens another `px` process refreshed while the editor was open. Changing or unsetting the profile's endpoint removes the tokens.
+
+### Patch Changes
+
+- 52596b1: Raise the `ai` dependency floor to 7.1.7.
+- 8f2f03f: Accept `OPENROUTER` for `pxi --provider`, so PXI can chat through OpenRouter.
+- 040ec91: Clarify that `px trace get` requires the full trace ID.
+- 5314b78: Fix `px trace get` dropping spans that fall on later pages. The command stopped paging as soon as a page contained a matching span, so a trace whose spans crossed a page boundary came back incomplete. It now filters on the server by trace ID and pages until the cursor is exhausted. `px trace get` no longer accepts a partial trace ID: pass the full trace ID.
+- Updated dependencies [9d85306]
+- Updated dependencies [8f2f03f]
+- Updated dependencies [040ec91]
+- Updated dependencies [0c17989]
+- Updated dependencies [9e6eb96]
+- Updated dependencies [7b780dd]
+  - @arizeai/phoenix-client@8.3.0
+
 ## 1.28.1
 
 ### Patch Changes

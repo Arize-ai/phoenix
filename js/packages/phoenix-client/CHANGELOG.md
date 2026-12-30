@@ -1,5 +1,23 @@
 # @arizeai/phoenix-client
 
+## 8.3.0
+
+### Minor Changes
+
+- 9e6eb96: Render `MUSTACHE` prompts with the `mustache` library so they match the Phoenix server. Dotted names such as `{{ input.query }}` now read nested values, so pass `{ input: { query: "hello" } }` instead of a flat `{ "input.query": "hello" }` key. Sections, inverted sections, and comments now render, a value that contains `{{...}}` is no longer rendered as a template, and partials render as empty strings. `{{{ name }}}` now inserts the value instead of staying literal text. A template reads only plain data: a class instance renders as its string, and getters and methods are never run. When a top-level variable that the template reads is missing from `variables`, including a flat dotted key or stray braces such as `{{"a": 1}}`, or a section is unclosed, `toSDK` throws `PromptTemplateFormatError` instead of leaving the tag in the text.
+
+### Patch Changes
+
+- 9d85306: Keep per-criterion annotations and the `DECISION` kind for decision-model evaluators in experiments. The helpers that recognise phoenix-evals evaluators assumed `kind === "LLM"`, so a `ClassificationEvaluator` backed by a decision model (which now reports `kind: "DECISION"`) was not recognised: a multi-criteria evaluator collapsed to a single annotation holding only the last criterion's answer, and the annotation was mislabelled. The criteria guard and the phoenix-evals LLM-evaluator guard now accept both `"LLM"` and `"DECISION"`, and the adapted evaluator carries the evaluator's own kind instead of hardcoding `"LLM"`, so each criterion is recorded under its own name with the correct annotator kind.
+- 8f2f03f: Add `OPENROUTER` to the built-in model provider enum in the generated REST API types. OpenRouter is now a first-class OpenAI-compatible provider, so the agent chat request body's provider selection accepts `"OPENROUTER"`.
+- 040ec91: Clarify how LLM evaluator outputs map to prompt tools in `createEvaluator` and `updateEvaluator`.
+- 0c17989: Document in the generated REST types that creating or patching an LLM evaluator needs a function tool named after each output config in its prompt version, and that a prompt without one is refused with 422.
+- 7b780dd: Add generated types for the experimental webhook events in the OpenAPI schema's `webhooks` section, such as `ProjectEvent`, `PromptVersionTagEvent` and `WebhookTestEvent`. Each event has `id`, `type`, `resource_type`, `action`, `timestamp`, an optional `actor` and `data`. `data` holds the object that changed under the key named by `resource_type`, using the same type as the matching REST API response, and references to its parents beside it.
+  
+  The `LocalUser` type no longer has a `password` field. The REST API never returned one, and now no response or webhook payload can carry a password.
+- Updated dependencies [52596b1]
+  - @arizeai/phoenix-otel@3.1.3
+
 ## 8.2.1
 
 ### Patch Changes
