@@ -99,7 +99,7 @@ export function NewAccessPolicyButton() {
         leadingVisual={<Icon svg={<Icons.Plus />} />}
         onPress={() => setIsOpen(true)}
       >
-        New policy
+        Add Policy
       </Button>
       {isOpen && (
         <Drawer

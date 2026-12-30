@@ -36,6 +36,10 @@ import { UserActionMenu } from "./UserActionMenu";
 import { UserRoleChangeDialog } from "./UserRoleChangeDialog";
 
 const USER_TABLE_ROW_HEIGHT = 55;
+/**
+ * Keeps the table's spare width out of the pinned actions column.
+ */
+const PINNED_COLUMN_WIDTH = "1%";
 const PAGE_SIZE = 50;
 
 const emailLinkCSS = css`
@@ -329,7 +333,10 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
                       minWidth: header.column.getSize(),
                       maxWidth: header.column.getSize(),
                       ...(header.column.getIsPinned()
-                        ? getCommonPinningStyles(header.column)
+                        ? {
+                            ...getCommonPinningStyles(header.column),
+                            width: PINNED_COLUMN_WIDTH,
+                          }
                         : {}),
                       zIndex: header.column.getIsPinned() ? 3 : undefined,
                     }}
@@ -390,7 +397,10 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
                         align={cell.column.columnDef.meta?.textAlign}
                         style={
                           cell.column.getIsPinned()
-                            ? getCommonPinningStyles(cell.column)
+                            ? {
+                                ...getCommonPinningStyles(cell.column),
+                                width: PINNED_COLUMN_WIDTH,
+                              }
                             : undefined
                         }
                         onClick={(event) => {
