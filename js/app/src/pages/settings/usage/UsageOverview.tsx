@@ -21,7 +21,6 @@ export function UsageOverview({
   defaultRetentionRuleText,
   isDefaultRetentionInfinite,
   numDefaultRetentionProjects,
-  hasMoreDefaultRetentionProjects,
 }: {
   numSpans: number;
   /** The spans ingested in the period before, to compare the two. */
@@ -35,10 +34,8 @@ export function UsageOverview({
   defaultRetentionRuleText: string;
   /** Whether the default policy keeps every trace. */
   isDefaultRetentionInfinite: boolean;
-  /** The number of projects counted on the default policy. */
+  /** The number of projects on the default policy. */
   numDefaultRetentionProjects: number;
-  /** Whether more projects are on the default policy than were counted. */
-  hasMoreDefaultRetentionProjects: boolean;
 }) {
   return (
     <UsageStatGroup>
@@ -51,7 +48,6 @@ export function UsageOverview({
       <DefaultRetentionStat
         ruleText={defaultRetentionRuleText}
         numProjects={numDefaultRetentionProjects}
-        hasMoreProjects={hasMoreDefaultRetentionProjects}
         isWarning={isRetentionFillingDatabase({
           isRetentionInfinite: isDefaultRetentionInfinite,
           usedBytes,

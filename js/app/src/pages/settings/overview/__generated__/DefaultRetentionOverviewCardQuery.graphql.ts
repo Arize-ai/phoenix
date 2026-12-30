@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<6fb1379aa795cd604593797e8f257716>>
+ * @generated SignedSource<<07e641cea98d8bfab5c8b5519b2c815f>>
  * @lightSyntaxTransform
  */
 
@@ -16,16 +16,7 @@ export type DefaultRetentionOverviewCardQuery$data = {
   }>;
   readonly defaultProjectTraceRetentionPolicy: {
     readonly id: string;
-    readonly projects: {
-      readonly edges: ReadonlyArray<{
-        readonly node: {
-          readonly id: string;
-        };
-      }>;
-      readonly pageInfo: {
-        readonly hasNextPage: boolean;
-      };
-    };
+    readonly projectCount: number;
     readonly rule: {
       readonly __typename: "TraceRetentionRuleMaxCount";
       readonly maxCount: number;
@@ -53,24 +44,17 @@ var v0 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "id",
+  "name": "maxCount",
   "storageKey": null
 },
 v1 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "maxCount",
-  "storageKey": null
-},
-v2 = {
-  "alias": null,
-  "args": null,
-  "kind": "ScalarField",
   "name": "maxDays",
   "storageKey": null
 },
-v3 = [
+v2 = [
   {
     "alias": null,
     "args": null,
@@ -104,7 +88,13 @@ v3 = [
     "name": "defaultProjectTraceRetentionPolicy",
     "plural": false,
     "selections": [
-      (v0/*:: as any*/),
+      {
+        "alias": null,
+        "args": null,
+        "kind": "ScalarField",
+        "name": "id",
+        "storageKey": null
+      },
       {
         "alias": null,
         "args": null,
@@ -123,7 +113,7 @@ v3 = [
           {
             "kind": "InlineFragment",
             "selections": [
-              (v1/*:: as any*/)
+              (v0/*:: as any*/)
             ],
             "type": "TraceRetentionRuleMaxCount",
             "abstractKey": null
@@ -131,7 +121,7 @@ v3 = [
           {
             "kind": "InlineFragment",
             "selections": [
-              (v2/*:: as any*/)
+              (v1/*:: as any*/)
             ],
             "type": "TraceRetentionRuleMaxDays",
             "abstractKey": null
@@ -139,8 +129,8 @@ v3 = [
           {
             "kind": "InlineFragment",
             "selections": [
-              (v2/*:: as any*/),
-              (v1/*:: as any*/)
+              (v1/*:: as any*/),
+              (v0/*:: as any*/)
             ],
             "type": "TraceRetentionRuleMaxDaysOrCount",
             "abstractKey": null
@@ -150,61 +140,10 @@ v3 = [
       },
       {
         "alias": null,
-        "args": [
-          {
-            "kind": "Literal",
-            "name": "first",
-            "value": 1000
-          }
-        ],
-        "concreteType": "ProjectConnection",
-        "kind": "LinkedField",
-        "name": "projects",
-        "plural": false,
-        "selections": [
-          {
-            "alias": null,
-            "args": null,
-            "concreteType": "PageInfo",
-            "kind": "LinkedField",
-            "name": "pageInfo",
-            "plural": false,
-            "selections": [
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "hasNextPage",
-                "storageKey": null
-              }
-            ],
-            "storageKey": null
-          },
-          {
-            "alias": null,
-            "args": null,
-            "concreteType": "ProjectEdge",
-            "kind": "LinkedField",
-            "name": "edges",
-            "plural": true,
-            "selections": [
-              {
-                "alias": null,
-                "args": null,
-                "concreteType": "Project",
-                "kind": "LinkedField",
-                "name": "node",
-                "plural": false,
-                "selections": [
-                  (v0/*:: as any*/)
-                ],
-                "storageKey": null
-              }
-            ],
-            "storageKey": null
-          }
-        ],
-        "storageKey": "projects(first:1000)"
+        "args": null,
+        "kind": "ScalarField",
+        "name": "projectCount",
+        "storageKey": null
       }
     ],
     "storageKey": null
@@ -216,7 +155,7 @@ return {
     "kind": "Fragment",
     "metadata": null,
     "name": "DefaultRetentionOverviewCardQuery",
-    "selections": (v3/*:: as any*/),
+    "selections": (v2/*:: as any*/),
     "type": "Query",
     "abstractKey": null
   },
@@ -225,19 +164,19 @@ return {
     "argumentDefinitions": [],
     "kind": "Operation",
     "name": "DefaultRetentionOverviewCardQuery",
-    "selections": (v3/*:: as any*/)
+    "selections": (v2/*:: as any*/)
   },
   "params": {
-    "cacheID": "37fd902c590c96b0000326c6a1640578",
+    "cacheID": "82ab565d87a473645adab3c0b66c06db",
     "id": null,
     "metadata": {},
     "name": "DefaultRetentionOverviewCardQuery",
     "operationKind": "query",
-    "text": "query DefaultRetentionOverviewCardQuery {\n  dbTableStats {\n    numBytes\n  }\n  dbStorageCapacityBytes\n  defaultProjectTraceRetentionPolicy {\n    id\n    rule {\n      __typename\n      ... on TraceRetentionRuleMaxCount {\n        maxCount\n      }\n      ... on TraceRetentionRuleMaxDays {\n        maxDays\n      }\n      ... on TraceRetentionRuleMaxDaysOrCount {\n        maxDays\n        maxCount\n      }\n    }\n    projects(first: 1000) {\n      pageInfo {\n        hasNextPage\n      }\n      edges {\n        node {\n          id\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query DefaultRetentionOverviewCardQuery {\n  dbTableStats {\n    numBytes\n  }\n  dbStorageCapacityBytes\n  defaultProjectTraceRetentionPolicy {\n    id\n    rule {\n      __typename\n      ... on TraceRetentionRuleMaxCount {\n        maxCount\n      }\n      ... on TraceRetentionRuleMaxDays {\n        maxDays\n      }\n      ... on TraceRetentionRuleMaxDaysOrCount {\n        maxDays\n        maxCount\n      }\n    }\n    projectCount\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "939073deae7df41258e240ae719e9c0a";
+(node as any).hash = "8f203261a5b4af14fb2817519e1164ac";
 
 export default node;

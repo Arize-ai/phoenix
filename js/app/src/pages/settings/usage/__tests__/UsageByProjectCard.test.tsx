@@ -19,6 +19,7 @@ import RetentionPolicyProjectsPatchMutationNode from "@phoenix/pages/settings/__
 import { RetentionPoliciesTable } from "@phoenix/pages/settings/RetentionPoliciesTable";
 
 import { UsageByProjectCard } from "../UsageByProjectCard";
+import { UsageStats } from "../UsageStats";
 import type { UsageByProjectCardTestQuery } from "./__generated__/UsageByProjectCardTestQuery.graphql";
 
 installTestMatchMedia();
@@ -50,6 +51,7 @@ const NEW_POLICY = {
 
 type MockPolicy = typeof DEFAULT_POLICY;
 
+const PERIOD_START = "2026-11-01T00:00:00Z";
 const OLD_TRACE_START_TIME = "2020-01-01T00:00:00Z";
 
 function makeProject({
@@ -86,6 +88,7 @@ function makePolicies(
       node: {
         __typename: "ProjectTraceRetentionPolicy",
         ...policy,
+        projectCount: projectIds.length,
         projects: {
           edges: projectIds.map((projectId) => ({
             node: makeProject({ id: projectId, policy }),
@@ -103,12 +106,22 @@ function UsageByProjectCardHarness() {
       @relay_test_operation {
         ...UsageByProjectCard_query @arguments(timeRange: $timeRange)
         ...RetentionPoliciesTable_policies
+        ...UsageStats_query
+          @arguments(
+            spanCountTimeRange: $timeRange
+            timeBinConfig: { scale: DAY }
+          )
       }
     `,
-    { timeRange: { start: "2026-11-01T00:00:00Z" } }
+    { timeRange: { start: PERIOD_START } }
   );
   return (
     <>
+      <UsageStats
+        query={data}
+        numDays={30}
+        currentStart={new Date(PERIOD_START)}
+      />
       <UsageByProjectCard query={data} numDays={30} />
       <RetentionPoliciesTable query={data} />
     </>
@@ -176,6 +189,12 @@ async function renderCard({
             { policy: DEFAULT_POLICY, projectIds: ["alpha"] },
             { policy: WEEKLY_POLICY, projectIds: ["beta"] },
           ]),
+          defaultProjectTraceRetentionPolicy: {
+            ...DEFAULT_POLICY,
+            projectCount: 1,
+          },
+          dbTableStats: [],
+          spanCountTimeSeries: { data: [] },
         }),
       })
     );
@@ -370,6 +389,7 @@ describe("UsageByProjectCard", () => {
         MockPayloadGenerator.generate(operation, {
           ProjectTraceRetentionPolicy: () => ({
             ...NEW_POLICY,
+            projectCount: 1,
             projects: makePolicies([
               { policy: NEW_POLICY, projectIds: ["alpha"] },
             ]).edges[0].node.projects,
@@ -389,10 +409,11 @@ describe("UsageByProjectCard", () => {
     expect(getProjectRow("alpha").textContent).not.toContain("Infinite");
   });
 
-  it("updates a row when a project leaves its policy for the default", async () => {
+  it("updates the row and the default policy's count when a project leaves its policy", async () => {
     const environment = createMockEnvironment();
     await renderCard({ environment });
     expect(getProjectRow("beta").textContent).toContain("Weekly");
+    expect(container.textContent).toContain("Applies to 1 project ");
 
     act(() => {
       commitMutation<RetentionPolicyProjectsPatchMutation>(environment, {
@@ -419,5 +440,6 @@ describe("UsageByProjectCard", () => {
       DEFAULT_RETENTION_POLICY_NAME
     );
     expect(getProjectRow("beta").textContent).toContain("Infinite");
+    expect(container.textContent).toContain("Applies to 2 projects ");
   });
 });

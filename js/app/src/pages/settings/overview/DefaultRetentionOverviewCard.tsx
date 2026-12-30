@@ -37,16 +37,7 @@ export const defaultRetentionOverviewCardGql = graphql`
           maxCount
         }
       }
-      projects(first: 1000) {
-        pageInfo {
-          hasNextPage
-        }
-        edges {
-          node {
-            id
-          }
-        }
-      }
+      projectCount
     }
   }
 `;
@@ -65,7 +56,7 @@ function DefaultRetentionSummary({
     query: defaultRetentionOverviewCardGql,
     queryRef,
   });
-  const { rule, projects } = data.defaultProjectTraceRetentionPolicy;
+  const { rule, projectCount } = data.defaultProjectTraceRetentionPolicy;
   const isFillingUp = isRetentionFillingDatabase({
     isRetentionInfinite: isRetentionRuleInfinite(rule),
     usedBytes: sumTableBytes(data.dbTableStats),
@@ -73,10 +64,7 @@ function DefaultRetentionSummary({
   });
   return children({
     value: createPolicyRuleSummaryText(rule),
-    qualifier: formatNumProjects({
-      numProjects: projects.edges.length,
-      hasMoreProjects: projects.pageInfo.hasNextPage,
-    }),
+    qualifier: formatNumProjects(projectCount),
     visual: isFillingUp ? (
       <Icon
         svg={<Icons.AlertTriangle />}

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<342678c6b826b6848d5f50fe5c3b767e>>
+ * @generated SignedSource<<d0a4547b2a91fd08774f94fd5f978a17>>
  * @lightSyntaxTransform
  */
 
@@ -13,6 +13,7 @@ export type RetentionPoliciesTable_retentionPolicy$data = {
   readonly cronExpression: string;
   readonly id: string;
   readonly name: string;
+  readonly projectCount: number;
   readonly projects: {
     readonly edges: ReadonlyArray<{
       readonly node: {
@@ -51,6 +52,6 @@ const node: ReaderInlineDataFragment = {
   "name": "RetentionPoliciesTable_retentionPolicy"
 };
 
-(node as any).hash = "725ffb24ded649bc85347fa6509947dc";
+(node as any).hash = "216c447c43482e84037b27e544d382cd";
 
 export default node;

@@ -48,6 +48,7 @@ const RETENTION_POLICY_FRAGMENT = graphql`
         maxCount
       }
     }
+    projectCount
     projects(first: 1000) {
       edges {
         node {
@@ -137,7 +138,8 @@ export const RetentionPoliciesTable = ({
         cell: ({ row }) => {
           const projects = row.original.projects.edges.map((edge) => edge.node);
           const visibleProjects = projects.slice(0, MAX_VISIBLE_PROJECTS);
-          const hiddenProjectsCount = projects.length - visibleProjects.length;
+          const hiddenProjectsCount =
+            row.original.projectCount - visibleProjects.length;
           if (projects.length === 0) {
             return (
               <Text size="S" color="text-700">
