@@ -19,21 +19,15 @@ export function UsageStats({
   query,
   numDays,
   currentStart,
-  hasPreviousPeriod = false,
-  policiesHref,
 }: {
   query: UsageStats_query$key;
   /** The number of days in the time range. */
   numDays: number;
-  /** The start of the time range; earlier bins count as the period before. */
-  currentStart: Date;
   /**
-   * Whether the span count series also covers the period before the time
-   * range, to compare the two.
+   * The start of the time range. The span count series also covers the period
+   * before it, to compare the two.
    */
-  hasPreviousPeriod?: boolean;
-  /** Where to manage retention policies. */
-  policiesHref?: string;
+  currentStart: Date;
 }) {
   const data = useFragment<UsageStats_query$key>(
     graphql`
@@ -85,7 +79,7 @@ export function UsageStats({
     `,
     query
   );
-  const { dailySpans, numSpans, numSpansBefore } = useMemo(
+  const { numSpans, numSpansBefore } = useMemo(
     () =>
       summarizeSpanVolume({
         data: data.spanCountTimeSeries.data,
@@ -96,9 +90,8 @@ export function UsageStats({
   const defaultPolicy = data.defaultProjectTraceRetentionPolicy;
   return (
     <UsageOverview
-      dailySpans={dailySpans}
       numSpans={numSpans}
-      numSpansBefore={hasPreviousPeriod ? numSpansBefore : undefined}
+      numSpansBefore={numSpansBefore}
       numDays={numDays}
       usedBytes={sumTableBytes(data.dbTableStats)}
       capacityBytes={data.dbStorageCapacityBytes ?? null}
@@ -108,7 +101,6 @@ export function UsageStats({
       hasMoreDefaultRetentionProjects={
         defaultPolicy.projects.pageInfo.hasNextPage
       }
-      policiesHref={policiesHref}
     />
   );
 }

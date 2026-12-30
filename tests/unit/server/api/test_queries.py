@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import delete, insert
+from sqlalchemy import delete, insert, select
 from strawberry.relay import GlobalID
 
 from phoenix.config import PLAYGROUND_PROJECT_NAME
@@ -28,6 +28,7 @@ from phoenix.db.types.prompts import (
     PromptTemplateFormat,
     PromptTemplateType,
 )
+from phoenix.server.api.auth import MSG_ADMIN_ONLY
 from phoenix.server.api.dataloaders import (
     project_evaluator_queues as project_evaluator_queues_module,
 )
@@ -3593,6 +3594,67 @@ _APPLY_CHAT_TEMPLATE_QUERY = """
     }
   }
 """
+
+
+class TestUserCount:
+    async def test_counts_every_user_except_the_system_user(
+        self,
+        app: FastAPI,
+        db: DbSessionFactory,
+    ) -> None:
+        async with db() as session:
+            role_ids = {
+                name: role_id
+                for name, role_id in await session.execute(
+                    select(models.UserRole.name, models.UserRole.id)
+                )
+            }
+            for role in ("SYSTEM", "ADMIN", "MEMBER", "VIEWER"):
+                session.add(
+                    models.LocalUser(
+                        email=f"{role.lower()}@example.com",
+                        username=f"new-{role.lower()}",
+                        user_role_id=role_ids[role],
+                        reset_password=False,
+                        password_hash=b"hash",
+                        password_salt=b"salt",
+                    )
+                )
+
+        result = await app.state.graphql_schema.execute(
+            "query { userCount users(first: 100) { edges { node { username } } } }",
+            context_value=SimpleNamespace(auth_enabled=True, user=_phoenix_user("ADMIN"), db=db),
+        )
+
+        assert not result.errors
+        assert result.data is not None
+        usernames = [edge["node"]["username"] for edge in result.data["users"]["edges"]]
+        assert "new-system" not in usernames
+        assert {"new-admin", "new-member", "new-viewer"} <= set(usernames)
+        assert result.data["userCount"] == len(usernames)
+
+    @pytest.mark.parametrize(
+        "auth_enabled, role",
+        [
+            pytest.param(True, "VIEWER", id="viewer"),
+            pytest.param(True, "MEMBER", id="member"),
+            pytest.param(False, None, id="authentication-disabled"),
+        ],
+    )
+    async def test_only_an_admin_reads_the_count(
+        self,
+        app: FastAPI,
+        db: DbSessionFactory,
+        auth_enabled: bool,
+        role: Optional[UserRoleName],
+    ) -> None:
+        user = _phoenix_user(role) if role is not None else None
+        result = await app.state.graphql_schema.execute(
+            "query { userCount }",
+            context_value=SimpleNamespace(auth_enabled=auth_enabled, user=user, db=db),
+        )
+        assert [error.message for error in result.errors or []] == [MSG_ADMIN_ONLY]
+        assert result.data is None
 
 
 def _phoenix_user(role: UserRoleName) -> PhoenixUser:

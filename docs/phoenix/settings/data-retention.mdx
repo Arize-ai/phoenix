@@ -126,7 +126,7 @@ The **Settings → Usage & Retention** tab shows how much data Phoenix receives 
 * **Database by table** - the space that each table uses, including its indexes, and its share of the space used. The largest tables are listed by name, and the others are summed in one row. This card shows only on PostgreSQL. SQLite reports only the total size.
 * **Projects** - the spans of each project in the selected period, its share of all spans, its retention policy and its oldest trace. To assign a policy to a project, select it in the project's row. To create a policy for the project, select **New policy** in the same menu. If the policy can delete traces that the project has now, Phoenix asks you to confirm.
 
-The **Usage** card on the **General** tab shows the database size, the spans of the last 30 days and the default retention policy.
+The **Usage** section on the **General** tab shows the database size, the spans of the last 30 days and the default retention policy.
 
 If authentication is enabled, only admins see usage. Members and viewers see the retention policies on the **Usage & Retention** tab, but not the usage cards. The GraphQL API also refuses the usage fields to them.
 

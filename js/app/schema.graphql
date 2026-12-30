@@ -6257,6 +6257,7 @@ type Query {
   getDatasetExampleByExternalId(datasetId: ID!, externalId: String!): DatasetExample
   applyChatTemplate(template: PromptChatTemplateInput!, templateOptions: PromptTemplateOptions!, inputMapping: EvaluatorInputMappingInput = null): PromptChatTemplate!
   projectCount: Int!
+  userCount: Int!
   datasetCount: Int!
   decisionCount: Int!
   promptCount: Int!

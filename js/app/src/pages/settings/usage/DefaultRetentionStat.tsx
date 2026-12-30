@@ -1,6 +1,6 @@
-import { Icon, Icons, Link, Text } from "@phoenix/components";
-import { formatInt } from "@phoenix/utils/numberFormatUtils";
+import { Icon, Icons, Text } from "@phoenix/components";
 
+import { formatNumProjects } from "./formatNumProjects";
 import { UsageStat } from "./UsageStat";
 
 /**
@@ -13,7 +13,6 @@ export function DefaultRetentionStat({
   numProjects,
   hasMoreProjects,
   isWarning,
-  policiesHref,
 }: {
   /** A summary of the default policy's rule, e.g. "30 days" or "Infinite". */
   ruleText: string;
@@ -22,12 +21,7 @@ export function DefaultRetentionStat({
   /** Whether more projects are on the default policy than were counted. */
   hasMoreProjects: boolean;
   isWarning: boolean;
-  /** Where to manage retention policies. Without it, no link is shown. */
-  policiesHref?: string;
 }) {
-  const numProjectsText = `${formatInt(numProjects)}${hasMoreProjects ? "+" : ""}`;
-  const projectsNoun =
-    numProjects === 1 && !hasMoreProjects ? "project" : "projects";
   return (
     <UsageStat
       label="Default retention"
@@ -39,13 +33,7 @@ export function DefaultRetentionStat({
       value={ruleText}
     >
       <Text size="XS" color="text-700">
-        {`Applies to ${numProjectsText} ${projectsNoun} without their own policy.`}
-        {policiesHref && (
-          <>
-            {" "}
-            <Link to={policiesHref}>Manage policies</Link>
-          </>
-        )}
+        {`Applies to ${formatNumProjects({ numProjects, hasMoreProjects })} without their own policy.`}
       </Text>
     </UsageStat>
   );

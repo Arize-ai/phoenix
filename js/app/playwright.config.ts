@@ -26,6 +26,8 @@ const baseURL =
 const appFrameSpecs = [
   "**/app-frame-overlays.spec.ts",
   "**/overlay-audit.spec.ts",
+  // Not an overlay contract, but its cards exist only with the assistant on.
+  "**/settings-assistant-overview.spec.ts",
 ];
 const appFramePort = basePort + 1;
 const appFrameGrpcPort = Number(process.env.PHOENIX_GRPC_PORT ?? "4317") + 1;
