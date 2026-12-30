@@ -156,7 +156,7 @@ export function UserDetailsDrawer() {
   return (
     <Drawer
       isOpen
-      onClose={() => navigate("/settings/users")}
+      onClose={() => navigate("/settings/access/members")}
       defaultSize={defaultSize}
       minSize={DRAWER_DEFAULT_MIN_SIZE}
       onResize={onSizeChange}

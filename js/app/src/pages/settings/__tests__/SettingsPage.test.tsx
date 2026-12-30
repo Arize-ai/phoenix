@@ -4,6 +4,10 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { vi } from "vitest";
 
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
+import {
+  ViewerContext,
+  type ViewerContextType,
+} from "@phoenix/contexts/ViewerContext";
 
 import { SettingsPage } from "../SettingsPage";
 
@@ -35,24 +39,43 @@ function CurrentSettingsRoute() {
   return <output>{pathname}</output>;
 }
 
-async function renderSettingsPage(initialEntry: string) {
+const ADMIN_VIEWER_CONTEXT = {
+  viewer: { role: { name: "ADMIN" } } as ViewerContextType["viewer"],
+  refetchViewer: () => {},
+};
+
+async function renderSettingsPage(
+  initialEntry: string,
+  viewerContext: ViewerContextType = { viewer: null, refetchViewer: () => {} }
+) {
   await act(async () => {
     root.render(
-      <MemoryRouter initialEntries={[initialEntry]}>
-        <Routes>
-          <Route path="/settings" element={<SettingsPage />}>
-            <Route path="general" element={<CurrentSettingsRoute />} />
-            <Route path="users" element={<div>Users page</div>} />
-            <Route path="api-keys" element={<div>API Keys page</div>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
+      <ViewerContext.Provider value={viewerContext}>
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <Routes>
+            <Route path="/settings" element={<SettingsPage />}>
+              <Route path="general" element={<CurrentSettingsRoute />} />
+              <Route
+                path="access/*"
+                element={
+                  <>
+                    <div>Access control page</div>
+                    <CurrentSettingsRoute />
+                  </>
+                }
+              />
+              <Route path="users/*" element={null} />
+              <Route path="api-keys" element={<div>API Keys page</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </ViewerContext.Provider>
     );
   });
 }
 
 describe("SettingsPage access control without authentication", () => {
-  it.each(["/settings/users", "/settings/api-keys"])(
+  it.each(["/settings/access/members", "/settings/api-keys"])(
     "redirects %s to general settings",
     async (initialEntry) => {
       await renderSettingsPage(initialEntry);
@@ -60,8 +83,20 @@ describe("SettingsPage access control without authentication", () => {
       expect(container.querySelector("output")?.textContent).toBe(
         "/settings/general"
       );
-      expect(container.textContent).not.toContain("Users page");
+      expect(container.textContent).not.toContain("Access control page");
       expect(container.textContent).not.toContain("API Keys page");
     }
   );
+});
+
+describe("SettingsPage legacy users links", () => {
+  it.each([
+    ["/settings/users", "/settings/access/members"],
+    ["/settings/users/user-1", "/settings/access/members/user-1"],
+  ])("sends an admin from %s to %s", async (initialEntry, expectedPath) => {
+    window.Config.authenticationEnabled = true;
+    await renderSettingsPage(initialEntry, ADMIN_VIEWER_CONTEXT);
+
+    expect(container.querySelector("output")?.textContent).toBe(expectedPath);
+  });
 });

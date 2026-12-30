@@ -1,17 +1,17 @@
 import { useMemo, useState } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 
-import { Card, DebouncedSearch, Flex, Text, View } from "@phoenix/components";
+import { Card, DebouncedSearch, View } from "@phoenix/components";
 
-import type { SettingsAccessPageQuery } from "./__generated__/SettingsAccessPageQuery.graphql";
+import type { SettingsAccessPoliciesPageQuery } from "./__generated__/SettingsAccessPoliciesPageQuery.graphql";
 import { AccessPoliciesTable } from "./AccessPoliciesTable";
 import { NewAccessPolicyButton } from "./AccessPolicyEditorDrawer";
 
-export function SettingsAccessPage() {
+export function SettingsAccessPoliciesPage() {
   const [searchText, setSearchText] = useState("");
-  const data = useLazyLoadQuery<SettingsAccessPageQuery>(
+  const data = useLazyLoadQuery<SettingsAccessPoliciesPageQuery>(
     graphql`
-      query SettingsAccessPageQuery {
+      query SettingsAccessPoliciesPageQuery {
         ...AccessPoliciesTable_accessPolicies
         users(first: 1000) {
           edges {
@@ -45,19 +45,12 @@ export function SettingsAccessPage() {
         borderBottomWidth="thin"
         borderBottomColor="default"
       >
-        <Flex direction="column" gap="size-150">
-          <Text size="S" color="text-700">
-            Each policy lets someone view, edit or manage a set of projects.
-            Policies only add access. If no policy matches, the project is
-            hidden.
-          </Text>
-          <DebouncedSearch
-            aria-label="Search policies"
-            placeholder="Search by name, person or role"
-            onChange={setSearchText}
-            defaultValue={searchText}
-          />
-        </Flex>
+        <DebouncedSearch
+          aria-label="Search policies"
+          placeholder="Search by name, person or role"
+          onChange={setSearchText}
+          defaultValue={searchText}
+        />
       </View>
       <AccessPoliciesTable
         query={data}

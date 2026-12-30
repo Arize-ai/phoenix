@@ -161,7 +161,7 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
                 profilePictureUrl={row.original.profilePictureUrl}
                 size={20}
               />
-              <Link to={`/settings/users/${row.original.id}`}>
+              <Link to={`/settings/access/members/${row.original.id}`}>
                 <Truncate maxWidth="100%">{row.original.username}</Truncate>
               </Link>
               {row.original.email && (
@@ -379,7 +379,9 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
                   key={row.id}
                   css={userTableRowCSS}
                   data-selected={isSelected}
-                  onClick={() => navigate(`/settings/users/${row.original.id}`)}
+                  onClick={() =>
+                    navigate(`/settings/access/members/${row.original.id}`)
+                  }
                 >
                   {row.getVisibleCells().map((cell) => {
                     return (

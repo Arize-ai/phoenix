@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<d087b8c93f3b845746a244306471029b>>
+ * @generated SignedSource<<19479f4a69cb48df16de2662dcd7e998>>
  * @lightSyntaxTransform
  */
 
@@ -9,8 +9,8 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
-export type SettingsAccessPageQuery$variables = Record<PropertyKey, never>;
-export type SettingsAccessPageQuery$data = {
+export type SettingsAccessPoliciesPageQuery$variables = Record<PropertyKey, never>;
+export type SettingsAccessPoliciesPageQuery$data = {
   readonly projectCount: number;
   readonly users: {
     readonly edges: ReadonlyArray<{
@@ -24,9 +24,9 @@ export type SettingsAccessPageQuery$data = {
   };
   readonly " $fragmentSpreads": FragmentRefs<"AccessPoliciesTable_accessPolicies">;
 };
-export type SettingsAccessPageQuery = {
-  response: SettingsAccessPageQuery$data;
-  variables: SettingsAccessPageQuery$variables;
+export type SettingsAccessPoliciesPageQuery = {
+  response: SettingsAccessPoliciesPageQuery$data;
+  variables: SettingsAccessPoliciesPageQuery$variables;
 };
 
 const node: ConcreteRequest = (function(){
@@ -121,7 +121,7 @@ return {
     "argumentDefinitions": [],
     "kind": "Fragment",
     "metadata": null,
-    "name": "SettingsAccessPageQuery",
+    "name": "SettingsAccessPoliciesPageQuery",
     "selections": [
       {
         "args": null,
@@ -138,7 +138,7 @@ return {
   "operation": {
     "argumentDefinitions": [],
     "kind": "Operation",
-    "name": "SettingsAccessPageQuery",
+    "name": "SettingsAccessPoliciesPageQuery",
     "selections": [
       {
         "alias": null,
@@ -345,16 +345,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "6596b69b3ea05f3827286c900a314743",
+    "cacheID": "7146d0c33dfbbb541b69a1d212ae6d1d",
     "id": null,
     "metadata": {},
-    "name": "SettingsAccessPageQuery",
+    "name": "SettingsAccessPoliciesPageQuery",
     "operationKind": "query",
-    "text": "query SettingsAccessPageQuery {\n  ...AccessPoliciesTable_accessPolicies\n  users(first: 1000) {\n    edges {\n      node {\n        id\n        role {\n          id\n        }\n      }\n    }\n  }\n  projectCount\n}\n\nfragment AccessPoliciesTable_accessPolicies on Query {\n  accessPolicies(first: 1000) {\n    edges {\n      node {\n        ...AccessPoliciesTable_accessPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  description\n  subject {\n    __typename\n    ... on User {\n      id\n      username\n      profilePictureUrl\n    }\n    ... on UserRole {\n      id\n      name\n    }\n    ... on UserGroup {\n      id\n      groupKey\n      displayName\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    name\n    permissions\n    id\n  }\n  project {\n    id\n    name\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
+    "text": "query SettingsAccessPoliciesPageQuery {\n  ...AccessPoliciesTable_accessPolicies\n  users(first: 1000) {\n    edges {\n      node {\n        id\n        role {\n          id\n        }\n      }\n    }\n  }\n  projectCount\n}\n\nfragment AccessPoliciesTable_accessPolicies on Query {\n  accessPolicies(first: 1000) {\n    edges {\n      node {\n        ...AccessPoliciesTable_accessPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  description\n  subject {\n    __typename\n    ... on User {\n      id\n      username\n      profilePictureUrl\n    }\n    ... on UserRole {\n      id\n      name\n    }\n    ... on UserGroup {\n      id\n      groupKey\n      displayName\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    name\n    permissions\n    id\n  }\n  project {\n    id\n    name\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "42a505a473de6907b7048e47cb386d0c";
+(node as any).hash = "e0570d3e7374c5e5cd8e71524877b501";
 
 export default node;

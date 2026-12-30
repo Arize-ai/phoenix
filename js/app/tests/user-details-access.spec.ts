@@ -20,7 +20,7 @@ async function getMemberDetailsPath(browser: Browser) {
   const page = await context.newPage();
 
   try {
-    await page.goto("/settings/users");
+    await page.goto("/settings/access/members");
     const href = await page
       .getByRole("link", { name: "member", exact: true })
       .getAttribute("href");
@@ -32,7 +32,7 @@ async function getMemberDetailsPath(browser: Browser) {
 }
 
 test("admin can view user details from settings", async ({ page }) => {
-  await page.goto("/settings/users");
+  await page.goto("/settings/access/members");
   await page.getByRole("link", { name: "member", exact: true }).click();
 
   const dialog = page.getByRole("dialog", { name: "User details for member" });
@@ -51,7 +51,7 @@ for (const { role, storageState } of NON_ADMIN_STORAGE_STATES) {
     const page = await context.newPage();
 
     try {
-      await page.goto("/settings/users");
+      await page.goto("/settings/access/members");
       await expect(
         page.getByRole("heading", { name: "Users" })
       ).not.toBeVisible();

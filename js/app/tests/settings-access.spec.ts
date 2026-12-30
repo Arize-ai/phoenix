@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function expectAdminSettingsAreInaccessible({ page }: { page: Page }) {
-  for (const path of ["/settings/users", "/settings/api-keys"]) {
+  for (const path of ["/settings/access/members", "/settings/api-keys"]) {
     await page.goto(path);
     await page.waitForURL("**/settings/general");
   }
@@ -9,7 +9,9 @@ async function expectAdminSettingsAreInaccessible({ page }: { page: Page }) {
   // Anchor on a tab that is visible to everyone so the negative assertions
   // below can't pass vacuously on a blank or crashed page.
   await expect(page.getByRole("tab", { name: "General" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Users" })).not.toBeVisible();
+  await expect(
+    page.getByRole("tab", { name: "Access control" })
+  ).not.toBeVisible();
   await expect(page.getByRole("tab", { name: "API Keys" })).not.toBeVisible();
 }
 

@@ -72,7 +72,8 @@ import {
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTracePage";
 import { PromptsLayout } from "@phoenix/pages/prompts/PromptsLayout";
 import { RootLayout } from "@phoenix/pages/RootLayout";
-import { SettingsAccessPage } from "@phoenix/pages/settings/access/SettingsAccessPage";
+import { SettingsAccessControlPage } from "@phoenix/pages/settings/access/SettingsAccessControlPage";
+import { SettingsAccessPoliciesPage } from "@phoenix/pages/settings/access/SettingsAccessPoliciesPage";
 import { BuiltInProviderDetailsDrawer } from "@phoenix/pages/settings/BuiltInProviderDetailsDrawer";
 import { CustomProviderDetailsDrawer } from "@phoenix/pages/settings/CustomProviderDetailsDrawer";
 import { settingsPromptsPageLoader } from "@phoenix/pages/settings/prompts/settingsPromptsPageLoader";
@@ -1540,32 +1541,25 @@ export const appRouteObjects = createRoutesFromElements(
               },
             }}
           />
-          <Route
-            path="users"
-            element={<SettingsUsersPage />}
-            handle={{
-              crumb: () => "Users",
-              agentRoute: {
-                label: "Users",
-                description:
-                  "Manage users and members: add or invite a user, change a user's role, reset a password, or delete a user.",
-              },
-            }}
-          >
-            <Route path=":userId" element={<UserDetailsDrawer />} />
-          </Route>
+          <Route path="users/*" element={null} />
           <Route
             path="access"
-            element={<SettingsAccessPage />}
+            element={<SettingsAccessControlPage />}
             handle={{
               crumb: () => "Access control",
               agentRoute: {
                 label: "Access control",
                 description:
-                  "Manage access policies: see who can read or edit which projects, and grant a user, a role, or everyone access to one project or every project.",
+                  "Manage who can see and change projects, across two tabs: Members (add or invite a user, change a user's role, reset a password, or delete a user) and Policies (see who can view or edit which projects, and grant a user, a role, or everyone access to one project or every project).",
               },
             }}
-          />
+          >
+            <Route index element={<Navigate to="members" replace />} />
+            <Route path="members" element={<SettingsUsersPage />}>
+              <Route path=":userId" element={<UserDetailsDrawer />} />
+            </Route>
+            <Route path="policies" element={<SettingsAccessPoliciesPage />} />
+          </Route>
           <Route
             path="api-keys"
             element={<SettingsAPIKeysPage />}
