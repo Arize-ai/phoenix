@@ -59,7 +59,6 @@ services:
     environment:
       - PHOENIX_SQL_DATABASE_URL=postgresql://postgres:postgres@db:5433/postgres
       - PHOENIX_ENABLE_PROMETHEUS=true
-      - PHOENIX_LOG_LEVEL=DEBUG
       - PHOENIX_HOST_ROOT_PATH=/phoenix
       - PHOENIX_ROOT_URL=http://localhost:18273/phoenix
       - PYTHONDONTWRITEBYTECODE=1
@@ -207,6 +206,7 @@ services:
       - "5433:5433"
     volumes:
       - dev_database_data:/var/lib/postgresql/data
+      - ../postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d postgres -p 5433"]
       interval: 30s
