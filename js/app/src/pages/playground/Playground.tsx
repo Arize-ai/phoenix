@@ -751,6 +751,7 @@ function PlaygroundContent() {
           >
             <PageHeader
               title="Playground"
+              subTitle={<PlaygroundSessionUsage />}
               extra={
                 <Flex direction="row" gap="size-100" alignItems="center">
                   {mode === "task" ? (
@@ -760,7 +761,6 @@ function PlaygroundContent() {
                   {layoutPresetMenu}
                   <PlaygroundCredentialsDropdown />
                   <PlaygroundConfigButton />
-                  <PlaygroundSessionUsage />
                   <PlaygroundRunButton />
                 </Flex>
               }
