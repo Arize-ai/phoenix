@@ -143,6 +143,8 @@ from phoenix.server.api.types.pagination import (
     CursorString,
     connection_from_cursors_and_nodes,
     connection_from_list,
+    connection_from_list_slice,
+    get_offset_with_default,
 )
 from phoenix.server.api.types.PlaygroundModel import PlaygroundModel
 from phoenix.server.api.types.Project import (
@@ -526,17 +528,25 @@ class Query:
             first=first,
             after=after if isinstance(after, CursorString) else None,
         )
+        offset = get_offset_with_default(args.after, -1) + 1
         stmt = (
             select(models.User)
             .join(models.UserRole)
             .where(models.UserRole.name != "SYSTEM")
-            .order_by(models.User.email)
+            # LDAP users can have no email, so email alone does not give a stable page order
+            .order_by(models.User.email, models.User.id)
             .options(joinedload(models.User.role))
+            .offset(offset)
+            .limit(first + 1)  # one extra row tells whether there is a next page
         )
         async with info.context.db.read() as session:
-            users = await session.stream_scalars(stmt)
-            data = [User(id=user.id, db_record=user) async for user in users]
-        return connection_from_list(data=data, args=args)
+            users = (await session.scalars(stmt)).all()
+        return connection_from_list_slice(
+            [User(id=user.id, db_record=user) for user in users],
+            args,
+            slice_start=offset,
+            list_length=offset + len(users),
+        )
 
     @strawberry.field
     async def user_roles(
