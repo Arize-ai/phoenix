@@ -1,5 +1,4 @@
 from collections import defaultdict
-from typing import Iterable
 
 from sqlalchemy import ColumnElement, func, or_, select
 from strawberry.dataloader import DataLoader
@@ -19,7 +18,7 @@ class ProjectCountsByTraceRetentionPolicyIdDataLoader(DataLoader[Key, Result]):
         super().__init__(load_fn=self._load_fn)
         self._db = db
 
-    async def _load_fn(self, keys: Iterable[Key]) -> list[Result]:
+    async def _load_fn(self, keys: list[Key]) -> list[Result]:
         policy_ids = set(keys)
         policy_filter: ColumnElement[bool] = Project.trace_retention_policy_id.in_(policy_ids)
         if DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID in policy_ids:
