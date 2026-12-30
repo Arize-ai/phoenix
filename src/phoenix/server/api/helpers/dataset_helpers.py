@@ -287,10 +287,12 @@ def _get_generic_io_value(
 
 class _Function(TypedDict):
     name: str
-    arguments: Any
+    arguments: str
 
 
 class _ToolCall(TypedDict):
+    id: NotRequired[str]
+    type: Literal["function"]
     function: _Function
 
 
@@ -298,6 +300,7 @@ class _Message(TypedDict):
     role: str
     content: NotRequired[Any]
     name: NotRequired[str]
+    tool_call_id: NotRequired[str]
     tool_calls: NotRequired[Sequence[_ToolCall]]
 
 
@@ -323,6 +326,8 @@ def _merge_assistant_output_items(raw: list[_Message]) -> list[_Message]:
             continue
         # Start a new merged assistant message from the first item in the run.
         content = msg.get("content")
+        name = msg.get("name")
+        tool_call_id = msg.get("tool_call_id")
         tool_calls: list[_ToolCall] = list(msg.get("tool_calls") or [])
         j = i + 1
         while j < len(raw) and raw[j]["role"] == "assistant":
@@ -331,10 +336,18 @@ def _merge_assistant_output_items(raw: list[_Message]) -> list[_Message]:
                 tool_calls.extend(next_tool_calls)
             if content is None and next_msg.get("content") is not None:
                 content = next_msg["content"]
+            if name is None and next_msg.get("name") is not None:
+                name = next_msg["name"]
+            if tool_call_id is None and next_msg.get("tool_call_id") is not None:
+                tool_call_id = next_msg["tool_call_id"]
             j += 1
         merged = _Message(role="assistant")
         if content is not None:
             merged["content"] = content
+        if name is not None:
+            merged["name"] = name
+        if tool_call_id is not None:
+            merged["tool_call_id"] = tool_call_id
         if tool_calls:
             merged["tool_calls"] = tool_calls
         result.append(merged)
@@ -368,43 +381,70 @@ def _get_content_from_message_contents(message: Mapping[str, Any]) -> Optional[s
     return "\n\n".join(parts) if parts else None
 
 
+def _serialize_tool_call_arguments(arguments: Any) -> str:
+    """
+    Return tool call arguments as a JSON string for Chat Completions compatibility.
+
+    Strings (including already-encoded or malformed JSON) are preserved verbatim without
+    double-encoding, missing arguments default to ``"{}"``, and non-string values are
+    JSON-serialized.
+    """
+    if arguments is None:
+        return "{}"
+    if isinstance(arguments, str):
+        return arguments
+    try:
+        return json.dumps(arguments)
+    except (TypeError, ValueError):
+        return str(arguments)
+
+
 def _get_message(message: Mapping[str, Any]) -> _Message:
     content = get_attribute_value(message, MESSAGE_CONTENT)
     if content is None:
         content = _get_content_from_message_contents(message)
     name = get_attribute_value(message, MESSAGE_NAME)
+    message_tool_call_id = get_attribute_value(message, MESSAGE_TOOL_CALL_ID)
     # Collect tool_calls from both legacy function_call and modern tool_calls attributes.
     tool_calls: list[_ToolCall] = []
     # Legacy: single function_call is folded into tool_calls.
-    fn_name = get_attribute_value(message, MESSAGE_FUNCTION_CALL_NAME)
-    arguments = get_attribute_value(message, MESSAGE_FUNCTION_CALL_ARGUMENTS_JSON)
-    if fn_name is not None or arguments is not None:
-        fn_arguments = _safely_json_decode(arguments)
-        if fn_arguments is None:
-            fn_arguments = arguments
-        function = _Function(name=fn_name or "", arguments=fn_arguments)
-        tool_calls.append(_ToolCall(function=function))
+    function_name = get_attribute_value(message, MESSAGE_FUNCTION_CALL_NAME)
+    raw_arguments = get_attribute_value(message, MESSAGE_FUNCTION_CALL_ARGUMENTS_JSON)
+    if function_name is not None or raw_arguments is not None:
+        function = _Function(
+            name=function_name or "",
+            arguments=_serialize_tool_call_arguments(raw_arguments),
+        )
+        tool_calls.append(_ToolCall(type="function", function=function))
     # Instrumentor emits MESSAGE_TOOL_CALLS.{j}.* with integer j; unflatten gives a list.
     raw_tool_calls = get_attribute_value(message, MESSAGE_TOOL_CALLS)
     if not isinstance(raw_tool_calls, Sequence) or isinstance(raw_tool_calls, str):
         raw_tool_calls = ()
-    for tool_call in raw_tool_calls:
-        if not isinstance(tool_call, Mapping):
+    for raw_tool_call in raw_tool_calls:
+        if not isinstance(raw_tool_call, Mapping):
             continue
-        fn_name = get_attribute_value(tool_call, TOOL_CALL_FUNCTION_NAME)
-        arguments = get_attribute_value(tool_call, TOOL_CALL_FUNCTION_ARGUMENTS_JSON)
-        fn_arguments = _safely_json_decode(arguments)
-        if fn_arguments is None:
-            fn_arguments = arguments
-        if fn_name is not None or arguments is not None:
-            tc = _ToolCall(function=_Function(name=fn_name or "", arguments=fn_arguments))
-            tool_calls.append(tc)
+        function_name = get_attribute_value(raw_tool_call, TOOL_CALL_FUNCTION_NAME)
+        raw_arguments = get_attribute_value(raw_tool_call, TOOL_CALL_FUNCTION_ARGUMENTS_JSON)
+        if function_name is not None or raw_arguments is not None:
+            tool_call = _ToolCall(
+                type="function",
+                function=_Function(
+                    name=function_name or "",
+                    arguments=_serialize_tool_call_arguments(raw_arguments),
+                ),
+            )
+            tool_call_id = get_attribute_value(raw_tool_call, TOOL_CALL_ID)
+            if isinstance(tool_call_id, str) and tool_call_id:
+                tool_call["id"] = tool_call_id
+            tool_calls.append(tool_call)
     role = get_attribute_value(message, MESSAGE_ROLE) or "assistant"
     msg = _Message(role=role)
     if content is not None:
         msg["content"] = content
     if name is not None:
         msg["name"] = name
+    if isinstance(message_tool_call_id, str) and message_tool_call_id:
+        msg["tool_call_id"] = message_tool_call_id
     if tool_calls:
         msg["tool_calls"] = tool_calls
     return msg
@@ -447,6 +487,7 @@ MESSAGE_FUNCTION_CALL_ARGUMENTS_JSON = MessageAttributes.MESSAGE_FUNCTION_CALL_A
 MESSAGE_FUNCTION_CALL_NAME = MessageAttributes.MESSAGE_FUNCTION_CALL_NAME
 MESSAGE_NAME = MessageAttributes.MESSAGE_NAME
 MESSAGE_ROLE = MessageAttributes.MESSAGE_ROLE
+MESSAGE_TOOL_CALL_ID = MessageAttributes.MESSAGE_TOOL_CALL_ID
 MESSAGE_TOOL_CALLS = MessageAttributes.MESSAGE_TOOL_CALLS
 
 # MessageContentAttributes (e.g. OpenAI Responses API output)
@@ -469,6 +510,7 @@ RETRIEVAL_DOCUMENTS = SpanAttributes.RETRIEVAL_DOCUMENTS
 # ToolCallAttributes
 TOOL_CALL_FUNCTION_ARGUMENTS_JSON = ToolCallAttributes.TOOL_CALL_FUNCTION_ARGUMENTS_JSON
 TOOL_CALL_FUNCTION_NAME = ToolCallAttributes.TOOL_CALL_FUNCTION_NAME
+TOOL_CALL_ID = ToolCallAttributes.TOOL_CALL_ID
 
 # ToolAttributes
 LLM_TOOLS = SpanAttributes.LLM_TOOLS

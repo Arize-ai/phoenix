@@ -35,6 +35,7 @@ MESSAGE_FUNCTION_CALL_ARGUMENTS_JSON = MessageAttributes.MESSAGE_FUNCTION_CALL_A
 MESSAGE_FUNCTION_CALL_NAME = MessageAttributes.MESSAGE_FUNCTION_CALL_NAME
 MESSAGE_NAME = MessageAttributes.MESSAGE_NAME
 MESSAGE_ROLE = MessageAttributes.MESSAGE_ROLE
+MESSAGE_TOOL_CALL_ID = MessageAttributes.MESSAGE_TOOL_CALL_ID
 MESSAGE_TOOL_CALLS = MessageAttributes.MESSAGE_TOOL_CALLS
 
 # MessageContentAttributes (OpenAI Responses API output format)
@@ -64,6 +65,7 @@ RETRIEVAL_DOCUMENTS = SpanAttributes.RETRIEVAL_DOCUMENTS
 # ToolCallAttributes
 TOOL_CALL_FUNCTION_ARGUMENTS_JSON = ToolCallAttributes.TOOL_CALL_FUNCTION_ARGUMENTS_JSON
 TOOL_CALL_FUNCTION_NAME = ToolCallAttributes.TOOL_CALL_FUNCTION_NAME
+TOOL_CALL_ID = ToolCallAttributes.TOOL_CALL_ID
 
 
 @pytest.mark.parametrize(
@@ -125,21 +127,110 @@ TOOL_CALL_FUNCTION_NAME = ToolCallAttributes.TOOL_CALL_FUNCTION_NAME
                     {
                         "role": "assistant",
                         "tool_calls": [
-                            {"function": {"name": "add", "arguments": {"a": 363, "b": 42}}},
+                            {
+                                "type": "function",
+                                "function": {
+                                    "name": "add",
+                                    "arguments": json.dumps({"a": 363, "b": 42}),
+                                },
+                            },
                         ],
                     },
                     {"content": "user-message", "role": "user"},
                     {
                         "role": "assistant",
                         "tool_calls": [
-                            {"function": {"name": "multiply", "arguments": {"a": 121, "b": 3}}},
-                            {"function": {"name": "add", "arguments": {"a": 363, "b": 42}}},
+                            {
+                                "type": "function",
+                                "function": {
+                                    "name": "multiply",
+                                    "arguments": json.dumps({"a": 121, "b": 3}),
+                                },
+                            },
+                            {
+                                "type": "function",
+                                "function": {
+                                    "name": "add",
+                                    "arguments": json.dumps({"a": 363, "b": 42}),
+                                },
+                            },
                         ],
                     },
                 ],
                 "variable_name": "variable-value",
             },
             id="llm-span-with-input-messages-and-prompt-template-variables",
+        ),
+        pytest.param(
+            Span(
+                span_kind=LLM,
+                attributes=unflatten(
+                    (
+                        (f"{LLM_INPUT_MESSAGES}.0.{MESSAGE_ROLE}", "user"),
+                        (f"{LLM_INPUT_MESSAGES}.0.{MESSAGE_CONTENT}", "Weather in SF and NYC?"),
+                        (f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_ROLE}", "assistant"),
+                        (
+                            f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.0.{TOOL_CALL_ID}",
+                            "call_sf",
+                        ),
+                        (
+                            f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.0.{TOOL_CALL_FUNCTION_NAME}",
+                            "get_weather",
+                        ),
+                        (
+                            f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.0.{TOOL_CALL_FUNCTION_ARGUMENTS_JSON}",
+                            json.dumps({"city": "SF"}),
+                        ),
+                        (
+                            f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.1.{TOOL_CALL_ID}",
+                            "call_nyc",
+                        ),
+                        (
+                            f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.1.{TOOL_CALL_FUNCTION_NAME}",
+                            "get_weather",
+                        ),
+                        (
+                            f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.1.{TOOL_CALL_FUNCTION_ARGUMENTS_JSON}",
+                            json.dumps({"city": "NYC"}),
+                        ),
+                        (f"{LLM_INPUT_MESSAGES}.2.{MESSAGE_ROLE}", "tool"),
+                        (f"{LLM_INPUT_MESSAGES}.2.{MESSAGE_TOOL_CALL_ID}", "call_sf"),
+                        (f"{LLM_INPUT_MESSAGES}.2.{MESSAGE_CONTENT}", "65F"),
+                        (f"{LLM_INPUT_MESSAGES}.3.{MESSAGE_ROLE}", "tool"),
+                        (f"{LLM_INPUT_MESSAGES}.3.{MESSAGE_TOOL_CALL_ID}", "call_nyc"),
+                        (f"{LLM_INPUT_MESSAGES}.3.{MESSAGE_CONTENT}", "58F"),
+                    )
+                ),
+            ),
+            {
+                "messages": [
+                    {"role": "user", "content": "Weather in SF and NYC?"},
+                    {
+                        "role": "assistant",
+                        "tool_calls": [
+                            {
+                                "id": "call_sf",
+                                "type": "function",
+                                "function": {
+                                    "name": "get_weather",
+                                    "arguments": json.dumps({"city": "SF"}),
+                                },
+                            },
+                            {
+                                "id": "call_nyc",
+                                "type": "function",
+                                "function": {
+                                    "name": "get_weather",
+                                    "arguments": json.dumps({"city": "NYC"}),
+                                },
+                            },
+                        ],
+                    },
+                    {"role": "tool", "tool_call_id": "call_sf", "content": "65F"},
+                    {"role": "tool", "tool_call_id": "call_nyc", "content": "58F"},
+                ],
+            },
+            id="llm-span-with-linked-tool-calls-and-tool-responses",
         ),
         pytest.param(
             Span(
@@ -291,10 +382,13 @@ def test_get_dataset_example_input(span: Span, expected_input_value: dict[str, A
             {
                 "role": "assistant",
                 "tool_calls": [
-                    {"function": {"name": "add", "arguments": {"a": 1, "b": 2}}},
+                    {
+                        "type": "function",
+                        "function": {"name": "add", "arguments": json.dumps({"a": 1, "b": 2})},
+                    },
                 ],
             },
-            id="function_call_json_string_deserialized",
+            id="function_call_json_string_preserved",
         ),
         pytest.param(
             unflatten(
@@ -307,10 +401,31 @@ def test_get_dataset_example_input(span: Span, expected_input_value: dict[str, A
             {
                 "role": "assistant",
                 "tool_calls": [
-                    {"function": {"name": "add", "arguments": "not valid json"}},
+                    {
+                        "type": "function",
+                        "function": {"name": "add", "arguments": "not valid json"},
+                    },
                 ],
             },
             id="function_call_invalid_json_left_as_string",
+        ),
+        pytest.param(
+            unflatten(
+                [
+                    (MESSAGE_ROLE, "assistant"),
+                    (MESSAGE_FUNCTION_CALL_NAME, "ping"),
+                ]
+            ),
+            {
+                "role": "assistant",
+                "tool_calls": [
+                    {
+                        "type": "function",
+                        "function": {"name": "ping", "arguments": "{}"},
+                    },
+                ],
+            },
+            id="function_call_missing_arguments_defaults_to_empty_object_json",
         ),
         pytest.param(
             unflatten(
@@ -335,10 +450,159 @@ def test_get_dataset_example_input(span: Span, expected_input_value: dict[str, A
             {
                 "role": "assistant",
                 "tool_calls": [
-                    {"function": {"name": "multiply", "arguments": {"x": 10}}},
+                    {
+                        "type": "function",
+                        "function": {"name": "multiply", "arguments": json.dumps({"x": 10})},
+                    },
                 ],
             },
-            id="tool_calls_json_string_deserialized",
+            id="tool_calls_json_string_preserved_without_fabricating_id",
+        ),
+        pytest.param(
+            unflatten(
+                [
+                    (MESSAGE_ROLE, "assistant"),
+                    (
+                        MESSAGE_TOOL_CALLS,
+                        [
+                            unflatten(
+                                [
+                                    (TOOL_CALL_ID, "call_1"),
+                                    (TOOL_CALL_FUNCTION_NAME, "get_weather"),
+                                    (
+                                        TOOL_CALL_FUNCTION_ARGUMENTS_JSON,
+                                        json.dumps({"city": "SF"}),
+                                    ),
+                                ]
+                            ),
+                            unflatten(
+                                [
+                                    (TOOL_CALL_ID, "call_2"),
+                                    (TOOL_CALL_FUNCTION_NAME, "get_time"),
+                                    (
+                                        TOOL_CALL_FUNCTION_ARGUMENTS_JSON,
+                                        json.dumps({"tz": "UTC"}),
+                                    ),
+                                ]
+                            ),
+                        ],
+                    ),
+                ]
+            ),
+            {
+                "role": "assistant",
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {
+                            "name": "get_weather",
+                            "arguments": json.dumps({"city": "SF"}),
+                        },
+                    },
+                    {
+                        "id": "call_2",
+                        "type": "function",
+                        "function": {
+                            "name": "get_time",
+                            "arguments": json.dumps({"tz": "UTC"}),
+                        },
+                    },
+                ],
+            },
+            id="tool_calls_with_distinct_ids",
+        ),
+        pytest.param(
+            unflatten(
+                [
+                    (MESSAGE_ROLE, "assistant"),
+                    (
+                        MESSAGE_TOOL_CALLS,
+                        [
+                            unflatten(
+                                [
+                                    (TOOL_CALL_ID, ""),
+                                    (TOOL_CALL_FUNCTION_NAME, "ping"),
+                                ]
+                            ),
+                        ],
+                    ),
+                ]
+            ),
+            {
+                "role": "assistant",
+                "tool_calls": [
+                    {
+                        "type": "function",
+                        "function": {"name": "ping", "arguments": "{}"},
+                    },
+                ],
+            },
+            id="tool_calls_empty_id_omitted_and_missing_arguments_defaulted",
+        ),
+        pytest.param(
+            unflatten(
+                [
+                    (MESSAGE_ROLE, "assistant"),
+                    (
+                        MESSAGE_TOOL_CALLS,
+                        [
+                            unflatten(
+                                [
+                                    (TOOL_CALL_ID, "call_dict"),
+                                    (TOOL_CALL_FUNCTION_NAME, "search"),
+                                    (
+                                        TOOL_CALL_FUNCTION_ARGUMENTS_JSON,
+                                        {"query": "phoenix"},
+                                    ),
+                                ]
+                            ),
+                        ],
+                    ),
+                ]
+            ),
+            {
+                "role": "assistant",
+                "tool_calls": [
+                    {
+                        "id": "call_dict",
+                        "type": "function",
+                        "function": {
+                            "name": "search",
+                            "arguments": json.dumps({"query": "phoenix"}),
+                        },
+                    },
+                ],
+            },
+            id="tool_calls_dict_arguments_serialized_to_json_string",
+        ),
+        pytest.param(
+            unflatten(
+                [
+                    (MESSAGE_ROLE, "tool"),
+                    (MESSAGE_TOOL_CALL_ID, "call_1"),
+                    (MESSAGE_CONTENT, "72F and sunny"),
+                ]
+            ),
+            {
+                "role": "tool",
+                "tool_call_id": "call_1",
+                "content": "72F and sunny",
+            },
+            id="tool_message_preserves_tool_call_id",
+        ),
+        pytest.param(
+            unflatten(
+                [
+                    (MESSAGE_ROLE, "tool"),
+                    (MESSAGE_CONTENT, "72F and sunny"),
+                ]
+            ),
+            {
+                "role": "tool",
+                "content": "72F and sunny",
+            },
+            id="tool_message_without_tool_call_id_omits_it",
         ),
         pytest.param(
             unflatten(
@@ -363,7 +627,10 @@ def test_get_dataset_example_input(span: Span, expected_input_value: dict[str, A
             {
                 "role": "assistant",
                 "tool_calls": [
-                    {"function": {"name": "run", "arguments": "{broken"}},
+                    {
+                        "type": "function",
+                        "function": {"name": "run", "arguments": "{broken"},
+                    },
                 ],
             },
             id="tool_calls_invalid_json_left_as_string",
@@ -421,7 +688,11 @@ def test_get_message(message: dict[str, Any], expected: dict[str, Any]) -> None:
                 {
                     "role": "assistant",
                     "tool_calls": [
-                        {"function": {"name": "get_weather", "arguments": {"loc": "SF"}}}
+                        {
+                            "id": "call_weather",
+                            "type": "function",
+                            "function": {"name": "get_weather", "arguments": '{"loc": "SF"}'},
+                        }
                     ],
                 },
             ],
@@ -430,7 +701,11 @@ def test_get_message(message: dict[str, Any], expected: dict[str, Any]) -> None:
                     "role": "assistant",
                     "content": "I will call the tool.",
                     "tool_calls": [
-                        {"function": {"name": "get_weather", "arguments": {"loc": "SF"}}}
+                        {
+                            "id": "call_weather",
+                            "type": "function",
+                            "function": {"name": "get_weather", "arguments": '{"loc": "SF"}'},
+                        }
                     ],
                 }
             ],
@@ -441,13 +716,21 @@ def test_get_message(message: dict[str, Any], expected: dict[str, Any]) -> None:
                 {
                     "role": "assistant",
                     "tool_calls": [
-                        {"function": {"name": "tool_a", "arguments": {}}, "id": "c1"},
+                        {
+                            "id": "c1",
+                            "type": "function",
+                            "function": {"name": "tool_a", "arguments": "{}"},
+                        },
                     ],
                 },
                 {
                     "role": "assistant",
                     "tool_calls": [
-                        {"function": {"name": "tool_b", "arguments": {}}, "id": "c2"},
+                        {
+                            "id": "c2",
+                            "type": "function",
+                            "function": {"name": "tool_b", "arguments": "{}"},
+                        },
                     ],
                 },
             ],
@@ -455,8 +738,16 @@ def test_get_message(message: dict[str, Any], expected: dict[str, Any]) -> None:
                 {
                     "role": "assistant",
                     "tool_calls": [
-                        {"function": {"name": "tool_a", "arguments": {}}, "id": "c1"},
-                        {"function": {"name": "tool_b", "arguments": {}}, "id": "c2"},
+                        {
+                            "id": "c1",
+                            "type": "function",
+                            "function": {"name": "tool_a", "arguments": "{}"},
+                        },
+                        {
+                            "id": "c2",
+                            "type": "function",
+                            "function": {"name": "tool_b", "arguments": "{}"},
+                        },
                     ],
                 }
             ],
@@ -468,9 +759,14 @@ def test_get_message(message: dict[str, Any], expected: dict[str, Any]) -> None:
                 {"role": "assistant", "content": "answer"},
                 {
                     "role": "assistant",
-                    "tool_calls": [{"function": {"name": "search", "arguments": {"q": "x"}}}],
+                    "tool_calls": [
+                        {
+                            "type": "function",
+                            "function": {"name": "search", "arguments": '{"q": "x"}'},
+                        }
+                    ],
                 },
-                {"role": "user", "content": "follow-up"},
+                {"role": "tool", "tool_call_id": "call_1", "content": "result"},
                 {"role": "assistant", "content": "done"},
             ],
             [
@@ -478,9 +774,14 @@ def test_get_message(message: dict[str, Any], expected: dict[str, Any]) -> None:
                 {
                     "role": "assistant",
                     "content": "answer",
-                    "tool_calls": [{"function": {"name": "search", "arguments": {"q": "x"}}}],
+                    "tool_calls": [
+                        {
+                            "type": "function",
+                            "function": {"name": "search", "arguments": '{"q": "x"}'},
+                        }
+                    ],
                 },
-                {"role": "user", "content": "follow-up"},
+                {"role": "tool", "tool_call_id": "call_1", "content": "result"},
                 {"role": "assistant", "content": "done"},
             ],
             id="interleaved_roles_merge_only_within_runs",
@@ -489,13 +790,17 @@ def test_get_message(message: dict[str, Any], expected: dict[str, Any]) -> None:
             [
                 {
                     "role": "assistant",
-                    "tool_calls": [{"function": {"name": "fn", "arguments": {}}}],
+                    "tool_calls": [
+                        {"type": "function", "function": {"name": "fn", "arguments": "{}"}}
+                    ],
                 },
             ],
             [
                 {
                     "role": "assistant",
-                    "tool_calls": [{"function": {"name": "fn", "arguments": {}}}],
+                    "tool_calls": [
+                        {"type": "function", "function": {"name": "fn", "arguments": "{}"}}
+                    ],
                 },
             ],
             id="tool_calls_only_no_content",
@@ -512,6 +817,36 @@ def test_get_message(message: dict[str, Any], expected: dict[str, Any]) -> None:
             ],
             [{"role": "assistant", "content": "late content"}],
             id="content_from_later_item_adopted",
+        ),
+        pytest.param(
+            [
+                {"role": "assistant", "name": "planner", "content": "calling tool"},
+                {
+                    "role": "assistant",
+                    "tool_calls": [
+                        {
+                            "id": "call_plan",
+                            "type": "function",
+                            "function": {"name": "plan", "arguments": '{"step": 1}'},
+                        }
+                    ],
+                },
+            ],
+            [
+                {
+                    "role": "assistant",
+                    "name": "planner",
+                    "content": "calling tool",
+                    "tool_calls": [
+                        {
+                            "id": "call_plan",
+                            "type": "function",
+                            "function": {"name": "plan", "arguments": '{"step": 1}'},
+                        }
+                    ],
+                }
+            ],
+            id="assistant_name_and_tool_call_fields_preserved",
         ),
     ],
 )
@@ -721,12 +1056,20 @@ def test_merge_assistant_output_items(
                         (f"{LLM_OUTPUT_MESSAGES}.0.{MESSAGE_CONTENT}", "Calling get_weather."),
                         (f"{LLM_OUTPUT_MESSAGES}.0.{MESSAGE_ROLE}", "assistant"),
                         (
+                            f"{LLM_OUTPUT_MESSAGES}.0.{MESSAGE_TOOL_CALLS}.0.{TOOL_CALL_ID}",
+                            "call_weather",
+                        ),
+                        (
                             f"{LLM_OUTPUT_MESSAGES}.0.{MESSAGE_TOOL_CALLS}.0.{TOOL_CALL_FUNCTION_NAME}",
                             "get_weather",
                         ),
                         (
                             f"{LLM_OUTPUT_MESSAGES}.0.{MESSAGE_TOOL_CALLS}.0.{TOOL_CALL_FUNCTION_ARGUMENTS_JSON}",
                             '{"location": "SF"}',
+                        ),
+                        (
+                            f"{LLM_OUTPUT_MESSAGES}.0.{MESSAGE_TOOL_CALLS}.1.{TOOL_CALL_ID}",
+                            "call_time",
                         ),
                         (
                             f"{LLM_OUTPUT_MESSAGES}.0.{MESSAGE_TOOL_CALLS}.1.{TOOL_CALL_FUNCTION_NAME}",
@@ -746,15 +1089,19 @@ def test_merge_assistant_output_items(
                         "role": "assistant",
                         "tool_calls": [
                             {
+                                "id": "call_weather",
+                                "type": "function",
                                 "function": {
                                     "name": "get_weather",
-                                    "arguments": {"location": "SF"},
+                                    "arguments": '{"location": "SF"}',
                                 },
                             },
                             {
+                                "id": "call_time",
+                                "type": "function",
                                 "function": {
                                     "name": "get_time",
-                                    "arguments": {},
+                                    "arguments": "{}",
                                 },
                             },
                         ],
@@ -777,6 +1124,10 @@ def test_merge_assistant_output_items(
                         # Second item = function_call (single tool at MESSAGE_TOOL_CALLS.0)
                         (f"{LLM_OUTPUT_MESSAGES}.1.{MESSAGE_ROLE}", "assistant"),
                         (
+                            f"{LLM_OUTPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.0.{TOOL_CALL_ID}",
+                            "call_fetch",
+                        ),
+                        (
                             f"{LLM_OUTPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.0.{TOOL_CALL_FUNCTION_NAME}",
                             "fetch_data",
                         ),
@@ -786,6 +1137,10 @@ def test_merge_assistant_output_items(
                         ),
                         # Third item = another function_call
                         (f"{LLM_OUTPUT_MESSAGES}.2.{MESSAGE_ROLE}", "assistant"),
+                        (
+                            f"{LLM_OUTPUT_MESSAGES}.2.{MESSAGE_TOOL_CALLS}.0.{TOOL_CALL_ID}",
+                            "call_other",
+                        ),
                         (
                             f"{LLM_OUTPUT_MESSAGES}.2.{MESSAGE_TOOL_CALLS}.0.{TOOL_CALL_FUNCTION_NAME}",
                             "other_tool",
@@ -804,15 +1159,19 @@ def test_merge_assistant_output_items(
                         "role": "assistant",
                         "tool_calls": [
                             {
+                                "id": "call_fetch",
+                                "type": "function",
                                 "function": {
                                     "name": "fetch_data",
-                                    "arguments": {"q": "x"},
+                                    "arguments": '{"q": "x"}',
                                 },
                             },
                             {
+                                "id": "call_other",
+                                "type": "function",
                                 "function": {
                                     "name": "other_tool",
-                                    "arguments": {},
+                                    "arguments": "{}",
                                 },
                             },
                         ],
@@ -1011,3 +1370,61 @@ def test_get_dataset_example_output(span: Span, expected_output_value: dict[str,
 def test_get_experiment_example_output(span: Span, expected_output_value: dict[str, Any]) -> None:
     output_value = get_experiment_example_output(span)
     assert expected_output_value == output_value
+
+
+def test_llm_span_messages_preserve_chat_completions_tool_call_linking() -> None:
+    first_args = {"city": "San Francisco", "units": "celsius"}
+    second_args = {"city": "Tokyo", "units": "celsius"}
+    span = Span(
+        span_kind=LLM,
+        attributes=unflatten(
+            (
+                (f"{LLM_INPUT_MESSAGES}.0.{MESSAGE_ROLE}", "user"),
+                (f"{LLM_INPUT_MESSAGES}.0.{MESSAGE_CONTENT}", "Compare weather in SF and Tokyo."),
+                (f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_ROLE}", "assistant"),
+                (f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.0.{TOOL_CALL_ID}", "call_sf"),
+                (
+                    f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.0.{TOOL_CALL_FUNCTION_NAME}",
+                    "get_weather",
+                ),
+                (
+                    f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.0.{TOOL_CALL_FUNCTION_ARGUMENTS_JSON}",
+                    json.dumps(first_args),
+                ),
+                (f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.1.{TOOL_CALL_ID}", "call_tokyo"),
+                (
+                    f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.1.{TOOL_CALL_FUNCTION_NAME}",
+                    "get_weather",
+                ),
+                (
+                    f"{LLM_INPUT_MESSAGES}.1.{MESSAGE_TOOL_CALLS}.1.{TOOL_CALL_FUNCTION_ARGUMENTS_JSON}",
+                    json.dumps(second_args),
+                ),
+                (f"{LLM_INPUT_MESSAGES}.2.{MESSAGE_ROLE}", "tool"),
+                (f"{LLM_INPUT_MESSAGES}.2.{MESSAGE_TOOL_CALL_ID}", "call_sf"),
+                (f"{LLM_INPUT_MESSAGES}.2.{MESSAGE_CONTENT}", '{"temp": 18}'),
+                (f"{LLM_INPUT_MESSAGES}.3.{MESSAGE_ROLE}", "tool"),
+                (f"{LLM_INPUT_MESSAGES}.3.{MESSAGE_TOOL_CALL_ID}", "call_tokyo"),
+                (f"{LLM_INPUT_MESSAGES}.3.{MESSAGE_CONTENT}", '{"temp": 24}'),
+                (f"{LLM_OUTPUT_MESSAGES}.0.{MESSAGE_ROLE}", "assistant"),
+                (f"{LLM_OUTPUT_MESSAGES}.0.{MESSAGE_CONTENT}", "Tokyo is warmer than SF."),
+            )
+        ),
+    )
+
+    input_messages = get_dataset_example_input(span)["messages"]
+    assistant_tool_calls = input_messages[1]["tool_calls"]
+    assert len(assistant_tool_calls) == 2
+    assert [call["id"] for call in assistant_tool_calls] == ["call_sf", "call_tokyo"]
+    assert all(call["type"] == "function" for call in assistant_tool_calls)
+    assert all(isinstance(call["function"]["arguments"], str) for call in assistant_tool_calls)
+    assert json.loads(assistant_tool_calls[0]["function"]["arguments"]) == first_args
+    assert json.loads(assistant_tool_calls[1]["function"]["arguments"]) == second_args
+
+    tool_messages = input_messages[2:]
+    assert [message["tool_call_id"] for message in tool_messages] == [
+        call["id"] for call in assistant_tool_calls
+    ]
+
+    output_messages = get_dataset_example_output(span)["messages"]
+    assert output_messages == [{"role": "assistant", "content": "Tokyo is warmer than SF."}]
