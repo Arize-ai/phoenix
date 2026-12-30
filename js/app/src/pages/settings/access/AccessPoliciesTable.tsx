@@ -249,14 +249,7 @@ export function AccessPoliciesTable({
       {
         header: "Name",
         id: "name",
-        cell: ({ row }) =>
-          row.original.name ? (
-            <Text size="S">{row.original.name}</Text>
-          ) : (
-            <Text size="S" color="text-500">
-              Unnamed
-            </Text>
-          ),
+        cell: ({ row }) => <Text size="S">{row.original.name ?? "--"}</Text>,
       },
       {
         header: "Applies to",
