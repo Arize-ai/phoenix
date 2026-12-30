@@ -1,7 +1,6 @@
 myst_parser
-sphinx==7.3.7
+sphinx
 pydata-sphinx-theme
-linkify-it-py
 sphinx_design
 packages/phoenix-evals
 
