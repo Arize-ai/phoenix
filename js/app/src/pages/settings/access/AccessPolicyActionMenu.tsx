@@ -1,6 +1,7 @@
+import { css } from "@emotion/react";
+
 import {
   Button,
-  Flex,
   Icon,
   Icons,
   Menu,
@@ -10,6 +11,10 @@ import {
 } from "@phoenix/components";
 import { StopPropagation } from "@phoenix/components/StopPropagation";
 import { assertUnreachable } from "@phoenix/typeUtils";
+
+const compactMenuCSS = css`
+  --menu-min-width: auto;
+`;
 
 const ACCESS_POLICY_ACTIONS = ["edit", "delete"] as const;
 
@@ -41,26 +46,24 @@ export function AccessPolicyActionMenu() {
           aria-label="Policy actions"
           leadingVisual={<Icon svg={<Icons.MoreHorizontal />} />}
         />
-        <Popover>
+        <Popover placement="bottom end">
           <Menu
             aria-label="Policy actions"
+            css={compactMenuCSS}
             onAction={(action) => {
               if (isAccessPolicyAction(action)) {
                 runAccessPolicyAction(action);
               }
             }}
           >
-            <MenuItem id="edit">
-              <Flex direction="row" gap="size-75" alignItems="center">
-                <Icon svg={<Icons.Edit />} />
-                Edit
-              </Flex>
+            <MenuItem id="edit" leadingContent={<Icon svg={<Icons.Edit />} />}>
+              Edit
             </MenuItem>
-            <MenuItem id="delete">
-              <Flex direction="row" gap="size-75" alignItems="center">
-                <Icon svg={<Icons.Trash />} />
-                Delete
-              </Flex>
+            <MenuItem
+              id="delete"
+              leadingContent={<Icon svg={<Icons.Trash />} />}
+            >
+              Delete
             </MenuItem>
           </Menu>
         </Popover>

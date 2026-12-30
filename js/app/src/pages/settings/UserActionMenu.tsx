@@ -1,3 +1,4 @@
+import { css } from "@emotion/react";
 import { useMemo, useState } from "react";
 import type { DataID } from "relay-runtime";
 
@@ -19,6 +20,10 @@ import { StopPropagation } from "@phoenix/components/StopPropagation";
 import type { AuthMethod } from "./__generated__/UsersTable_users.graphql";
 import { DeleteUserDialog } from "./DeleteUserDialog";
 import { ResetPasswordDialog } from "./ResetPasswordDialog";
+
+const compactMenuCSS = css`
+  --menu-min-width: auto;
+`;
 
 type UserActionMenuProps = {
   userId: string;
@@ -83,9 +88,10 @@ export function UserActionMenu(props: UserActionMenuProps) {
           size="S"
           leadingVisual={<Icon svg={<Icons.MoreHorizontal />} />}
         />
-        <Popover>
+        <Popover placement="bottom end">
           <Menu
             aria-label="User Actions"
+            css={compactMenuCSS}
             onAction={(action) => {
               switch (action) {
                 case UserAction.DELETE:
