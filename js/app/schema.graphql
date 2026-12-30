@@ -78,6 +78,86 @@ input AWSBedrockCustomProviderConfigInput {
   awsBedrockClientKwargs: AWSBedrockClientKwargsInput!
 }
 
+enum AccessPermission {
+  READ
+  WRITE
+  MANAGE_ACCESS
+}
+
+type AccessPolicy implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  name: String
+  description: String
+
+  """Who the policy grants access to. Null means everyone."""
+  subject: AccessPolicySubject
+  permissionSet: PermissionSet!
+  resourceType: AccessResourceType!
+
+  """The one project the policy covers. Null means every project."""
+  project: Project
+
+  """Conditions that narrow the resources the policy covers."""
+  conditions: [AccessPolicyCondition!]!
+}
+
+type AccessPolicyCondition {
+  resourceAttributeKey: String!
+  resourceAttributeValue: String
+  subjectType: AccessPolicySubjectType
+  subjectAttributeKey: String
+  operator: AccessPolicyOperator
+}
+
+"""A connection to a list of items."""
+type AccessPolicyConnection {
+  """Pagination data for this connection"""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection"""
+  edges: [AccessPolicyEdge!]!
+}
+
+"""An edge in a connection."""
+type AccessPolicyEdge {
+  """A cursor for use in pagination"""
+  cursor: String!
+
+  """The item at the end of the edge"""
+  node: AccessPolicy!
+}
+
+type AccessPolicyMutationPayload {
+  query: Query!
+  node: AccessPolicy!
+}
+
+enum AccessPolicyOperator {
+  EQUALS
+  INTERSECTS
+}
+
+union AccessPolicySubject = User | UserRole | UserGroup
+
+"""
+Who an access policy grants access to: one user, one role, or everyone.
+"""
+input AccessPolicySubjectInput @oneOf {
+  userId: ID
+  userRoleId: ID
+  everyone: Boolean
+}
+
+enum AccessPolicySubjectType {
+  USER
+  GROUP
+}
+
+enum AccessResourceType {
+  PROJECTS
+}
+
 input AddAnnotationConfigToProjectInput {
   projectId: ID!
   annotationConfigId: ID!
@@ -983,6 +1063,17 @@ type CostBreakdown {
   """
   tokens: Float
   cost: Float
+}
+
+input CreateAccessPolicyInput {
+  name: String
+  description: String
+  subject: AccessPolicySubjectInput!
+  permissionSetId: ID!
+  resourceType: AccessResourceType!
+
+  """The one project the policy covers. Leave out to cover every project."""
+  projectId: ID
 }
 
 input CreateAgentSessionInput {
@@ -4269,6 +4360,7 @@ input MontyConfigInput {
 }
 
 type Mutation {
+  createAccessPolicy(input: CreateAccessPolicyInput!): AccessPolicyMutationPayload!
   createAgentSession(input: CreateAgentSessionInput!): CreateAgentSessionMutationPayload!
   truncateAgentSession(input: TruncateAgentSessionInput!): TruncateAgentSessionMutationPayload!
   branchAgentSession(input: BranchAgentSessionInput!): BranchAgentSessionMutationPayload!
@@ -4764,6 +4856,32 @@ input PatchViewerInput {
   newUsername: String
   newPassword: String
   currentPassword: String
+}
+
+type PermissionSet implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  name: String!
+  isBuiltIn: Boolean!
+  permissions: [AccessPermission!]!
+}
+
+"""A connection to a list of items."""
+type PermissionSetConnection {
+  """Pagination data for this connection"""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection"""
+  edges: [PermissionSetEdge!]!
+}
+
+"""An edge in a connection."""
+type PermissionSetEdge {
+  """A cursor for use in pagination"""
+  cursor: String!
+
+  """The item at the end of the edge"""
+  node: PermissionSet!
 }
 
 type PlaygroundConfig {
@@ -6146,6 +6264,8 @@ type Query {
   playgroundModels(input: ModelsInput = null): [PlaygroundModel!]!
   users(first: Int!, after: String): UserConnection!
   userRoles: [UserRole!]!
+  accessPolicies(first: Int!, after: String): AccessPolicyConnection!
+  permissionSets(first: Int!, after: String): PermissionSetConnection!
   userApiKeys: [UserApiKey!]!
   oauth2Grants: [OAuth2Grant!]!
   systemApiKeys: [SystemApiKey!]!
@@ -7807,6 +7927,16 @@ type UserEdge {
 
   """The item at the end of the edge"""
   node: User!
+}
+
+type UserGroup implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+
+  """The identity provider: local, ldap or oauth2:{idp_name}."""
+  provider: String!
+  groupKey: String!
+  displayName: String
 }
 
 type UserMutationPayload {

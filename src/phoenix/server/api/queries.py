@@ -71,6 +71,7 @@ from phoenix.server.api.input_types.PromptTemplateOptions import PromptTemplateO
 from phoenix.server.api.input_types.PromptVersionInput import PromptChatTemplateInput
 from phoenix.server.api.input_types.TimeBinConfig import TimeBinConfig
 from phoenix.server.api.input_types.TimeRange import TimeRange
+from phoenix.server.api.types.AccessPolicy import AccessPolicy, to_gql_access_policy
 from phoenix.server.api.types.AgentsConfig import AgentsConfig
 from phoenix.server.api.types.AgentSession import AgentSession, to_gql_agent_session
 from phoenix.server.api.types.AgentSkill import AgentSkill
@@ -144,6 +145,7 @@ from phoenix.server.api.types.pagination import (
     connection_from_cursors_and_nodes,
     connection_from_list,
 )
+from phoenix.server.api.types.PermissionSet import PermissionSet, to_gql_permission_set
 from phoenix.server.api.types.PlaygroundModel import PlaygroundModel
 from phoenix.server.api.types.Project import Project, project_evaluator_connection
 from phoenix.server.api.types.ProjectEvaluatorEvaluation import (
@@ -186,6 +188,7 @@ from phoenix.server.api.types.Trace import Trace
 from phoenix.server.api.types.TraceAnnotation import TraceAnnotation
 from phoenix.server.api.types.User import User
 from phoenix.server.api.types.UserApiKey import UserApiKey
+from phoenix.server.api.types.UserGroup import UserGroup
 from phoenix.server.api.types.UserRole import UserRole
 from phoenix.server.api.types.ValidationResult import ValidationResult
 from phoenix.server.bearer_auth import PhoenixUser
@@ -549,6 +552,46 @@ class Query:
             )
             for role in roles
         ]
+
+    @strawberry.field(
+        extensions=[RequireForwardPaginationExtension()], permission_classes=[IsAdmin]
+    )  # type: ignore
+    async def access_policies(
+        self,
+        info: Info[Context, None],
+        first: int,
+        after: Optional[CursorString] = UNSET,
+    ) -> Connection[AccessPolicy]:
+        args = ConnectionArgs(
+            first=first,
+            after=after if isinstance(after, CursorString) else None,
+        )
+        stmt = select(models.AccessPolicy).order_by(models.AccessPolicy.id)
+        async with info.context.db.read() as session:
+            access_policies = await session.stream_scalars(stmt)
+            data = [to_gql_access_policy(access_policy) async for access_policy in access_policies]
+        return connection_from_list(data=data, args=args)
+
+    @strawberry.field(
+        extensions=[RequireForwardPaginationExtension()], permission_classes=[IsAdmin]
+    )  # type: ignore
+    async def permission_sets(
+        self,
+        info: Info[Context, None],
+        first: int,
+        after: Optional[CursorString] = UNSET,
+    ) -> Connection[PermissionSet]:
+        args = ConnectionArgs(
+            first=first,
+            after=after if isinstance(after, CursorString) else None,
+        )
+        stmt = select(models.PermissionSet).order_by(models.PermissionSet.id)
+        async with info.context.db.read() as session:
+            permission_sets = await session.stream_scalars(stmt)
+            data = [
+                to_gql_permission_set(permission_set) async for permission_set in permission_sets
+            ]
+        return connection_from_list(data=data, args=args)
 
     @strawberry.field(permission_classes=[IsAdmin])  # type: ignore
     async def user_api_keys(self, info: Info[Context, None]) -> list[UserApiKey]:
@@ -1225,6 +1268,26 @@ class Query:
             if int((user := info.context.user).identity) != node_id and not user.is_admin:
                 raise Unauthorized(MSG_ADMIN_ONLY)
             return User(id=node_id)
+        elif type_name in (
+            AccessPolicy.__name__,
+            PermissionSet.__name__,
+            UserGroup.__name__,
+        ):
+            if not IsAdmin().has_permission(None, info):
+                raise Unauthorized(MSG_ADMIN_ONLY)
+            table: type[models.HasId] = {
+                AccessPolicy.__name__: models.AccessPolicy,
+                PermissionSet.__name__: models.PermissionSet,
+                UserGroup.__name__: models.UserGroup,
+            }[type_name]
+            async with info.context.db.read() as session:
+                if await session.get(table, node_id) is None:
+                    raise NotFound(f"Unknown node: {id}")
+            if type_name == AccessPolicy.__name__:
+                return AccessPolicy(id=node_id)
+            if type_name == PermissionSet.__name__:
+                return PermissionSet(id=node_id)
+            return UserGroup(id=node_id)
         elif type_name == ProjectSession.__name__:
             await _raise_if_in_deleted_project(info, type_name, node_id, id)
             return ProjectSession(id=node_id)

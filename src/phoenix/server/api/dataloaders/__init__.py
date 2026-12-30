@@ -18,6 +18,7 @@ from .average_experiment_repeated_run_group_latency import (
 from .average_experiment_run_latency import AverageExperimentRunLatencyDataLoader
 from .code_evaluator_version_count import CodeEvaluatorVersionCountDataLoader
 from .code_evaluator_version_sequence_number import CodeEvaluatorVersionSequenceNumberDataLoader
+from .conditions_by_access_policy import ConditionsByAccessPolicyDataLoader
 from .custom_provider_models import CustomProviderModelsDataLoader
 from .dataset_dataset_splits import DatasetDatasetSplitsDataLoader
 from .dataset_evaluators import DatasetEvaluatorsDataLoader
@@ -73,6 +74,7 @@ from .llm_evaluator_selected_prompt_version_ids import (
 from .min_start_or_max_end_times import MinStartOrMaxEndTimeCache, MinStartOrMaxEndTimeDataLoader
 from .num_child_spans import NumChildSpansDataLoader
 from .num_spans_per_trace import NumSpansPerTraceDataLoader
+from .permissions_by_permission_set import PermissionsByPermissionSetDataLoader
 from .project_by_name import ProjectByNameDataLoader
 from .project_evaluation_queues import ProjectEvaluationQueueDataLoader
 from .project_evaluator_by_id import ProjectEvaluatorByIdDataLoader
@@ -187,6 +189,7 @@ class CacheForDataLoaders:
 
 @dataclass
 class DataLoaders:
+    access_policy_fields: TableFieldsDataLoader
     agent_session_fields: TableFieldsDataLoader
     agent_session_first_inputs: AgentSessionMessageTextDataLoader
     agent_session_latest_outputs: AgentSessionMessageTextDataLoader
@@ -200,6 +203,7 @@ class DataLoaders:
     code_evaluator_fields: TableFieldsDataLoader
     code_evaluator_version_count: CodeEvaluatorVersionCountDataLoader
     code_evaluator_version_sequence_number: CodeEvaluatorVersionSequenceNumberDataLoader
+    conditions_by_access_policy: ConditionsByAccessPolicyDataLoader
     dataset_evaluator_fields: TableFieldsDataLoader
     dataset_evaluators_by_evaluator: DatasetEvaluatorsByEvaluatorDataLoader
     dataset_evaluators_by_id: DatasetEvaluatorsByIdDataLoader
@@ -264,6 +268,8 @@ class DataLoaders:
     llm_evaluator_fields: TableFieldsDataLoader
     num_child_spans: NumChildSpansDataLoader
     num_spans_per_trace: NumSpansPerTraceDataLoader
+    permission_set_fields: TableFieldsDataLoader
+    permissions_by_permission_set: PermissionsByPermissionSetDataLoader
     project_by_name: ProjectByNameDataLoader
     project_has_traces: ProjectHasTracesDataLoader
     project_fields: TableFieldsDataLoader
@@ -353,6 +359,7 @@ class DataLoaders:
     user_roles: UserRolesDataLoader
     user_api_key_fields: TableFieldsDataLoader
     user_fields: TableFieldsDataLoader
+    user_group_fields: TableFieldsDataLoader
     users: UsersDataLoader
 
 
@@ -362,6 +369,7 @@ def build_data_loaders(
 ) -> DataLoaders:
     project_evaluator_queues = ProjectEvaluatorQueuesDataLoader(db)
     return DataLoaders(
+        access_policy_fields=TableFieldsDataLoader(db, models.AccessPolicy),
         agent_session_fields=TableFieldsDataLoader(db, models.AgentSession),
         agent_session_first_inputs=AgentSessionMessageTextDataLoader(db, "first_input"),
         agent_session_latest_outputs=AgentSessionMessageTextDataLoader(db, "latest_output"),
@@ -379,6 +387,7 @@ def build_data_loaders(
         code_evaluator_fields=TableFieldsDataLoader(db, models.CodeEvaluator),
         code_evaluator_version_count=CodeEvaluatorVersionCountDataLoader(db),
         code_evaluator_version_sequence_number=CodeEvaluatorVersionSequenceNumberDataLoader(db),
+        conditions_by_access_policy=ConditionsByAccessPolicyDataLoader(db),
         dataset_evaluator_fields=TableFieldsDataLoader(db, models.DatasetEvaluators),
         dataset_evaluators_by_evaluator=DatasetEvaluatorsByEvaluatorDataLoader(db),
         dataset_evaluators_by_id=DatasetEvaluatorsByIdDataLoader(db),
@@ -477,6 +486,8 @@ def build_data_loaders(
         ),
         num_child_spans=NumChildSpansDataLoader(db),
         num_spans_per_trace=NumSpansPerTraceDataLoader(db),
+        permission_set_fields=TableFieldsDataLoader(db, models.PermissionSet),
+        permissions_by_permission_set=PermissionsByPermissionSetDataLoader(db),
         project_fields=TableFieldsDataLoader(db, models.Project),
         project_evaluation_queue=ProjectEvaluationQueueDataLoader(db, project_evaluator_queues),
         project_evaluator_all_arrivals_declined=ProjectEvaluatorAllArrivalsDeclinedDataLoader(db),
@@ -581,5 +592,6 @@ def build_data_loaders(
         users=UsersDataLoader(db),
         user_api_key_fields=TableFieldsDataLoader(db, models.ApiKey),
         user_fields=TableFieldsDataLoader(db, models.User),
+        user_group_fields=TableFieldsDataLoader(db, models.UserGroup),
         user_roles=UserRolesDataLoader(db),
     )
