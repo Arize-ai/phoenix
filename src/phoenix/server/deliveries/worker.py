@@ -17,6 +17,7 @@ from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError
 from phoenix.db import models
 from phoenix.db.helpers import SupportedSQLDialect, current_database_time
 from phoenix.db.types.destinations import DestinationConfig
+from phoenix.server.api.events.event_types import EventType
 from phoenix.server.deliveries.backoff import MAX_ATTEMPTS, compute_retry_delay
 from phoenix.server.deliveries.senders.base import (
     ClaimedDelivery,
@@ -305,7 +306,10 @@ class DeliveryWorker(DaemonTask):
             next_state: dict[str, Any]
             if result.status != "pending":
                 next_state = {"status": result.status, "next_attempt_at": None}
-            elif (retry_delay := compute_retry_delay(num_attempts=delivery.num_attempts)) is None:
+            elif (
+                delivery.event_type == EventType.WEBHOOK_TEST
+                or (retry_delay := compute_retry_delay(num_attempts=delivery.num_attempts)) is None
+            ):
                 next_state = {"status": "failed", "next_attempt_at": None}
             else:
                 now = await self._database_time(session, self._db.dialect)

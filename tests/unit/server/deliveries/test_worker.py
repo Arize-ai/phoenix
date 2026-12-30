@@ -161,12 +161,13 @@ async def _add_deliveries(
     destination_id: int,
     next_attempt_at: datetime,
     num_deliveries: int = 1,
+    event_type: EventType = EventType.PROMPT_VERSION_TAG_UPDATED,
 ) -> list[int]:
     async with db() as session:
         deliveries: list[models.Delivery] = []
         for _ in range(num_deliveries):
             event = models.Event(
-                event_type=EventType.PROMPT_VERSION_TAG_UPDATED,
+                event_type=event_type,
                 payload={"type": "a", "id": token_hex(8), "data": {"prompt": {"name": "café"}}},
             )
             session.add(event)
@@ -373,6 +374,29 @@ async def test_failed_attempt_is_retried_with_the_same_body_and_webhook_id(
     assert second.content == first.content
     assert await _get_delivery(db, delivery_id) == ("delivered", 2, None)
     assert await _list_attempts(db, delivery_id) == [(status_code, error_type), (200, None)]
+
+
+@pytest.mark.parametrize("failure, status_code, error_type", _RETRIED_FAILURES)
+async def test_failed_test_event_is_not_retried(
+    db: DbSessionFactory, failure: Respond, status_code: Optional[int], error_type: str
+) -> None:
+    clock = _DatabaseClock()
+    destination_id = await _add_destination(db)
+    (delivery_id,) = await _add_deliveries(
+        db,
+        destination_id=destination_id,
+        next_attempt_at=clock.now,
+        event_type=EventType.WEBHOOK_TEST,
+    )
+    receiver = _Receiver(failure, _respond(200))
+    worker = _worker(db, clock=clock, receiver=receiver)
+    await _send_due_deliveries(worker)
+    clock.now += timedelta(days=1)
+    await _send_due_deliveries(worker)
+
+    assert len(receiver.requests) == 1
+    assert await _get_delivery(db, delivery_id) == ("failed", 1, None)
+    assert await _list_attempts(db, delivery_id) == [(status_code, error_type)]
 
 
 @pytest.mark.parametrize(
