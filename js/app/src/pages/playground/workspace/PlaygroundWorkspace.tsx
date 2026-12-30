@@ -650,7 +650,7 @@ function InputsWorkspaceTab({ props }: { props: TabRenderProps }) {
   const { variableKeys } = useDerivedPlaygroundVariables();
   return (
     <div {...props} title="Inputs">
-      <Icon svg={<Icons.FileText />} />
+      <Icon svg={<Icons.Input />} aria-hidden="true" />
       <span css={tabTitleTextCSS}>Inputs</span>
       {variableKeys.length > 0 ? (
         <Counter variant="quiet" count={variableKeys.length} />
@@ -670,7 +670,7 @@ function OutputWorkspaceTab({ props }: { props: TabRenderProps }) {
   );
   return (
     <div {...props} title="Output">
-      <Icon svg={<Icons.Console />} />
+      <Icon svg={<Icons.Output />} aria-hidden="true" />
       <span css={tabTitleTextCSS}>Output</span>
       {isRunning ? (
         <ProgressCircle isIndeterminate size="S" aria-label="Running" />
