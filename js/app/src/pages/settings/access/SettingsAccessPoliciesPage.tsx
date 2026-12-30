@@ -1,14 +1,13 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 
-import { Card, DebouncedSearch, View } from "@phoenix/components";
+import { Card } from "@phoenix/components";
 
 import type { SettingsAccessPoliciesPageQuery } from "./__generated__/SettingsAccessPoliciesPageQuery.graphql";
 import { AccessPoliciesTable } from "./AccessPoliciesTable";
 import { NewAccessPolicyButton } from "./AccessPolicyEditorDrawer";
 
 export function SettingsAccessPoliciesPage() {
-  const [searchText, setSearchText] = useState("");
   const data = useLazyLoadQuery<SettingsAccessPoliciesPageQuery>(
     graphql`
       query SettingsAccessPoliciesPageQuery {
@@ -39,22 +38,8 @@ export function SettingsAccessPoliciesPage() {
   );
   return (
     <Card title="Policies" extra={<NewAccessPolicyButton />}>
-      <View
-        paddingX="size-200"
-        paddingY="size-150"
-        borderBottomWidth="thin"
-        borderBottomColor="default"
-      >
-        <DebouncedSearch
-          aria-label="Search policies"
-          placeholder="Search by name, person or role"
-          onChange={setSearchText}
-          defaultValue={searchText}
-        />
-      </View>
       <AccessPoliciesTable
         query={data}
-        searchText={searchText}
         users={users}
         projectCount={data.projectCount}
       />

@@ -22,11 +22,7 @@ import type {
   AccessPolicyScopeDisplay,
   AccessPolicySubjectDisplay,
 } from "./AccessPolicySentence";
-import {
-  AccessPolicySentence,
-  getScopeDisplayLabel,
-  getSubjectDisplayLabel,
-} from "./AccessPolicySentence";
+import { AccessPolicySentence } from "./AccessPolicySentence";
 import type {
   AccessPolicyCandidateUser,
   AccessPolicySubjectRef,
@@ -44,7 +40,6 @@ const ACCESS_POLICY_FRAGMENT = graphql`
   fragment AccessPoliciesTable_accessPolicy on AccessPolicy @inline {
     id
     name
-    description
     subject {
       __typename
       ... on User {
@@ -63,7 +58,6 @@ const ACCESS_POLICY_FRAGMENT = graphql`
       }
     }
     permissionSet {
-      name
       permissions
     }
     project {
@@ -81,10 +75,8 @@ type AccessPolicyData = AccessPoliciesTable_accessPolicy$data;
 type AccessPolicyRow = {
   id: string;
   name: string | null;
-  description: string | null;
   subjectRef: AccessPolicySubjectRef | null;
   subjectDisplay: AccessPolicySubjectDisplay | null;
-  permissionSetName: string;
   permissions: readonly string[];
   scope: AccessPolicyScopeDisplay;
 };
@@ -143,25 +135,10 @@ function toAccessPolicyRow(policy: AccessPolicyData): AccessPolicyRow {
   return {
     id: policy.id,
     name: policy.name ?? null,
-    description: policy.description ?? null,
     ...toSubjectParts(policy.subject),
-    permissionSetName: policy.permissionSet.name,
     permissions: policy.permissionSet.permissions,
     scope: toScopeDisplay(policy),
   };
-}
-
-function getRowSearchText(row: AccessPolicyRow): string {
-  return [
-    row.name,
-    row.description,
-    row.permissionSetName,
-    row.subjectDisplay ? getSubjectDisplayLabel(row.subjectDisplay) : null,
-    getScopeDisplayLabel(row.scope),
-  ]
-    .filter((part) => part != null)
-    .join(" ")
-    .toLowerCase();
 }
 
 function getProjectsText({
@@ -217,12 +194,10 @@ const policyNameCSS = css`
 
 export function AccessPoliciesTable({
   query,
-  searchText,
   users,
   projectCount,
 }: {
   query: AccessPoliciesTable_accessPolicies$key;
-  searchText: string;
   users: readonly AccessPolicyCandidateUser[];
   projectCount: number;
 }) {
@@ -250,7 +225,7 @@ export function AccessPoliciesTable({
     query
   );
 
-  const allRows = useMemo(
+  const tableData = useMemo(
     () =>
       data.accessPolicies.edges.map((edge) =>
         toAccessPolicyRow(
@@ -261,16 +236,6 @@ export function AccessPoliciesTable({
         )
       ),
     [data]
-  );
-  const normalizedSearchText = searchText.trim().toLowerCase();
-  const tableData = useMemo(
-    () =>
-      normalizedSearchText
-        ? allRows.filter((row) =>
-            getRowSearchText(row).includes(normalizedSearchText)
-          )
-        : allRows,
-    [allRows, normalizedSearchText]
   );
 
   const columns = useMemo<ColumnDef<AccessPolicyRow>[]>(
@@ -335,13 +300,7 @@ export function AccessPoliciesTable({
         ))}
       </thead>
       {rows.length === 0 ? (
-        <TableEmpty
-          message={
-            normalizedSearchText
-              ? `No policies match “${searchText.trim()}”`
-              : "No project policies yet"
-          }
-        />
+        <TableEmpty message="No project policies yet" />
       ) : (
         <tbody>
           {rows.map((row) => (

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<06be3e997aeccf1ad1461ceb54cfa93e>>
+ * @generated SignedSource<<c5a067d70d2f71006f28a250fac2fb6e>>
  * @lightSyntaxTransform
  */
 
@@ -126,13 +126,6 @@ return {
                     {
                       "alias": null,
                       "args": null,
-                      "kind": "ScalarField",
-                      "name": "description",
-                      "storageKey": null
-                    },
-                    {
-                      "alias": null,
-                      "args": null,
                       "concreteType": null,
                       "kind": "LinkedField",
                       "name": "subject",
@@ -200,7 +193,6 @@ return {
                       "name": "permissionSet",
                       "plural": false,
                       "selections": [
-                        (v2/*:: as any*/),
                         {
                           "alias": null,
                           "args": null,

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<d6791aca03fe921270c3f5074ed9a4b9>>
+ * @generated SignedSource<<1e33c289f7d46c3077cfe54e335d2155>>
  * @lightSyntaxTransform
  */
 
@@ -122,13 +122,6 @@ return {
                   {
                     "alias": null,
                     "args": null,
-                    "kind": "ScalarField",
-                    "name": "description",
-                    "storageKey": null
-                  },
-                  {
-                    "alias": null,
-                    "args": null,
                     "concreteType": null,
                     "kind": "LinkedField",
                     "name": "subject",
@@ -204,7 +197,6 @@ return {
                     "name": "permissionSet",
                     "plural": false,
                     "selections": [
-                      (v3/*:: as any*/),
                       {
                         "alias": null,
                         "args": null,
@@ -298,12 +290,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "5675eb800aad69ff9d6c5cbc64ac356d",
+    "cacheID": "7d4b93f52d7a1b8e70a7ceef79db9746",
     "id": null,
     "metadata": {},
     "name": "AccessPoliciesTableAccessPoliciesQuery",
     "operationKind": "query",
-    "text": "query AccessPoliciesTableAccessPoliciesQuery(\n  $after: String = null\n  $first: Int = 1000\n) {\n  ...AccessPoliciesTable_accessPolicies_2HEEH6\n}\n\nfragment AccessPoliciesTable_accessPolicies_2HEEH6 on Query {\n  accessPolicies(first: $first, after: $after) {\n    edges {\n      node {\n        ...AccessPoliciesTable_accessPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  description\n  subject {\n    __typename\n    ... on User {\n      id\n      username\n      profilePictureUrl\n    }\n    ... on UserRole {\n      id\n      name\n    }\n    ... on UserGroup {\n      id\n      groupKey\n      displayName\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    name\n    permissions\n    id\n  }\n  project {\n    id\n    name\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
+    "text": "query AccessPoliciesTableAccessPoliciesQuery(\n  $after: String = null\n  $first: Int = 1000\n) {\n  ...AccessPoliciesTable_accessPolicies_2HEEH6\n}\n\nfragment AccessPoliciesTable_accessPolicies_2HEEH6 on Query {\n  accessPolicies(first: $first, after: $after) {\n    edges {\n      node {\n        ...AccessPoliciesTable_accessPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  subject {\n    __typename\n    ... on User {\n      id\n      username\n      profilePictureUrl\n    }\n    ... on UserRole {\n      id\n      name\n    }\n    ... on UserGroup {\n      id\n      groupKey\n      displayName\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    permissions\n    id\n  }\n  project {\n    id\n    name\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
   }
 };
 })();

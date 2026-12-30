@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ccb12684cbab896b3454187e1982835b>>
+ * @generated SignedSource<<ec7b34e8c069e8b785f59cc72899ad26>>
  * @lightSyntaxTransform
  */
 
@@ -14,11 +14,9 @@ export type AccessPoliciesTable_accessPolicy$data = {
   readonly conditions: ReadonlyArray<{
     readonly resourceAttributeKey: string;
   }>;
-  readonly description: string | null;
   readonly id: string;
   readonly name: string | null;
   readonly permissionSet: {
-    readonly name: string;
     readonly permissions: ReadonlyArray<AccessPermission>;
   };
   readonly project: {
@@ -56,6 +54,6 @@ const node: ReaderInlineDataFragment = {
   "name": "AccessPoliciesTable_accessPolicy"
 };
 
-(node as any).hash = "6d9d103a08afbb7aebdaa0b2a7e0a3d2";
+(node as any).hash = "d8b5fec26e5ab7ac891cc4e8546296c4";
 
 export default node;
