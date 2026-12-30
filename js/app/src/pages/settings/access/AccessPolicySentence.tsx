@@ -149,7 +149,11 @@ export function AccessLevel({ verb }: { verb: AccessVerb }) {
   );
 }
 
-function SubjectIcon({
+/**
+ * The colored badge for everyone, a role or a group. Needs accessSentencePartsCSS
+ * on an ancestor.
+ */
+export function SubjectIcon({
   subject,
 }: {
   subject: Exclude<AccessPolicySubjectDisplay, { kind: "user" }>;
@@ -179,11 +183,18 @@ function SubjectIcon({
 }
 
 /**
+ * For example "Member".
+ */
+export function formatRoleName(roleName: string): string {
+  const role = normalizeUserRole(roleName);
+  return `${role.charAt(0).toUpperCase()}${role.slice(1)}`;
+}
+
+/**
  * For example "Member role".
  */
 export function formatRoleLabel(roleName: string): string {
-  const role = normalizeUserRole(roleName);
-  return `${role.charAt(0).toUpperCase()}${role.slice(1)} role`;
+  return `${formatRoleName(roleName)} role`;
 }
 
 export function getSubjectDisplayLabel(

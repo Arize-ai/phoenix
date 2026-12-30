@@ -1,6 +1,11 @@
 import { css } from "@emotion/react";
 import type { ReactNode } from "react";
-import { Radio, RadioGroup } from "react-aria-components";
+import {
+  Header,
+  ListBoxSection,
+  Radio,
+  RadioGroup,
+} from "react-aria-components";
 
 import {
   Button,
@@ -15,6 +20,8 @@ import {
   TextArea,
   TextField,
 } from "@phoenix/components";
+import { UserPicture } from "@phoenix/components/user/UserPicture";
+import { normalizeUserRole } from "@phoenix/constants";
 import { assertUnreachable } from "@phoenix/typeUtils";
 
 import type { AccessPolicySubjectDisplay } from "./AccessPolicySentence";
@@ -23,9 +30,11 @@ import {
   AccessPolicySentence,
   accessSentencePartsCSS,
   formatRoleLabel,
+  formatRoleName,
   getScopeDisplayLabel,
   getSubjectDisplayLabel,
   SubjectChip,
+  SubjectIcon,
 } from "./AccessPolicySentence";
 import type {
   AccessPolicyDraft,
@@ -531,6 +540,75 @@ function describePickedSubject({
   }
 }
 
+const subjectSectionCSS = css`
+  .react-aria-Header {
+    padding: var(--global-dimension-size-100) var(--global-dimension-size-200)
+      var(--global-dimension-size-25);
+    font-size: var(--global-font-size-xxs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--global-text-color-500);
+  }
+`;
+
+const subjectOptionCSS = css`
+  gap: var(--global-dimension-size-100);
+  flex-wrap: nowrap;
+
+  .access-subject-option__label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .access-subject-option__detail {
+    flex: none;
+    font-size: var(--global-font-size-xs);
+    color: var(--global-text-color-500);
+  }
+`;
+
+function SubjectOption({
+  leading,
+  label,
+  detail,
+}: {
+  leading: ReactNode;
+  label: string;
+  detail: string | null;
+}) {
+  return (
+    <span css={[accessSentencePartsCSS, subjectOptionCSS]}>
+      {leading}
+      <span className="access-subject-option__label">{label}</span>
+      {detail && (
+        <span className="access-subject-option__detail">{detail}</span>
+      )}
+    </span>
+  );
+}
+
+function formatPeopleCount(numPeople: number): string {
+  return formatCount({
+    count: numPeople,
+    singular: "person",
+    plural: "people",
+  });
+}
+
+function getUserRoleDetail({
+  user,
+  roles,
+}: {
+  user: AccessPolicyEditorUser;
+  roles: readonly AccessPolicyEditorRole[];
+}): string | null {
+  const role = roles.find((candidate) => candidate.id === user.roleId);
+  return role ? normalizeUserRole(role.name) : null;
+}
+
 export function WhoStep({
   draft,
   options,
@@ -561,27 +639,65 @@ export function WhoStep({
           onChange(key == null ? null : fromSubjectKey(String(key)))
         }
       >
-        <ComboBoxItem id="everyone" textValue="Everyone">
-          Everyone
-        </ComboBoxItem>
-        {options.roles.map((role) => (
-          <ComboBoxItem
-            key={role.id}
-            id={`role:${role.id}`}
-            textValue={formatRoleLabel(role.name)}
-          >
-            {formatRoleLabel(role.name)}
+        <ListBoxSection css={subjectSectionCSS}>
+          <Header>Everyone</Header>
+          <ComboBoxItem id="everyone" textValue="Everyone">
+            <SubjectOption
+              leading={<SubjectIcon subject={{ kind: "everyone" }} />}
+              label="Everyone"
+              detail={formatPeopleCount(options.users.length)}
+            />
           </ComboBoxItem>
-        ))}
-        {options.users.map((user) => (
-          <ComboBoxItem
-            key={user.id}
-            id={`user:${user.id}`}
-            textValue={user.username}
-          >
-            {user.username}
-          </ComboBoxItem>
-        ))}
+        </ListBoxSection>
+        {options.users.length > 0 && (
+          <ListBoxSection css={subjectSectionCSS}>
+            <Header>People</Header>
+            {options.users.map((user) => (
+              <ComboBoxItem
+                key={user.id}
+                id={`user:${user.id}`}
+                textValue={user.username}
+              >
+                <SubjectOption
+                  leading={
+                    <UserPicture
+                      name={user.username}
+                      profilePictureUrl={user.profilePictureUrl}
+                      size={18}
+                    />
+                  }
+                  label={user.username}
+                  detail={getUserRoleDetail({ user, roles: options.roles })}
+                />
+              </ComboBoxItem>
+            ))}
+          </ListBoxSection>
+        )}
+        {options.roles.length > 0 && (
+          <ListBoxSection css={subjectSectionCSS}>
+            <Header>Roles</Header>
+            {options.roles.map((role) => (
+              <ComboBoxItem
+                key={role.id}
+                id={`role:${role.id}`}
+                textValue={formatRoleLabel(role.name)}
+              >
+                <SubjectOption
+                  leading={
+                    <SubjectIcon
+                      subject={{ kind: "role", roleName: role.name }}
+                    />
+                  }
+                  label={formatRoleName(role.name)}
+                  detail={formatPeopleCount(
+                    options.users.filter((user) => user.roleId === role.id)
+                      .length
+                  )}
+                />
+              </ComboBoxItem>
+            ))}
+          </ListBoxSection>
+        )}
       </ComboBox>
       {draft.subject && (
         <span css={pickedCSS}>
