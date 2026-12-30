@@ -825,6 +825,37 @@ async function buildMessagesFromFlags(
   return messages.length > 0 ? messages : undefined;
 }
 
+const INVOCATION_PARAMETERS_TYPES: Record<
+  PromptVersionData["invocation_parameters"]["type"],
+  true
+> = {
+  openai: true,
+  azure_openai: true,
+  anthropic: true,
+  google: true,
+  deepseek: true,
+  xai: true,
+  ollama: true,
+  aws: true,
+  cerebras: true,
+  fireworks: true,
+  groq: true,
+  moonshot: true,
+  perplexity: true,
+  together: true,
+  zai: true,
+  meta: true,
+};
+
+function isInvocationParametersType(
+  value: string
+): value is PromptVersionData["invocation_parameters"]["type"] {
+  return Object.prototype.hasOwnProperty.call(
+    INVOCATION_PARAMETERS_TYPES,
+    value
+  );
+}
+
 /**
  * The invocation-parameters `type` the server expects for a provider. Mirrors
  * `_expected_invocation_family` in
@@ -867,31 +898,50 @@ function buildInvocationParameters({
   options: PromptCreateOptions;
 }): PromptVersionData["invocation_parameters"] {
   const type = getInvocationParametersType(provider);
-  if (
-    fromFile !== undefined &&
-    (fromFile === null ||
+  let fileFields: Record<string, unknown> = {};
+  if (fromFile !== undefined) {
+    if (
+      fromFile === null ||
       typeof fromFile !== "object" ||
-      typeof fromFile.type !== "string")
-  ) {
-    throw new InvalidArgumentError(
-      '--file invocation_parameters needs a "type", such as {"type": "openai", "openai": {"temperature": 0}}.'
+      Array.isArray(fromFile) ||
+      typeof fromFile.type !== "string"
+    ) {
+      throw new InvalidArgumentError(
+        '--file invocation_parameters needs a "type", such as {"type": "openai", "openai": {"temperature": 0}}.'
+      );
+    }
+    if (!isInvocationParametersType(fromFile.type)) {
+      throw new InvalidArgumentError(
+        `Unknown --file invocation_parameters type "${fromFile.type}". Expected one of: ${Object.keys(INVOCATION_PARAMETERS_TYPES).join(", ")}.`
+      );
+    }
+    const record = fromFile as unknown as Record<string, unknown>;
+    const unexpectedKeys = Object.keys(record).filter(
+      (key) => key !== "type" && key !== fromFile.type
     );
+    if (unexpectedKeys.length > 0) {
+      throw new InvalidArgumentError(
+        `Invalid --file invocation_parameters: unexpected keys ${unexpectedKeys.join(", ")}. Nest parameters under "${fromFile.type}", such as {"type": "${fromFile.type}", "${fromFile.type}": {"temperature": 0}}.`
+      );
+    }
+    const nested = record[fromFile.type];
+    if (
+      nested !== undefined &&
+      (nested === null || typeof nested !== "object" || Array.isArray(nested))
+    ) {
+      throw new InvalidArgumentError(
+        `Invalid --file invocation_parameters.${fromFile.type}: expected a JSON object.`
+      );
+    }
+    const fileType = getInvocationParametersType(fromFile.type.toUpperCase());
+    if (fileType !== type) {
+      writeError({
+        message: `Warning: Dropping the file's ${fileType} invocation parameters: ${provider} uses ${type} parameters.`,
+      });
+    } else if (nested !== undefined) {
+      fileFields = nested as Record<string, unknown>;
+    }
   }
-  const fileType = fromFile
-    ? getInvocationParametersType(fromFile.type.toUpperCase())
-    : undefined;
-  if (fileType !== undefined && fileType !== type) {
-    writeProgress({
-      message: `Dropping the file's ${fileType} invocation parameters: ${provider} uses ${type} parameters.`,
-      noProgress: !options.progress,
-    });
-  }
-  const fileFields =
-    fromFile && fileType === type
-      ? ((fromFile as unknown as Record<string, Record<string, unknown>>)[
-          fromFile.type
-        ] ?? {})
-      : {};
   const flagFields =
     options.invocationParameters === undefined
       ? {}
@@ -1020,9 +1070,26 @@ async function buildCreatePromptBody(
         });
   const messages = await buildMessagesFromFlags(options);
   if (messages === undefined && fromFile.template === undefined) {
+    const wrappedData = (fromFile as Record<string, unknown>).data;
+    if (
+      wrappedData !== null &&
+      typeof wrappedData === "object" &&
+      !Array.isArray(wrappedData) &&
+      "template" in wrappedData
+    ) {
+      throw new InvalidArgumentError(
+        'Missing a template at the top level of --file: found a "data" wrapper. Unwrap the REST response and pass the prompt version object directly (for example from `px prompt get --format json`).'
+      );
+    }
     throw new InvalidArgumentError(
       `Missing a template: pass --file, --template, --template-file, --message, --messages-file, or --system.\n${PROMPT_CREATE_USAGE}`
     );
+  }
+  if (messages !== undefined && fromFile.template !== undefined) {
+    writeError({
+      message:
+        "Warning: Replacing the template messages from --file because message flags were provided.",
+    });
   }
 
   const { provider, modelName } = resolveModel({ options, fromFile });
@@ -1097,9 +1164,13 @@ async function fetchLatestPromptVersionIfExists({
  * list of `{ loc, msg }` entries; anything else goes through `formatApiError`.
  */
 async function readValidationDetail(response: Response): Promise<string> {
+  const text = (await response.clone().text()).trim();
+  if (!text) {
+    return `${response.status} ${response.statusText}`;
+  }
   try {
-    const body = (await response.clone().json()) as { detail?: unknown };
-    if (Array.isArray(body.detail)) {
+    const body = JSON.parse(text) as { detail?: unknown };
+    if (body && typeof body === "object" && Array.isArray(body.detail)) {
       return body.detail
         .map((entry: { loc?: unknown[]; msg?: string }) => {
           // Pydantic repeats a tagged union's tag in `loc`
@@ -1120,7 +1191,7 @@ async function readValidationDetail(response: Response): Promise<string> {
     if (!(error instanceof SyntaxError)) {
       throw error;
     }
-    return `${response.status} ${response.statusText}`;
+    return text;
   }
 }
 
