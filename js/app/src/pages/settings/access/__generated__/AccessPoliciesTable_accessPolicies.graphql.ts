@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c5a067d70d2f71006f28a250fac2fb6e>>
+ * @generated SignedSource<<7e253a9e8169da6ab0aa09335f05f311>>
  * @lightSyntaxTransform
  */
 
@@ -176,6 +176,13 @@ return {
                               "args": null,
                               "kind": "ScalarField",
                               "name": "displayName",
+                              "storageKey": null
+                            },
+                            {
+                              "alias": null,
+                              "args": null,
+                              "kind": "ScalarField",
+                              "name": "memberCount",
                               "storageKey": null
                             }
                           ],

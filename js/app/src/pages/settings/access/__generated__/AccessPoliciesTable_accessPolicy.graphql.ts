@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ec7b34e8c069e8b785f59cc72899ad26>>
+ * @generated SignedSource<<bc65ee493a1bce075bed9881249c8fec>>
  * @lightSyntaxTransform
  */
 
@@ -33,6 +33,7 @@ export type AccessPoliciesTable_accessPolicy$data = {
     readonly displayName: string | null;
     readonly groupKey: string;
     readonly id: string;
+    readonly memberCount: number;
   } | {
     readonly __typename: "UserRole";
     readonly id: string;
@@ -54,6 +55,6 @@ const node: ReaderInlineDataFragment = {
   "name": "AccessPoliciesTable_accessPolicy"
 };
 
-(node as any).hash = "d8b5fec26e5ab7ac891cc4e8546296c4";
+(node as any).hash = "f793fdeb82d9d17f4d462d7a525c7d14";
 
 export default node;

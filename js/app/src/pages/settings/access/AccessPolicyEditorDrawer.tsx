@@ -157,6 +157,16 @@ function useAccessPolicyEditorOptions(): AccessPolicyEditorOptions {
             }
           }
         }
+        userGroups(first: 1000) {
+          edges {
+            node {
+              id
+              groupKey
+              displayName
+              memberCount
+            }
+          }
+        }
         projects(first: 1000) {
           edges {
             node {
@@ -180,6 +190,11 @@ function useAccessPolicyEditorOptions(): AccessPolicyEditorOptions {
       email: node.email ?? null,
       profilePictureUrl: node.profilePictureUrl ?? null,
       roleId: node.role.id,
+    })),
+    groups: data.userGroups.edges.map(({ node }) => ({
+      id: node.id,
+      displayName: node.displayName ?? node.groupKey,
+      memberCount: node.memberCount,
     })),
     projects: data.projects.edges.map((edge) => edge.node),
     projectCount: data.projectCount,

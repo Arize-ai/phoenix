@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<77ac927e786d095aa62bc34bd5c33b00>>
+ * @generated SignedSource<<023695c9e9a5b30a33b60ef3ace04e90>>
  * @lightSyntaxTransform
  */
 
@@ -142,6 +142,13 @@ v9 = {
       "args": null,
       "kind": "ScalarField",
       "name": "displayName",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "memberCount",
       "storageKey": null
     }
   ],
@@ -353,12 +360,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "ab12d8dac1f9124288671ad5cb05b39e",
+    "cacheID": "671a8ea71b527d92fc9ca4c51312c694",
     "id": null,
     "metadata": {},
     "name": "AccessPolicyEditorDrawerMutation",
     "operationKind": "mutation",
-    "text": "mutation AccessPolicyEditorDrawerMutation(\n  $input: CreateAccessPolicyInput!\n) {\n  createAccessPolicy(input: $input) {\n    node {\n      ...AccessPoliciesTable_accessPolicy\n      id\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  subject {\n    __typename\n    ... on User {\n      id\n      username\n      profilePictureUrl\n    }\n    ... on UserRole {\n      id\n      name\n    }\n    ... on UserGroup {\n      id\n      groupKey\n      displayName\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    permissions\n    id\n  }\n  project {\n    id\n    name\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
+    "text": "mutation AccessPolicyEditorDrawerMutation(\n  $input: CreateAccessPolicyInput!\n) {\n  createAccessPolicy(input: $input) {\n    node {\n      ...AccessPoliciesTable_accessPolicy\n      id\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  subject {\n    __typename\n    ... on User {\n      id\n      username\n      profilePictureUrl\n    }\n    ... on UserRole {\n      id\n      name\n    }\n    ... on UserGroup {\n      id\n      groupKey\n      displayName\n      memberCount\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    permissions\n    id\n  }\n  project {\n    id\n    name\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
   }
 };
 })();

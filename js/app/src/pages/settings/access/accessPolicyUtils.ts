@@ -3,7 +3,7 @@ import { assertUnreachable } from "@phoenix/typeUtils";
 import type { CreateAccessPolicyInput } from "./__generated__/AccessPolicyEditorDrawerMutation.graphql";
 
 /**
- * Who a policy grants access to. Groups can be listed but not yet chosen in the editor.
+ * Who a policy grants access to.
  */
 export type AccessPolicySubjectRef =
   | { kind: "everyone" }
@@ -11,10 +11,7 @@ export type AccessPolicySubjectRef =
   | { kind: "user"; userId: string }
   | { kind: "group"; userGroupId: string };
 
-export type AccessPolicyDraftSubject = Exclude<
-  AccessPolicySubjectRef,
-  { kind: "group" }
->;
+export type AccessPolicyDraftSubject = AccessPolicySubjectRef;
 
 export type AccessPolicyDraftScope =
   | { kind: "allProjects" }
@@ -56,6 +53,8 @@ function toSubjectInput(
       return { userRoleId: subject.userRoleId };
     case "user":
       return { userId: subject.userId };
+    case "group":
+      return { userGroupId: subject.userGroupId };
     default:
       return assertUnreachable(subject);
   }

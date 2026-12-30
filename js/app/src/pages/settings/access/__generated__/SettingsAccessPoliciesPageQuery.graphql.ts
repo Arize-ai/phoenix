@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<afc814b9583f25cf5869f74af94cf1b5>>
+ * @generated SignedSource<<ce668ec295a1b5be150f0466e684f700>>
  * @lightSyntaxTransform
  */
 
@@ -220,6 +220,13 @@ return {
                             "kind": "ScalarField",
                             "name": "displayName",
                             "storageKey": null
+                          },
+                          {
+                            "alias": null,
+                            "args": null,
+                            "kind": "ScalarField",
+                            "name": "memberCount",
+                            "storageKey": null
                           }
                         ],
                         "type": "UserGroup",
@@ -337,12 +344,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "95c824c800243d360855c118631d4710",
+    "cacheID": "dc04e7aa4b800d528a6534bb85c0ccc8",
     "id": null,
     "metadata": {},
     "name": "SettingsAccessPoliciesPageQuery",
     "operationKind": "query",
-    "text": "query SettingsAccessPoliciesPageQuery {\n  ...AccessPoliciesTable_accessPolicies\n  users(first: 1000) {\n    edges {\n      node {\n        id\n        role {\n          id\n        }\n      }\n    }\n  }\n  projectCount\n}\n\nfragment AccessPoliciesTable_accessPolicies on Query {\n  accessPolicies(first: 1000) {\n    edges {\n      node {\n        ...AccessPoliciesTable_accessPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  subject {\n    __typename\n    ... on User {\n      id\n      username\n      profilePictureUrl\n    }\n    ... on UserRole {\n      id\n      name\n    }\n    ... on UserGroup {\n      id\n      groupKey\n      displayName\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    permissions\n    id\n  }\n  project {\n    id\n    name\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
+    "text": "query SettingsAccessPoliciesPageQuery {\n  ...AccessPoliciesTable_accessPolicies\n  users(first: 1000) {\n    edges {\n      node {\n        id\n        role {\n          id\n        }\n      }\n    }\n  }\n  projectCount\n}\n\nfragment AccessPoliciesTable_accessPolicies on Query {\n  accessPolicies(first: 1000) {\n    edges {\n      node {\n        ...AccessPoliciesTable_accessPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment AccessPoliciesTable_accessPolicy on AccessPolicy {\n  id\n  name\n  subject {\n    __typename\n    ... on User {\n      id\n      username\n      profilePictureUrl\n    }\n    ... on UserRole {\n      id\n      name\n    }\n    ... on UserGroup {\n      id\n      groupKey\n      displayName\n      memberCount\n    }\n    ... on Node {\n      __isNode: __typename\n      id\n    }\n  }\n  permissionSet {\n    permissions\n    id\n  }\n  project {\n    id\n    name\n  }\n  conditions {\n    resourceAttributeKey\n  }\n}\n"
   }
 };
 })();

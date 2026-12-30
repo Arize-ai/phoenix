@@ -59,6 +59,7 @@ const ACCESS_POLICY_FRAGMENT = graphql`
         id
         groupKey
         displayName
+        memberCount
       }
     }
     permissionSet {
@@ -81,6 +82,11 @@ type AccessPolicyRow = {
   name: string | null;
   subjectRef: AccessPolicySubjectRef | null;
   subjectDisplay: AccessPolicySubjectDisplay | null;
+  /**
+   * Group members aren't loaded with the users, so a group policy carries
+   * its own count.
+   */
+  numGroupMembers: number | null;
   permissions: readonly string[];
   scope: AccessPolicyScopeDisplay;
 };
@@ -88,11 +94,13 @@ type AccessPolicyRow = {
 function toSubjectParts(subject: AccessPolicyData["subject"]): {
   subjectRef: AccessPolicySubjectRef | null;
   subjectDisplay: AccessPolicySubjectDisplay | null;
+  numGroupMembers: number | null;
 } {
   if (subject == null) {
     return {
       subjectRef: { kind: "everyone" },
       subjectDisplay: { kind: "everyone" },
+      numGroupMembers: null,
     };
   }
   switch (subject.__typename) {
@@ -104,11 +112,13 @@ function toSubjectParts(subject: AccessPolicyData["subject"]): {
           username: subject.username,
           profilePictureUrl: subject.profilePictureUrl ?? null,
         },
+        numGroupMembers: null,
       };
     case "UserRole":
       return {
         subjectRef: { kind: "role", userRoleId: subject.id },
         subjectDisplay: { kind: "role", roleName: subject.name },
+        numGroupMembers: null,
       };
     case "UserGroup":
       return {
@@ -117,9 +127,10 @@ function toSubjectParts(subject: AccessPolicyData["subject"]): {
           kind: "group",
           displayName: subject.displayName ?? subject.groupKey,
         },
+        numGroupMembers: subject.memberCount,
       };
     case "%other":
-      return { subjectRef: null, subjectDisplay: null };
+      return { subjectRef: null, subjectDisplay: null, numGroupMembers: null };
     default:
       return assertUnreachable(subject);
   }
@@ -178,17 +189,15 @@ function getAppliesToText({
   users: readonly AccessPolicyCandidateUser[];
   projectCount: number;
 }): string {
-  const matchedUsers = row.subjectRef
-    ? listUsersMatchingSubject({ subject: row.subjectRef, users })
-    : null;
+  const numUsers =
+    row.numGroupMembers ??
+    (row.subjectRef
+      ? listUsersMatchingSubject({ subject: row.subjectRef, users })?.length
+      : null);
   const usersText =
-    matchedUsers == null
-      ? "Group members"
-      : formatCount({
-          count: matchedUsers.length,
-          singular: "user",
-          plural: "users",
-        });
+    numUsers == null
+      ? "--"
+      : formatCount({ count: numUsers, singular: "user", plural: "users" });
   return `${usersText} · ${getProjectsText({ scope: row.scope, projectCount })}`;
 }
 

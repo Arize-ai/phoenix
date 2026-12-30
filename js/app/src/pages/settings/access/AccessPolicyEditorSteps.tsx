@@ -60,6 +60,12 @@ export type AccessPolicyEditorUser = {
 
 export type AccessPolicyEditorRole = { id: string; name: string };
 
+export type AccessPolicyEditorGroup = {
+  id: string;
+  displayName: string;
+  memberCount: number;
+};
+
 export type AccessPolicyEditorPermissionSet = {
   id: string;
   name: string;
@@ -71,6 +77,7 @@ export type AccessPolicyEditorProject = { id: string; name: string };
 export type AccessPolicyEditorOptions = {
   users: readonly AccessPolicyEditorUser[];
   roles: readonly AccessPolicyEditorRole[];
+  groups: readonly AccessPolicyEditorGroup[];
   permissionSets: readonly AccessPolicyEditorPermissionSet[];
   projects: readonly AccessPolicyEditorProject[];
   projectCount: number;
@@ -111,9 +118,37 @@ export function getDraftSubjectDisplay({
           }
         : null;
     }
+    case "group": {
+      const group = options.groups.find(
+        (candidate) => candidate.id === subject.userGroupId
+      );
+      return group ? { kind: "group", displayName: group.displayName } : null;
+    }
     default:
       return assertUnreachable(subject);
   }
+}
+
+/**
+ * How many users the subject covers today, and who they are when the editor
+ * knows. It does not load group members, only their count.
+ */
+export function getDraftSubjectUsers({
+  subject,
+  options,
+}: {
+  subject: AccessPolicyDraftSubject;
+  options: AccessPolicyEditorOptions;
+}): { numUsers: number; users: AccessPolicyEditorUser[] | null } {
+  if (subject.kind === "group") {
+    const group = options.groups.find(
+      (candidate) => candidate.id === subject.userGroupId
+    );
+    return { numUsers: group?.memberCount ?? 0, users: null };
+  }
+  const users =
+    listUsersMatchingSubject({ subject, users: options.users }) ?? [];
+  return { numUsers: users.length, users };
 }
 
 export function getDraftScopeDisplay({
@@ -500,6 +535,8 @@ function toSubjectKey(subject: AccessPolicyDraftSubject | null): string | null {
       return `role:${subject.userRoleId}`;
     case "user":
       return `user:${subject.userId}`;
+    case "group":
+      return `group:${subject.userGroupId}`;
     default:
       return assertUnreachable(subject);
   }
@@ -516,6 +553,9 @@ function fromSubjectKey(key: string): AccessPolicyDraftSubject | null {
   if (kind === "user" && id) {
     return { kind: "user", userId: id };
   }
+  if (kind === "group" && id) {
+    return { kind: "group", userGroupId: id };
+  }
   return null;
 }
 
@@ -526,15 +566,19 @@ function describePickedSubject({
   subject: AccessPolicyDraftSubject;
   options: AccessPolicyEditorOptions;
 }): string | null {
-  const matchedUsers =
-    listUsersMatchingSubject({ subject, users: options.users }) ?? [];
+  const { numUsers, users: matchedUsers } = getDraftSubjectUsers({
+    subject,
+    options,
+  });
   switch (subject.kind) {
     case "everyone":
-      return `All ${formatCount({ count: matchedUsers.length, singular: "person", plural: "people" })}, including people who join later.`;
+      return `All ${formatCount({ count: numUsers, singular: "person", plural: "people" })}, including people who join later.`;
     case "role":
-      return `${formatCount({ count: matchedUsers.length, singular: "person has", plural: "people have" })} this role today.`;
+      return `${formatCount({ count: numUsers, singular: "person has", plural: "people have" })} this role today.`;
     case "user":
-      return matchedUsers[0]?.email ?? null;
+      return matchedUsers?.[0]?.email ?? null;
+    case "group":
+      return `${formatCount({ count: numUsers, singular: "person is", plural: "people are" })} in this group today. Access follows membership in your identity provider.`;
     default:
       return assertUnreachable(subject);
   }
@@ -630,8 +674,8 @@ export function WhoStep({
   return (
     <Flex direction="column" gap="size-150">
       <ComboBox
-        label="Person or role"
-        placeholder="Search people or roles"
+        label="Person, group or role"
+        placeholder="Search people, groups or roles"
         size="L"
         menuTrigger="focus"
         selectedKey={toSubjectKey(draft.subject)}
@@ -649,6 +693,31 @@ export function WhoStep({
             />
           </ComboBoxItem>
         </ListBoxSection>
+        {options.groups.length > 0 && (
+          <ListBoxSection css={subjectSectionCSS}>
+            <Header>Groups</Header>
+            {options.groups.map((group) => (
+              <ComboBoxItem
+                key={group.id}
+                id={`group:${group.id}`}
+                textValue={group.displayName}
+              >
+                <SubjectOption
+                  leading={
+                    <SubjectIcon
+                      subject={{
+                        kind: "group",
+                        displayName: group.displayName,
+                      }}
+                    />
+                  }
+                  label={group.displayName}
+                  detail={formatPeopleCount(group.memberCount)}
+                />
+              </ComboBoxItem>
+            ))}
+          </ListBoxSection>
+        )}
         {options.users.length > 0 && (
           <ListBoxSection css={subjectSectionCSS}>
             <Header>People</Header>

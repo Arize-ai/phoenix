@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<fcc730290a8978835afac5cd91bfe7ed>>
+ * @generated SignedSource<<12d1db06bc9d09661cb6f50a5cdaeda1>>
  * @lightSyntaxTransform
  */
 
@@ -26,6 +26,16 @@ export type AccessPolicyEditorDrawerOptionsQuery$data = {
       readonly node: {
         readonly id: string;
         readonly name: string;
+      };
+    }>;
+  };
+  readonly userGroups: {
+    readonly edges: ReadonlyArray<{
+      readonly node: {
+        readonly displayName: string | null;
+        readonly groupKey: string;
+        readonly id: string;
+        readonly memberCount: number;
       };
     }>;
   };
@@ -201,6 +211,61 @@ v4 = [
   {
     "alias": null,
     "args": (v0/*:: as any*/),
+    "concreteType": "UserGroupConnection",
+    "kind": "LinkedField",
+    "name": "userGroups",
+    "plural": false,
+    "selections": [
+      {
+        "alias": null,
+        "args": null,
+        "concreteType": "UserGroupEdge",
+        "kind": "LinkedField",
+        "name": "edges",
+        "plural": true,
+        "selections": [
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "UserGroup",
+            "kind": "LinkedField",
+            "name": "node",
+            "plural": false,
+            "selections": [
+              (v1/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "groupKey",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "displayName",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "memberCount",
+                "storageKey": null
+              }
+            ],
+            "storageKey": null
+          }
+        ],
+        "storageKey": null
+      }
+    ],
+    "storageKey": "userGroups(first:1000)"
+  },
+  {
+    "alias": null,
+    "args": (v0/*:: as any*/),
     "concreteType": "ProjectConnection",
     "kind": "LinkedField",
     "name": "projects",
@@ -256,16 +321,16 @@ return {
     "selections": (v4/*:: as any*/)
   },
   "params": {
-    "cacheID": "e02d2c8767739b1cc87ebb1daa19b46f",
+    "cacheID": "5f273b382c279265f7864d5935338ae4",
     "id": null,
     "metadata": {},
     "name": "AccessPolicyEditorDrawerOptionsQuery",
     "operationKind": "query",
-    "text": "query AccessPolicyEditorDrawerOptionsQuery {\n  permissionSets(first: 1000) {\n    edges {\n      node {\n        id\n        name\n        permissions\n      }\n    }\n  }\n  userRoles {\n    id\n    name\n  }\n  users(first: 1000) {\n    edges {\n      node {\n        id\n        username\n        email\n        profilePictureUrl\n        role {\n          id\n        }\n      }\n    }\n  }\n  projects(first: 1000) {\n    edges {\n      node {\n        id\n        name\n      }\n    }\n  }\n  projectCount\n}\n"
+    "text": "query AccessPolicyEditorDrawerOptionsQuery {\n  permissionSets(first: 1000) {\n    edges {\n      node {\n        id\n        name\n        permissions\n      }\n    }\n  }\n  userRoles {\n    id\n    name\n  }\n  users(first: 1000) {\n    edges {\n      node {\n        id\n        username\n        email\n        profilePictureUrl\n        role {\n          id\n        }\n      }\n    }\n  }\n  userGroups(first: 1000) {\n    edges {\n      node {\n        id\n        groupKey\n        displayName\n        memberCount\n      }\n    }\n  }\n  projects(first: 1000) {\n    edges {\n      node {\n        id\n        name\n      }\n    }\n  }\n  projectCount\n}\n"
   }
 };
 })();
 
-(node as any).hash = "ce8a6dad0ebbe2fc4286be5a83fe9377";
+(node as any).hash = "c137f8f74e3cb9c5a797d0d52d6fdeda";
 
 export default node;

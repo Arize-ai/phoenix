@@ -70,6 +70,18 @@ describe("parseAccessPolicyDraft", () => {
       },
     });
   });
+
+  it("sends a group subject by its id", () => {
+    expect(
+      parseAccessPolicyDraft({
+        ...createEmptyAccessPolicyDraft({ permissionSetId: "set-1" }),
+        subject: { kind: "group", userGroupId: "group-1" },
+      })
+    ).toMatchObject({
+      ok: true,
+      input: { subject: { userGroupId: "group-1" } },
+    });
+  });
 });
 
 describe("getAccessVerb", () => {

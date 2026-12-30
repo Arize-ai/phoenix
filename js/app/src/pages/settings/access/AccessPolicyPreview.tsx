@@ -9,13 +9,15 @@ import type {
   AccessPolicyEditorOptions,
   AccessPolicyEditorUser,
 } from "./AccessPolicyEditorSteps";
-import { getDraftPermissionSet } from "./AccessPolicyEditorSteps";
+import {
+  getDraftPermissionSet,
+  getDraftSubjectUsers,
+} from "./AccessPolicyEditorSteps";
 import type { AccessPolicyDraft } from "./accessPolicyUtils";
 import {
   formatCount,
   getAccessVerb,
   getAccessVerbPhrase,
-  listUsersMatchingSubject,
 } from "./accessPolicyUtils";
 
 const NUM_PEOPLE_SHOWN = 6;
@@ -113,11 +115,8 @@ export function AccessPolicyPreview({
   options: AccessPolicyEditorOptions;
 }) {
   const permissionSet = getDraftPermissionSet({ draft, options });
-  const matchedUsers = draft.subject
-    ? (listUsersMatchingSubject({
-        subject: draft.subject,
-        users: options.users,
-      }) ?? [])
+  const subjectUsers = draft.subject
+    ? getDraftSubjectUsers({ subject: draft.subject, options })
     : null;
   const numProjects = countDraftProjects({ draft, options });
 
@@ -126,16 +125,18 @@ export function AccessPolicyPreview({
       <Text size="XS" color="text-500" weight="heavy">
         Preview
       </Text>
-      {matchedUsers == null ? (
+      {subjectUsers == null ? (
         <span className="access-preview__verdict" data-muted="true">
           Choose who gets access. You see who it matches before you save.
         </span>
       ) : (
         <span className="access-preview__verdict">
-          {`${formatCount({ count: matchedUsers.length, singular: "person", plural: "people" })} can ${permissionSet ? getAccessVerbPhrase(getAccessVerb(permissionSet.permissions)) : "access"} ${formatCount({ count: numProjects, singular: "project", plural: "projects" })}.`}
+          {`${formatCount({ count: subjectUsers.numUsers, singular: "person", plural: "people" })} can ${permissionSet ? getAccessVerbPhrase(getAccessVerb(permissionSet.permissions)) : "access"} ${formatCount({ count: numProjects, singular: "project", plural: "projects" })}.`}
         </span>
       )}
-      {matchedUsers != null && <MatchedPeople users={matchedUsers} />}
+      {subjectUsers?.users != null && (
+        <MatchedPeople users={subjectUsers.users} />
+      )}
     </div>
   );
 }
