@@ -2772,13 +2772,15 @@ class ResourceAttribute(HasId):
 class AccessPolicy(HasId):
     """Grants a permission set on resources of one type to a subject.
 
-    The subject is one user, group or role; none means everyone. The resources are one
-    resource, every resource of the type, or those matching an attribute filter. A fixed
-    filter compares a resource attribute to a value; a dynamic filter compares it to an
-    attribute of the requesting user or of their groups.
+    The subject is one user, group or role; none means everyone. The policy covers one
+    resource when it names one and every resource of the type otherwise, narrowed to the
+    resources meeting every one of its conditions. Policies are allow-only and additive:
+    a user holds a permission on a resource when any one policy grants it.
     """
 
     __tablename__ = "access_policies"
+    name: Mapped[Optional[str]] = mapped_column(unique=True)
+    description: Mapped[Optional[str]]
     user_group_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("user_groups.id", ondelete="CASCADE"),
         index=True,
@@ -2800,11 +2802,12 @@ class AccessPolicy(HasId):
         ForeignKey("projects.id", ondelete="CASCADE"),
         index=True,
     )
-    resource_attribute_key: Mapped[Optional[str]]
-    resource_attribute_value: Mapped[Optional[str]]
-    subject_type: Mapped[Optional[AccessPolicySubjectType]] = mapped_column(String)
-    subject_attribute_key: Mapped[Optional[str]]
-    operator: Mapped[Optional[AccessPolicyOperator]] = mapped_column(String)
+    conditions: Mapped[list["AccessPolicyCondition"]] = relationship(
+        "AccessPolicyCondition",
+        back_populates="access_policy",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
     __table_args__ = (
         CheckConstraint(
             "(user_group_id IS NULL OR (user_id IS NULL AND user_role_id IS NULL))"
@@ -2818,19 +2821,38 @@ class AccessPolicy(HasId):
             f"resource_type = '{Project.__tablename__}' OR project_id IS NULL",
             name="project_id_matches_resource_type",
         ),
+        CheckConstraint(_is_trimmed_and_non_empty("name"), name="valid_name"),
+        dict(sqlite_autoincrement=True),
+    )
+
+
+class AccessPolicyCondition(HasId):
+    """One condition of an access policy; a resource matches when it meets all of them.
+
+    A fixed condition compares a resource attribute to a value. A dynamic condition
+    compares it to an attribute of the requesting user or of their groups, requiring
+    either a shared value (intersects) or identical value sets (equals).
+    """
+
+    __tablename__ = "access_policy_conditions"
+    access_policy_id: Mapped[int] = mapped_column(
+        ForeignKey("access_policies.id", ondelete="CASCADE"),
+        index=True,
+    )
+    resource_attribute_key: Mapped[str]
+    resource_attribute_value: Mapped[Optional[str]]
+    subject_type: Mapped[Optional[AccessPolicySubjectType]] = mapped_column(String)
+    subject_attribute_key: Mapped[Optional[str]]
+    operator: Mapped[Optional[AccessPolicyOperator]] = mapped_column(String)
+    access_policy: Mapped[AccessPolicy] = relationship(AccessPolicy, back_populates="conditions")
+    __table_args__ = (
         CheckConstraint(
-            "project_id IS NULL OR resource_attribute_key IS NULL",
-            name="resource_id_excludes_attribute_filter",
-        ),
-        CheckConstraint(
-            "(resource_attribute_key IS NULL AND resource_attribute_value IS NULL"
+            "(resource_attribute_value IS NOT NULL"
             " AND subject_type IS NULL AND subject_attribute_key IS NULL AND operator IS NULL)"
-            " OR (resource_attribute_key IS NOT NULL AND resource_attribute_value IS NOT NULL"
-            " AND subject_type IS NULL AND subject_attribute_key IS NULL AND operator IS NULL)"
-            " OR (resource_attribute_key IS NOT NULL AND resource_attribute_value IS NULL"
+            " OR (resource_attribute_value IS NULL"
             " AND subject_type IS NOT NULL AND subject_attribute_key IS NOT NULL"
             " AND operator IS NOT NULL)",
-            name="valid_attribute_filter",
+            name="fixed_or_dynamic_condition",
         ),
         CheckConstraint("subject_type IN ('user', 'group')", name="valid_subject_type"),
         CheckConstraint("operator IN ('equals', 'intersects')", name="valid_operator"),
@@ -2847,14 +2869,9 @@ class AccessPolicy(HasId):
             name="valid_subject_attribute_key",
         ),
         Index(
-            "ix_access_policies_unique_grant",
-            func.coalesce(text("user_group_id"), 0),
-            func.coalesce(text("user_id"), 0),
-            func.coalesce(text("user_role_id"), 0),
-            text("permission_set_id"),
-            text("resource_type"),
-            func.coalesce(text("project_id"), 0),
-            func.coalesce(text("resource_attribute_key"), ""),
+            "ix_access_policy_conditions_unique_condition",
+            text("access_policy_id"),
+            text("resource_attribute_key"),
             func.coalesce(text("resource_attribute_value"), ""),
             func.coalesce(text("subject_type"), ""),
             func.coalesce(text("subject_attribute_key"), ""),

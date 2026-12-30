@@ -84,22 +84,31 @@ async def test_additive_project_policies(db: DbSessionFactory) -> None:
                         value="Support",
                     ),
                     models.AccessPolicy(
-                        resource_type=models.Project.__tablename__, permission_set_id=writers.id
+                        resource_type=models.Project.__tablename__,
+                        permission_set_id=writers.id,
                     ),
                     models.AccessPolicy(
                         resource_type=models.Project.__tablename__,
                         permission_set_id=readers.id,
                         user_group_id=group.id,
-                        resource_attribute_key="team",
-                        resource_attribute_value="Search",
+                        conditions=[
+                            models.AccessPolicyCondition(
+                                resource_attribute_key="team",
+                                resource_attribute_value="Search",
+                            )
+                        ],
                     ),
                     models.AccessPolicy(
                         resource_type=models.Project.__tablename__,
                         permission_set_id=readers.id,
-                        resource_attribute_key="team",
-                        subject_attribute_key="team",
-                        subject_type="user",
-                        operator="equals",
+                        conditions=[
+                            models.AccessPolicyCondition(
+                                resource_attribute_key="team",
+                                subject_attribute_key="team",
+                                subject_type="user",
+                                operator="equals",
+                            )
+                        ],
                     ),
                 ]
             )
@@ -170,10 +179,14 @@ async def test_dynamic_project_attributes(
                 models.AccessPolicy(
                     resource_type=models.Project.__tablename__,
                     permission_set_id=viewer_id,
-                    subject_type=subject_type,
-                    operator=operator,
-                    subject_attribute_key="regions",
-                    resource_attribute_key="locations",
+                    conditions=[
+                        models.AccessPolicyCondition(
+                            subject_type=subject_type,
+                            operator=operator,
+                            subject_attribute_key="regions",
+                            resource_attribute_key="locations",
+                        )
+                    ],
                 )
             )
             for name, values in {
@@ -247,10 +260,14 @@ async def test_group_policy_only_uses_attributes_of_eligible_groups(db: DbSessio
                 resource_type=models.Project.__tablename__,
                 permission_set_id=viewer_id,
                 user_group_id=search.id,
-                subject_type="group",
-                operator="equals",
-                resource_attribute_key="team",
-                subject_attribute_key="team",
+                conditions=[
+                    models.AccessPolicyCondition(
+                        subject_type="group",
+                        operator="equals",
+                        resource_attribute_key="team",
+                        subject_attribute_key="team",
+                    )
+                ],
             )
             session.add(policy)
         url = "v1/projects/tickets"
@@ -268,3 +285,68 @@ async def test_group_policy_only_uses_attributes_of_eligible_groups(db: DbSessio
                 )
             )
         assert (await client.get(url, headers=headers)).status_code == 404
+
+
+async def test_policy_conditions_must_all_be_met(db: DbSessionFactory) -> None:
+    async with _auth_app(db) as (app, client):
+        member = await _add_user(db, "MEMBER")
+        headers = _bearer(await _api_key(app.state.get_token_store(), member))
+        async with db() as session:
+            viewer_id = (
+                await session.scalars(
+                    select(models.PermissionSet.id).filter_by(name="Resource Viewer")
+                )
+            ).one()
+            session.add(models.UserAttribute(user_id=member.id, key="team", value="search"))
+            projects = {
+                "both": {"team": "search", "env": "prod"},
+                "team_only": {"team": "search", "env": "dev"},
+                "env_only": {"team": "support", "env": "prod"},
+            }
+            for name, attributes in projects.items():
+                project = models.Project(name=name)
+                session.add(project)
+                await session.flush()
+                session.add_all(
+                    models.ResourceAttribute(
+                        resource_type=models.Project.__tablename__,
+                        project_id=project.id,
+                        key=key,
+                        value=value,
+                    )
+                    for key, value in attributes.items()
+                )
+            policy = models.AccessPolicy(
+                resource_type=models.Project.__tablename__,
+                permission_set_id=viewer_id,
+                user_id=member.id,
+                conditions=[
+                    models.AccessPolicyCondition(
+                        resource_attribute_key="env", resource_attribute_value="prod"
+                    ),
+                    models.AccessPolicyCondition(
+                        resource_attribute_key="team",
+                        subject_type="user",
+                        subject_attribute_key="team",
+                        operator="intersects",
+                    ),
+                ],
+            )
+            session.add(policy)
+
+        async def project_names() -> set[str]:
+            response = await client.get("v1/projects", headers=headers)
+            assert response.status_code == 200
+            return {project["name"] for project in response.json()["data"]}
+
+        assert await project_names() == {"both"}
+        async with db() as session:
+            await session.execute(
+                delete(models.AccessPolicyCondition).where(
+                    models.AccessPolicyCondition.resource_attribute_key == "env"
+                )
+            )
+        assert await project_names() == {"both", "team_only"}
+        async with db() as session:
+            await session.execute(delete(models.AccessPolicyCondition))
+        assert await project_names() == set(projects)
