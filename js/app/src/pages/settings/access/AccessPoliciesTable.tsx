@@ -1,4 +1,3 @@
-import { css } from "@emotion/react";
 import { flexRender, useTable } from "@tanstack/react-table";
 import { useMemo } from "react";
 import { graphql, readInlineData, usePaginationFragment } from "react-relay";
@@ -188,10 +187,6 @@ function getAppliesToText({
   return `${peopleText} · ${getProjectsText({ scope: row.scope, projectCount })}`;
 }
 
-const policyNameCSS = css`
-  margin-top: var(--global-dimension-size-50);
-`;
-
 export function AccessPoliciesTable({
   query,
   users,
@@ -244,21 +239,24 @@ export function AccessPoliciesTable({
         header: "Policy",
         id: "policy",
         cell: ({ row }) => (
-          <>
-            <AccessPolicySentence
-              subject={row.original.subjectDisplay}
-              verb={getAccessVerb(row.original.permissions)}
-              scope={row.original.scope}
-            />
-            {row.original.name && (
-              <div css={policyNameCSS}>
-                <Text size="XS" color="text-500">
-                  {row.original.name}
-                </Text>
-              </div>
-            )}
-          </>
+          <AccessPolicySentence
+            subject={row.original.subjectDisplay}
+            verb={getAccessVerb(row.original.permissions)}
+            scope={row.original.scope}
+          />
         ),
+      },
+      {
+        header: "Name",
+        id: "name",
+        cell: ({ row }) =>
+          row.original.name ? (
+            <Text size="S">{row.original.name}</Text>
+          ) : (
+            <Text size="S" color="text-500">
+              Unnamed
+            </Text>
+          ),
       },
       {
         header: "Applies to",
