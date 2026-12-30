@@ -8,16 +8,21 @@ from base64 import b64decode, b64encode
 from collections.abc import Callable, Coroutine, Sequence
 from datetime import datetime, timedelta, timezone
 from secrets import token_bytes, token_hex
-from typing import Any, Optional
+from typing import Any, Optional, get_args
 
 import httpx2
 import pytest
 import sqlalchemy as sa
 from asgi_lifespan import LifespanManager
 from cryptography.fernet import Fernet
+from prometheus_client import REGISTRY
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from phoenix.config import ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS, ENV_PHOENIX_WEBHOOKS_ENABLED
+from phoenix.config import (
+    ENV_PHOENIX_ENABLE_PROMETHEUS,
+    ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS,
+    ENV_PHOENIX_WEBHOOKS_ENABLED,
+)
 from phoenix.db import models
 from phoenix.db.helpers import SupportedSQLDialect
 from phoenix.server.api.events.event_types import EventType
@@ -806,6 +811,7 @@ async def test_delivery_of_a_turned_off_destination_waits_until_it_is_turned_on(
 
 async def test_delivery_deleted_while_sending_is_dropped(db: DbSessionFactory) -> None:
     clock = _DatabaseClock()
+    num_attempts_by_result = _count_attempts_by_result()
     destination_id = await _add_destination(db)
     await _add_deliveries(db, destination_id=destination_id, next_attempt_at=clock.now)
     held_receiver = _HeldReceiver()
@@ -820,6 +826,142 @@ async def test_delivery_deleted_while_sending_is_dropped(db: DbSessionFactory) -
 
     async with db() as session:
         assert await session.scalar(sa.select(sa.func.count(models.DeliveryAttempt.id))) == 0
+    assert _count_attempts_by_result() == num_attempts_by_result
+
+
+def _count_attempts_by_result() -> dict[str, float]:
+    return {
+        result: REGISTRY.get_sample_value(
+            "phoenix_webhook_delivery_attempts_total", {"result": result}
+        )
+        or 0.0
+        for result in ("delivered", *get_args(models.DeliveryAttemptErrorType))
+    }
+
+
+@pytest.mark.parametrize(
+    "respond, address, result",
+    [
+        pytest.param(_respond(204), _PUBLIC_ADDRESS, "delivered", id="2xx"),
+        pytest.param(_respond(500), _PUBLIC_ADDRESS, "http_error", id="500"),
+        pytest.param(_raise(httpx2.ReadTimeout), _PUBLIC_ADDRESS, "timeout", id="timeout"),
+        pytest.param(
+            _raise(httpx2.ConnectError), _PUBLIC_ADDRESS, "connection_error", id="refused"
+        ),
+        pytest.param(_raise_tls_error, _PUBLIC_ADDRESS, "tls_error", id="tls"),
+        pytest.param(_respond(200), "10.0.0.5", "blocked_address", id="blocked"),
+    ],
+)
+async def test_recorded_attempt_is_counted_once_by_its_result(
+    db: DbSessionFactory, respond: Respond, address: str, result: str
+) -> None:
+    clock = _DatabaseClock()
+    destination_id = await _add_destination(db)
+    await _add_deliveries(db, destination_id=destination_id, next_attempt_at=clock.now)
+    worker = _worker(
+        db, clock=clock, receiver=_Receiver(respond), resolve_host=_resolve_to([address])
+    )
+    expected = _count_attempts_by_result()
+    expected[result] += 1
+    await _send_due_deliveries(worker)
+
+    assert _count_attempts_by_result() == expected
+
+
+class _PollController:
+    """Stands in for the worker's wait between polls, and for the clock that spaces out its
+    counts of pending deliveries."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self._release = asyncio.Event()
+        self._parked = asyncio.Event()
+
+    def monotonic(self) -> float:
+        return self.now
+
+    async def park(self, slot_freed: Coroutine[Any, Any, bool], *, timeout: float) -> None:
+        slot_freed.close()
+        self._parked.set()
+        await self._release.wait()
+        self._release.clear()
+
+    async def wait_until_parked(self) -> None:
+        async with asyncio.timeout(30):
+            await self._parked.wait()
+
+    async def poll(self) -> None:
+        await self.wait_until_parked()
+        self._parked.clear()
+        self._release.set()
+        await self.wait_until_parked()
+
+
+@pytest.fixture
+def poll_controller(monkeypatch: pytest.MonkeyPatch) -> _PollController:
+    controller = _PollController()
+    monkeypatch.setattr("phoenix.server.deliveries.worker.wait_for", controller.park)
+    monkeypatch.setattr("phoenix.server.deliveries.worker.monotonic", controller.monotonic)
+    return controller
+
+
+def _get_pending_deliveries_metric() -> Optional[float]:
+    return REGISTRY.get_sample_value("phoenix_webhook_pending_deliveries")
+
+
+async def test_pending_deliveries_are_counted_every_five_seconds(
+    db: DbSessionFactory, poll_controller: _PollController, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(ENV_PHOENIX_ENABLE_PROMETHEUS, "true")
+    clock = _DatabaseClock()
+    other_replica_clock = _DatabaseClock()
+    other_replica_clock.now += timedelta(minutes=1)
+    destination_id = await _add_destination(db)
+    await _add_deliveries(
+        db, destination_id=destination_id, next_attempt_at=other_replica_clock.now
+    )
+    await _add_deliveries(
+        db,
+        destination_id=destination_id,
+        next_attempt_at=other_replica_clock.now + timedelta(minutes=1),
+        num_deliveries=2,
+    )
+    receiver = _Receiver(_respond(200))
+
+    async with _worker(db, clock=clock, receiver=receiver):
+        await poll_controller.wait_until_parked()
+        assert _get_pending_deliveries_metric() == 3
+
+        await _send_due_deliveries(_worker(db, clock=other_replica_clock, receiver=receiver))
+        assert len(receiver.requests) == 1
+        poll_controller.now += 4.9
+        await poll_controller.poll()
+        assert _get_pending_deliveries_metric() == 3
+
+        poll_controller.now += 0.1
+        await poll_controller.poll()
+        assert _get_pending_deliveries_metric() == 2
+
+
+async def test_pending_deliveries_are_not_counted_with_prometheus_off(
+    db: DbSessionFactory, poll_controller: _PollController, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(ENV_PHOENIX_ENABLE_PROMETHEUS, raising=False)
+    clock = _DatabaseClock()
+    destination_id = await _add_destination(db)
+    pending_deliveries_metric = _get_pending_deliveries_metric()
+    assert pending_deliveries_metric is not None
+    await _add_deliveries(
+        db,
+        destination_id=destination_id,
+        next_attempt_at=clock.now + timedelta(minutes=1),
+        num_deliveries=int(pending_deliveries_metric) + 1,
+    )
+
+    async with _worker(db, clock=clock, receiver=_Receiver(_respond(200))):
+        await poll_controller.wait_until_parked()
+
+    assert _get_pending_deliveries_metric() == pending_deliveries_metric
 
 
 @pytest.mark.parametrize(

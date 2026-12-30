@@ -126,6 +126,15 @@ To see whether the queue keeps up, see [Monitor project evaluators](/docs/phoeni
 | `phoenix_online_eval_queue_to_result_seconds` | The time from queue to result, by `outcome`. The **lag p95** column shows the same time. |
 | `phoenix_online_eval_completed_work_units_total` | Evaluations that left the queue, by `outcome`: `evaluated`, `failed`, `expired`, `content_lost`, `cleared`, or `evaluator_disabled`. |
 
+### Webhooks
+
+With `PHOENIX_WEBHOOKS_ENABLED` and `PHOENIX_ENABLE_PROMETHEUS` on, Phoenix exports these webhook metrics:
+
+| Metric | Description |
+| --- | --- |
+| `phoenix_webhook_pending_deliveries` | Deliveries that are not yet delivered or failed, including those that wait for a retry. Each replica reports the same value, so aggregate with `max()`. |
+| `phoenix_webhook_delivery_attempts_total` | Delivery attempts, by `result`: `delivered`, `http_error`, `timeout`, `connection_error`, `tls_error`, or `blocked_address`. Each replica counts its own attempts, so aggregate with `sum()`. |
+
 ### Logging
 
 * **PHOENIX\_LOGGING\_MODE:** The format of the server's logs on stdout and stderr. Use `default` for text or `structured` for one JSON object per log record. Defaults to `default`. In text mode, libraries without an explicit log level inherit `WARNING`. In structured mode, these libraries inherit `PHOENIX_LOGGING_LEVEL`. Set `PHOENIX_SERVER_INSTRUMENTATION_OTLP_TRACE_COLLECTOR_HTTP_ENDPOINT` or `PHOENIX_SERVER_INSTRUMENTATION_OTLP_TRACE_COLLECTOR_GRPC_ENDPOINT` to enable server tracing. Logs written during HTTP, GraphQL, or gRPC requests then include `trace_id` and `span_id`.

@@ -8,12 +8,13 @@ from functools import partial
 from time import monotonic
 from typing import Any, Optional
 
-from sqlalchemy import insert, select, tuple_, type_coerce, update
+from sqlalchemy import func, insert, select, tuple_, type_coerce, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlean.dbapi2 import Error as SQLiteError  # type: ignore[import-untyped]
 from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError
 
+from phoenix.config import get_env_enable_prometheus
 from phoenix.db import models
 from phoenix.db.helpers import SupportedSQLDialect, current_database_time
 from phoenix.db.types.destinations import DestinationConfig
@@ -25,6 +26,7 @@ from phoenix.server.deliveries.senders.base import (
 )
 from phoenix.server.deliveries.senders.webhook import REQUEST_TIMEOUT_SECONDS
 from phoenix.server.deliveries.signing import decode_signing_secret
+from phoenix.server.prometheus import WEBHOOK_DELIVERY_ATTEMPTS, WEBHOOK_PENDING_DELIVERIES
 from phoenix.server.types import DaemonTask, DbSessionFactory
 
 logger = logging.getLogger(__name__)
@@ -35,6 +37,7 @@ MAX_REQUESTS_IN_FLIGHT_PER_DESTINATION = 4
 LEASE = timedelta(seconds=4 * REQUEST_TIMEOUT_SECONDS)
 
 _POLL_SECONDS = 1.0
+_METRICS_INTERVAL_SECONDS = 5.0
 
 DatabaseTime = Callable[[AsyncSession, SupportedSQLDialect], Awaitable[datetime]]
 
@@ -60,16 +63,29 @@ class DeliveryWorker(DaemonTask):
         self._unreadable_destination_ids: set[int] = set()
         self._sending: set[Task[None]] = set()
         self._slot_freed = Event()
+        self._publish_metrics = get_env_enable_prometheus()
 
     async def _run(self) -> None:
+        next_metrics_at = monotonic()
         while self._running:
             self._slot_freed.clear()
             try:
                 await self.claim_due_deliveries()
             except (SQLAlchemyError, SQLiteError, OSError):
                 logger.exception("Failed to claim due deliveries")
+            if self._publish_metrics and monotonic() >= next_metrics_at:
+                next_metrics_at = monotonic() + _METRICS_INTERVAL_SECONDS
+                with suppress(SQLAlchemyError, SQLiteError, OSError):
+                    await self._publish_pending_deliveries()
             with suppress(TimeoutError):
                 await wait_for(self._slot_freed.wait(), timeout=_POLL_SECONDS)
+
+    async def _publish_pending_deliveries(self) -> None:
+        async with self._db.read() as session:
+            num_pending = await session.scalar(
+                select(func.count(models.Delivery.id)).where(models.Delivery.status == "pending")
+            )
+        WEBHOOK_PENDING_DELIVERIES.set(num_pending or 0)
 
     async def stop(self) -> None:
         await super().stop()
@@ -319,6 +335,7 @@ class DeliveryWorker(DaemonTask):
                 .values(**next_state)
                 .returning(models.Delivery.id)
             )
+        WEBHOOK_DELIVERY_ATTEMPTS.labels(result=result.error_type or "delivered").inc()
         if updated_delivery_id is not None and next_state.get("status") == "failed":
             _log_failed_delivery(
                 event_id=delivery.payload["id"],
