@@ -181,15 +181,15 @@ function getAppliesToText({
   const matchedUsers = row.subjectRef
     ? listUsersMatchingSubject({ subject: row.subjectRef, users })
     : null;
-  const peopleText =
+  const usersText =
     matchedUsers == null
       ? "Group members"
       : formatCount({
           count: matchedUsers.length,
-          singular: "person",
-          plural: "people",
+          singular: "user",
+          plural: "users",
         });
-  return `${peopleText} · ${getProjectsText({ scope: row.scope, projectCount })}`;
+  return `${usersText} · ${getProjectsText({ scope: row.scope, projectCount })}`;
 }
 
 const ACCESS_POLICY_ROW_HEIGHT = 55;
