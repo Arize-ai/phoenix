@@ -18,6 +18,7 @@ from phoenix.config import DEFAULT_PROJECT_NAME, PLAYGROUND_PROJECT_NAME
 from phoenix.db import models
 from phoenix.db.helpers import (
     SupportedSQLDialect,
+    current_database_time,
     get_eval_trace_ids_for_datasets,
     is_evaluator_project_condition,
     is_experiment_named_project_condition,
@@ -43,7 +44,6 @@ from phoenix.server.evaluators.services.management import (
     garbage_collect_evaluators,
     lock_evaluators,
 )
-from phoenix.server.online_eval.clock import current_database_time
 from phoenix.server.types import CanPutItem, DbSessionFactory
 
 if TYPE_CHECKING:

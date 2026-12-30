@@ -43,6 +43,18 @@ class IsAgentAssistantEnabled(BasePermission):
         return bool(info.context.settings.agent_assistant_enabled.enabled)
 
 
+class IsWebhooksEnabled(BasePermission):
+    message = "Webhooks are not enabled on this server"
+
+    @override
+    def on_unauthorized(self) -> None:
+        raise BadRequest(self.message)
+
+    @override
+    def has_permission(self, source: Any, info: Info, **kwargs: Any) -> bool:
+        return bool(info.context.event_bus.enabled)
+
+
 class IsNotViewer(Authorization):
     message = "Viewers cannot perform this action"
 

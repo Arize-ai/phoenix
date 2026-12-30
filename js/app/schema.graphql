@@ -1437,6 +1437,20 @@ input CreateUserInput {
   authMethod: AuthMethod = LOCAL
 }
 
+input CreateWebhookInput {
+  name: String!
+  url: String!
+  eventTypes: [String!]!
+}
+
+type CreateWebhookMutationPayload {
+  webhook: Webhook!
+
+  """The secret that signs the webhook's requests. It is not shown again."""
+  signingSecret: String!
+  query: Query!
+}
+
 scalar CronExpression
 
 union CustomProviderConfig = OpenAICustomProviderConfig | AzureOpenAICustomProviderConfig | AnthropicCustomProviderConfig | AWSBedrockCustomProviderConfig | GoogleGenAICustomProviderConfig | TypeSafeCustomProviderConfig | UnparsableConfig
@@ -2598,6 +2612,15 @@ input DeleteUsersInput {
 
 type DeleteUsersPayload {
   userIds: [ID!]!
+}
+
+input DeleteWebhookInput {
+  id: ID!
+}
+
+type DeleteWebhookMutationPayload {
+  id: ID!
+  query: Query!
 }
 
 input DenoConfigInput {
@@ -4505,6 +4528,12 @@ type Mutation {
   patchUser(input: PatchUserInput!): UserMutationPayload!
   patchViewer(input: PatchViewerInput!): UserMutationPayload!
   deleteUsers(input: DeleteUsersInput!): DeleteUsersPayload!
+  createWebhook(input: CreateWebhookInput!): CreateWebhookMutationPayload!
+  patchWebhook(input: PatchWebhookInput!): PatchWebhookMutationPayload!
+  deleteWebhook(input: DeleteWebhookInput!): DeleteWebhookMutationPayload!
+
+  """Sends a test event to the webhook. A failed test event is not retried."""
+  sendWebhookTestEvent(input: SendWebhookTestEventInput!): SendWebhookTestEventMutationPayload!
 }
 
 """An object with a Globally Unique ID"""
@@ -4764,6 +4793,23 @@ input PatchViewerInput {
   newUsername: String
   newPassword: String
   currentPassword: String
+}
+
+input PatchWebhookInput {
+  id: ID!
+  name: String
+  url: String
+
+  """Replaces the event types the webhook receives."""
+  eventTypes: [String!]
+
+  """Turning a webhook off or on deletes its pending deliveries."""
+  enabled: Boolean
+}
+
+type PatchWebhookMutationPayload {
+  webhook: Webhook!
+  query: Query!
 }
 
 type PlaygroundConfig {
@@ -6149,6 +6195,10 @@ type Query {
   userApiKeys: [UserApiKey!]!
   oauth2Grants: [OAuth2Grant!]!
   systemApiKeys: [SystemApiKey!]!
+  webhooks: [Webhook!]!
+
+  """The event types a webhook may receive."""
+  webhookEventTypes: [String!]!
   projects(first: Int!, after: String, sort: ProjectSort, filter: ProjectFilter): ProjectConnection!
   projectsLastUpdatedAt: DateTime
   datasets(first: Int!, after: String, sort: DatasetSort, filter: DatasetFilter): DatasetConnection!
@@ -6590,6 +6640,15 @@ input SecretKeyValueInput {
 
 """A secret string value."""
 scalar SecretString
+
+input SendWebhookTestEventInput {
+  id: ID!
+}
+
+type SendWebhookTestEventMutationPayload {
+  delivery: WebhookDelivery!
+  query: Query!
+}
 
 type ServerStatus {
   insufficientStorage: Boolean!
@@ -7840,4 +7899,89 @@ input VercelConfigInput {
 
 input WASMConfigInput {
   language: Language! = PYTHON
+}
+
+"""Receives events as signed HTTP POST requests at a URL."""
+type Webhook implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  name: String!
+  url: String!
+  enabled: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+
+  """The event types the webhook receives."""
+  eventTypes: [String!]!
+
+  """The deliveries to the webhook, newest first."""
+  deliveries(first: Int!, after: String): WebhookDeliveryConnection!
+}
+
+"""One event sent to one webhook."""
+type WebhookDelivery implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  status: WebhookDeliveryStatus!
+  numAttempts: Int!
+
+  """When the next attempt is due, or null when none is left to make."""
+  nextAttemptAt: DateTime
+  createdAt: DateTime!
+
+  """The payload's `id`, sent as the `webhook-id` header of every attempt."""
+  eventId: String!
+  eventType: String!
+
+  """The JSON body of every attempt's request."""
+  payload: JSON!
+
+  """The attempts to send the delivery, oldest first."""
+  attempts: [WebhookDeliveryAttempt!]!
+}
+
+"""One try at sending a delivery."""
+type WebhookDeliveryAttempt implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  startedAt: DateTime!
+  durationMs: Int!
+
+  """The status code of the response, or null when none arrived."""
+  statusCode: Int
+
+  """Why the attempt failed, or null when it succeeded."""
+  errorType: WebhookDeliveryAttemptErrorType
+}
+
+enum WebhookDeliveryAttemptErrorType {
+  TIMEOUT
+  CONNECTION_ERROR
+  TLS_ERROR
+  BLOCKED_ADDRESS
+  HTTP_ERROR
+}
+
+"""A connection to a list of items."""
+type WebhookDeliveryConnection {
+  """Pagination data for this connection"""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection"""
+  edges: [WebhookDeliveryEdge!]!
+}
+
+"""An edge in a connection."""
+type WebhookDeliveryEdge {
+  """A cursor for use in pagination"""
+  cursor: String!
+
+  """The item at the end of the edge"""
+  node: WebhookDelivery!
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  DELIVERED
+  FAILED
 }

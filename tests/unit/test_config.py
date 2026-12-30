@@ -1,5 +1,6 @@
 import os
 import tempfile
+from ipaddress import ip_network
 from pathlib import Path
 from typing import Any, Callable, Optional, get_args
 from unittest.mock import MagicMock
@@ -29,6 +30,7 @@ from phoenix.config import (
     get_env_root_url,
     get_env_tls_enabled_for_grpc,
     get_env_tls_enabled_for_http,
+    get_env_webhooks_allowed_hosts,
     verify_server_environment_variables,
 )
 from phoenix.db.models import UserRoleName
@@ -2707,6 +2709,35 @@ class TestGetEnvCsrfTrustedOrigins:
 
         with pytest.raises(ValueError, match="missing hostname"):
             get_env_csrf_trusted_origins()
+
+
+class TestGetEnvWebhooksAllowedHosts:
+    def test_host_names_addresses_and_ranges_are_parsed(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.setenv(
+            "PHOENIX_WEBHOOKS_ALLOWED_HOSTS",
+            " Receiver.Internal. , 10.0.0.0/8,192.168.1.7,fd00::1,,",
+        )
+
+        assert get_env_webhooks_allowed_hosts() == [
+            "receiver.internal",
+            ip_network("10.0.0.0/8"),
+            ip_network("192.168.1.7/32"),
+            ip_network("fd00::1/128"),
+        ]
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            pytest.param("https://receiver.internal", id="url"),
+            pytest.param("receiver.internal:8080", id="port"),
+            pytest.param("10.0.0.0/33", id="range"),
+        ],
+    )
+    def test_invalid_entry_raises(self, monkeypatch: MonkeyPatch, value: str) -> None:
+        monkeypatch.setenv("PHOENIX_WEBHOOKS_ALLOWED_HOSTS", f"receiver.internal,{value}")
+
+        with pytest.raises(ValueError, match="PHOENIX_WEBHOOKS_ALLOWED_HOSTS"):
+            get_env_webhooks_allowed_hosts()
 
 
 class TestGetEnvAllowedSandboxProviders:

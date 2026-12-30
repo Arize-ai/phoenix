@@ -34,8 +34,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from phoenix.config import get_env_enable_prometheus
 from phoenix.db import models
 from phoenix.db.eval_work import COMPLETED_STATUSES, MAX_ATTEMPTS, queued_index_predicate
-from phoenix.db.helpers import SupportedSQLDialect
-from phoenix.server.online_eval.clock import current_database_time
+from phoenix.db.helpers import SupportedSQLDialect, current_database_time
 from phoenix.server.online_eval.work_tables import WORK_TABLES, WorkUnitModel
 from phoenix.server.prometheus import (
     ONLINE_EVAL_COMPLETED_WORK_UNITS,

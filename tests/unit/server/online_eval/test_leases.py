@@ -7,8 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from phoenix.db import models
-from phoenix.db.helpers import SupportedSQLDialect
-from phoenix.server.online_eval.clock import current_database_time
+from phoenix.db.helpers import SupportedSQLDialect, current_database_time
 from phoenix.server.online_eval.leases import SCAN_LEASE_TTL_SECONDS, ScanLease
 from phoenix.server.online_eval.span_producer import SpanEvaluationProducer
 from phoenix.server.online_eval.sweeping_producer import (

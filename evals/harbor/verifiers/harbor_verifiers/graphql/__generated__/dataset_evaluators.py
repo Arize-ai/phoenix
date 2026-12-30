@@ -69,6 +69,9 @@ class DatasetEvaluatorsNodeNode(BaseModel):
         "User",
         "UserApiKey",
         "UserRole",
+        "Webhook",
+        "WebhookDelivery",
+        "WebhookDeliveryAttempt",
     ] = Field(alias="__typename")
 
 

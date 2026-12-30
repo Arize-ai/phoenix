@@ -41,8 +41,15 @@ from phoenix.db.types.prompts import PromptMessageRole
 from phoenix.server.agents.config import AgentsEnvConfig
 from phoenix.server.agents.github import GITHUB_PAT_SECRET_KEY, decrypt_workspace_secret
 from phoenix.server.api.agent_helpers import get_agent_session_owner_filter
-from phoenix.server.api.auth import MSG_ADMIN_ONLY, IsAdmin, IsNotViewer
+from phoenix.server.api.auth import (
+    MSG_ADMIN_ONLY,
+    IsAdmin,
+    IsAdminIfAuthEnabled,
+    IsNotViewer,
+    IsWebhooksEnabled,
+)
 from phoenix.server.api.context import Context
+from phoenix.server.api.events.event_bus import WEBHOOK_EVENT_TYPES
 from phoenix.server.api.exceptions import BadRequest, NotFound, Unauthorized
 from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.helpers.chat_clients import (
@@ -188,6 +195,12 @@ from phoenix.server.api.types.User import User
 from phoenix.server.api.types.UserApiKey import UserApiKey
 from phoenix.server.api.types.UserRole import UserRole
 from phoenix.server.api.types.ValidationResult import ValidationResult
+from phoenix.server.api.types.Webhook import Webhook, to_gql_webhook
+from phoenix.server.api.types.WebhookDelivery import WebhookDelivery, to_gql_webhook_delivery
+from phoenix.server.api.types.WebhookDeliveryAttempt import (
+    WebhookDeliveryAttempt,
+    to_gql_webhook_delivery_attempt,
+)
 from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.cost_tracking.apply_manifest import get_applied_manifest_version
 from phoenix.server.evaluators.catalog import (
@@ -584,6 +597,21 @@ class Query:
         async with info.context.db.read() as session:
             api_keys = await session.scalars(stmt)
         return [SystemApiKey(id=api_key.id, db_record=api_key) for api_key in api_keys]
+
+    @strawberry.field(permission_classes=[IsAdminIfAuthEnabled, IsWebhooksEnabled])  # type: ignore
+    async def webhooks(self, info: Info[Context, None]) -> list[Webhook]:
+        async with info.context.db.read() as session:
+            destinations = await session.scalars(
+                select(models.EventDestination).order_by(models.EventDestination.id)
+            )
+        return [to_gql_webhook(destination) for destination in destinations]
+
+    @strawberry.field(
+        description="The event types a webhook may receive.",
+        permission_classes=[IsAdminIfAuthEnabled, IsWebhooksEnabled],
+    )  # type: ignore
+    def webhook_event_types(self) -> list[str]:
+        return list(WEBHOOK_EVENT_TYPES)
 
     @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def projects(
@@ -1297,6 +1325,24 @@ class Query:
             return SandboxConfig(id=node_id)
         if type_name == GenerativeModelCustomProvider.__name__:
             return GenerativeModelCustomProvider(id=node_id)
+        if type_name == Webhook.__name__:
+            _check_webhooks_permissions(info)
+            async with info.context.db.read() as session:
+                if destination := await session.get(models.EventDestination, node_id):
+                    return to_gql_webhook(destination)
+            raise NotFound(f"Unknown webhook: {id}")
+        if type_name == WebhookDelivery.__name__:
+            _check_webhooks_permissions(info)
+            async with info.context.db.read() as session:
+                if delivery := await session.get(models.Delivery, node_id):
+                    return to_gql_webhook_delivery(delivery)
+            raise NotFound(f"Unknown webhook delivery: {id}")
+        if type_name == WebhookDeliveryAttempt.__name__:
+            _check_webhooks_permissions(info)
+            async with info.context.db.read() as session:
+                if attempt := await session.get(models.DeliveryAttempt, node_id):
+                    return to_gql_webhook_delivery_attempt(attempt)
+            raise NotFound(f"Unknown webhook delivery attempt: {id}")
         raise NotFound(f"Unknown node type: {type_name}")
 
     @strawberry.field
@@ -2408,6 +2454,12 @@ def _comparison_count_expression(
         ),
         0,
     )
+
+
+def _check_webhooks_permissions(info: Info[Context, None]) -> None:
+    for permission in (IsAdminIfAuthEnabled(), IsWebhooksEnabled()):
+        if not permission.has_permission(None, info):
+            permission.on_unauthorized()
 
 
 async def _raise_if_in_deleted_project(

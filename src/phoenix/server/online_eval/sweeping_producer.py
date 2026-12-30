@@ -40,11 +40,10 @@ from phoenix.db.eval_work import (
     REOFFERED_STATUSES,
     terminal_index_predicate,
 )
-from phoenix.db.helpers import SupportedSQLDialect
+from phoenix.db.helpers import SupportedSQLDialect, current_database_time
 from phoenix.server.online_eval.clock import (
     TERMINAL_METRICS_WINDOW_SECONDS,
     VISIBILITY_LAG_SECONDS,
-    current_database_time,
 )
 from phoenix.server.online_eval.derivation import sample_key
 from phoenix.server.online_eval.leases import ScanLease
