@@ -1,4 +1,5 @@
 import { css, keyframes } from "@emotion/react";
+import type { ReactElement } from "react";
 
 import { CHEVRON_RIGHT_SMALL_PATH } from "./chevronRightSmallPath";
 
@@ -1409,6 +1410,23 @@ export const Info = () => (
   </svg>
 );
 
+export const Input = (): ReactElement => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path fill="none" d="M3 12h10M9 8l4 4-4 4" />
+    <circle cx="19" cy="12" r="3" fill="currentColor" stroke="none" />
+  </svg>
+);
+
 //K
 export const Key = () => (
   <svg
@@ -1716,6 +1734,23 @@ export const Options = () => (
         <path d="M15 5a3 3 0 1 0-4 2.82V21a1 1 0 0 0 2 0V7.82A3 3 0 0 0 15 5zm-3 1a1 1 0 1 1 1-1 1 1 0 0 1-1 1z" />
       </g>
     </g>
+  </svg>
+);
+
+export const Output = (): ReactElement => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path fill="none" d="M11 12h10M17 8l4 4-4 4" />
+    <circle cx="5" cy="12" r="3" fill="currentColor" stroke="none" />
   </svg>
 );
 
