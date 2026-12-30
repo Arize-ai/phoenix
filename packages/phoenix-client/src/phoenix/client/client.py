@@ -7,6 +7,7 @@ import httpx
 from phoenix.client.resources.datasets import AsyncDatasets, Datasets
 from phoenix.client.resources.evaluators import AsyncEvaluators, Evaluators
 from phoenix.client.resources.experiments import AsyncExperiments, Experiments
+from phoenix.client.resources.model_providers import AsyncModelProviders, ModelProviders
 from phoenix.client.resources.projects import AsyncProjects, Projects
 from phoenix.client.resources.prompts import AsyncPrompts, Prompts
 from phoenix.client.resources.secrets import AsyncSecrets, Secrets
@@ -78,6 +79,7 @@ class Client:
         self._experiments = Experiments(value, _guard=guard)
         self._secrets = Secrets(value, _guard=guard)
         self._evaluators = Evaluators(value, _guard=guard)
+        self._model_providers = ModelProviders(value, _guard=guard)
 
     @property
     def prompts(self) -> Prompts:
@@ -152,6 +154,15 @@ class Client:
         return self._secrets
 
     @property
+    def model_providers(self) -> ModelProviders:
+        """Returns an instance of the ModelProviders class for listing built-in model providers.
+
+        Returns:
+            ModelProviders: An instance of the ModelProviders class.
+        """  # noqa: E501
+        return self._model_providers
+
+    @property
     def evaluators(self) -> Evaluators:
         """Returns an instance of the Evaluators class for interacting with evaluator-related API endpoints.
 
@@ -214,6 +225,7 @@ class AsyncClient:
         self._experiments = AsyncExperiments(value, _guard=guard)
         self._secrets = AsyncSecrets(value, _guard=guard)
         self._evaluators = AsyncEvaluators(value, _guard=guard)
+        self._model_providers = AsyncModelProviders(value, _guard=guard)
 
     @property
     def prompts(self) -> AsyncPrompts:
@@ -287,6 +299,15 @@ class AsyncClient:
             AsyncSecrets: An instance of the AsyncSecrets class.
         """
         return self._secrets
+
+    @property
+    def model_providers(self) -> AsyncModelProviders:
+        """Returns an instance of the AsyncModelProviders class for listing built-in model providers.
+
+        Returns:
+            AsyncModelProviders: An instance of the AsyncModelProviders class.
+        """  # noqa: E501
+        return self._model_providers
 
     @property
     def evaluators(self) -> AsyncEvaluators:
