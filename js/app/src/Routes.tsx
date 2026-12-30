@@ -72,6 +72,7 @@ import {
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTracePage";
 import { PromptsLayout } from "@phoenix/pages/prompts/PromptsLayout";
 import { RootLayout } from "@phoenix/pages/RootLayout";
+import { SettingsAccessPage } from "@phoenix/pages/settings/access/SettingsAccessPage";
 import { BuiltInProviderDetailsDrawer } from "@phoenix/pages/settings/BuiltInProviderDetailsDrawer";
 import { CustomProviderDetailsDrawer } from "@phoenix/pages/settings/CustomProviderDetailsDrawer";
 import { settingsPromptsPageLoader } from "@phoenix/pages/settings/prompts/settingsPromptsPageLoader";
@@ -1553,6 +1554,18 @@ export const appRouteObjects = createRoutesFromElements(
           >
             <Route path=":userId" element={<UserDetailsDrawer />} />
           </Route>
+          <Route
+            path="access"
+            element={<SettingsAccessPage />}
+            handle={{
+              crumb: () => "Access",
+              agentRoute: {
+                label: "Access Policies",
+                description:
+                  "Manage access policies: see who can read or edit which projects, and grant a user, a role, or everyone access to one project or every project.",
+              },
+            }}
+          />
           <Route
             path="api-keys"
             element={<SettingsAPIKeysPage />}

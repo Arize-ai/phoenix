@@ -1,0 +1,240 @@
+/**
+ * @generated SignedSource<<dbcc1c638248395e9bb2dbc6e399577f>>
+ * @lightSyntaxTransform
+ */
+
+/* tslint:disable */
+/* eslint-disable */
+// @ts-nocheck
+
+import { ConcreteRequest } from 'relay-runtime';
+export type AccessPermission = "MANAGE_ACCESS" | "READ" | "WRITE";
+export type NewAccessPolicyDialogOptionsQuery$variables = Record<PropertyKey, never>;
+export type NewAccessPolicyDialogOptionsQuery$data = {
+  readonly permissionSets: {
+    readonly edges: ReadonlyArray<{
+      readonly node: {
+        readonly id: string;
+        readonly name: string;
+        readonly permissions: ReadonlyArray<AccessPermission>;
+      };
+    }>;
+  };
+  readonly projects: {
+    readonly edges: ReadonlyArray<{
+      readonly node: {
+        readonly id: string;
+        readonly name: string;
+      };
+    }>;
+  };
+  readonly userRoles: ReadonlyArray<{
+    readonly id: string;
+    readonly name: string;
+  }>;
+  readonly users: {
+    readonly edges: ReadonlyArray<{
+      readonly node: {
+        readonly email: string | null;
+        readonly id: string;
+        readonly username: string;
+      };
+    }>;
+  };
+};
+export type NewAccessPolicyDialogOptionsQuery = {
+  response: NewAccessPolicyDialogOptionsQuery$data;
+  variables: NewAccessPolicyDialogOptionsQuery$variables;
+};
+
+const node: ConcreteRequest = (function(){
+var v0 = [
+  {
+    "kind": "Literal",
+    "name": "first",
+    "value": 1000
+  }
+],
+v1 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "id",
+  "storageKey": null
+},
+v2 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "name",
+  "storageKey": null
+},
+v3 = [
+  (v1/*:: as any*/),
+  (v2/*:: as any*/)
+],
+v4 = [
+  {
+    "alias": null,
+    "args": (v0/*:: as any*/),
+    "concreteType": "PermissionSetConnection",
+    "kind": "LinkedField",
+    "name": "permissionSets",
+    "plural": false,
+    "selections": [
+      {
+        "alias": null,
+        "args": null,
+        "concreteType": "PermissionSetEdge",
+        "kind": "LinkedField",
+        "name": "edges",
+        "plural": true,
+        "selections": [
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "PermissionSet",
+            "kind": "LinkedField",
+            "name": "node",
+            "plural": false,
+            "selections": [
+              (v1/*:: as any*/),
+              (v2/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "permissions",
+                "storageKey": null
+              }
+            ],
+            "storageKey": null
+          }
+        ],
+        "storageKey": null
+      }
+    ],
+    "storageKey": "permissionSets(first:1000)"
+  },
+  {
+    "alias": null,
+    "args": null,
+    "concreteType": "UserRole",
+    "kind": "LinkedField",
+    "name": "userRoles",
+    "plural": true,
+    "selections": (v3/*:: as any*/),
+    "storageKey": null
+  },
+  {
+    "alias": null,
+    "args": (v0/*:: as any*/),
+    "concreteType": "UserConnection",
+    "kind": "LinkedField",
+    "name": "users",
+    "plural": false,
+    "selections": [
+      {
+        "alias": null,
+        "args": null,
+        "concreteType": "UserEdge",
+        "kind": "LinkedField",
+        "name": "edges",
+        "plural": true,
+        "selections": [
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "User",
+            "kind": "LinkedField",
+            "name": "node",
+            "plural": false,
+            "selections": [
+              (v1/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "username",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "email",
+                "storageKey": null
+              }
+            ],
+            "storageKey": null
+          }
+        ],
+        "storageKey": null
+      }
+    ],
+    "storageKey": "users(first:1000)"
+  },
+  {
+    "alias": null,
+    "args": (v0/*:: as any*/),
+    "concreteType": "ProjectConnection",
+    "kind": "LinkedField",
+    "name": "projects",
+    "plural": false,
+    "selections": [
+      {
+        "alias": null,
+        "args": null,
+        "concreteType": "ProjectEdge",
+        "kind": "LinkedField",
+        "name": "edges",
+        "plural": true,
+        "selections": [
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "Project",
+            "kind": "LinkedField",
+            "name": "node",
+            "plural": false,
+            "selections": (v3/*:: as any*/),
+            "storageKey": null
+          }
+        ],
+        "storageKey": null
+      }
+    ],
+    "storageKey": "projects(first:1000)"
+  }
+];
+return {
+  "fragment": {
+    "argumentDefinitions": [],
+    "kind": "Fragment",
+    "metadata": null,
+    "name": "NewAccessPolicyDialogOptionsQuery",
+    "selections": (v4/*:: as any*/),
+    "type": "Query",
+    "abstractKey": null
+  },
+  "kind": "Request",
+  "operation": {
+    "argumentDefinitions": [],
+    "kind": "Operation",
+    "name": "NewAccessPolicyDialogOptionsQuery",
+    "selections": (v4/*:: as any*/)
+  },
+  "params": {
+    "cacheID": "d62606168fced3013ec7fa7a08e6a707",
+    "id": null,
+    "metadata": {},
+    "name": "NewAccessPolicyDialogOptionsQuery",
+    "operationKind": "query",
+    "text": "query NewAccessPolicyDialogOptionsQuery {\n  permissionSets(first: 1000) {\n    edges {\n      node {\n        id\n        name\n        permissions\n      }\n    }\n  }\n  userRoles {\n    id\n    name\n  }\n  users(first: 1000) {\n    edges {\n      node {\n        id\n        username\n        email\n      }\n    }\n  }\n  projects(first: 1000) {\n    edges {\n      node {\n        id\n        name\n      }\n    }\n  }\n}\n"
+  }
+};
+})();
+
+(node as any).hash = "4c7fb024dc5a573ae54865e78c622924";
+
+export default node;
