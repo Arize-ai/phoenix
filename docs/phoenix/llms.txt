@@ -57,13 +57,12 @@
 
 ## Tracing
 
-
 ### Tutorial
 
 - [Tracing Tutorial](https://arize.com/docs/phoenix/tracing/tutorial): Build a fully observable AI agent from scratch
 - [Your First Traces](https://arize.com/docs/phoenix/tracing/tutorial/your-first-traces): Instrument and view your first traces
 - [Annotations and Evaluations](https://arize.com/docs/phoenix/tracing/tutorial/annotations-and-evaluations): Add quality signals to traces
-- [Sessions Tutorial](https://arize.com/docs/phoenix/tracing/tutorial/sessions): Track multi-turn conversations
+- [Sessions Tutorial](https://arize.com/docs/phoenix/tracing/tutorial/sessions): Group multi-turn agent conversations into sessions and inspect them
 
 ### Core Concepts
 
@@ -218,7 +217,6 @@
 
 ## Prompt Engineering
 
-
 ### Tutorial
 
 - [Prompt Engineering Tutorial](https://arize.com/docs/phoenix/prompt-engineering/tutorial): Walk through the full prompt optimization lifecycle
@@ -278,7 +276,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [OpenAI Agents](https://arize.com/docs/phoenix/integrations/agent-frameworks/openai-agents): Trace agent runs, model calls, tool calls, handoffs and guardrails in OpenAI Agents SDK apps in Python and TypeScript with OpenInference
 - [Anthropic](https://arize.com/docs/phoenix/integrations/llm-providers/anthropic): Trace the Anthropic SDK in Python, TypeScript and Go, and use Claude as a judge model
 - [Amazon Bedrock](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock): Trace Bedrock model calls and Bedrock Agents through boto3 or the AWS SDK for JavaScript, and use a Bedrock model as a judge model
-- [Google](https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai): Trace Gemini calls through the Google Gen AI SDK in Python (OpenInference) or Go (manual spans with OpenTelemetry GenAI attributes), and use Gemini as the judge model for evaluators (provider="google", Developer API or Vertex AI)
+- [Google](https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai): Trace Gemini calls through the Google Gen AI SDK in Python or Go, and use Gemini as an evaluator judge model
 - [Cohere](https://arize.com/docs/phoenix/integrations/llm-providers/cohere): Trace chat and chat_stream calls of the Cohere v2 Python client with OpenInference; v1 client and embed/rerank/classify are not traced
 - [Groq](https://arize.com/docs/phoenix/integrations/llm-providers/groq): Trace Groq SDK chat completions, including tool use, in Python with openinference-instrumentation-groq
 - [LiteLLM](https://arize.com/docs/phoenix/integrations/llm-providers/litellm): Trace LiteLLM and LiteLLM Proxy calls with openinference-instrumentation-litellm, and use any LiteLLM model as an evaluator judge
@@ -289,7 +287,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Cloudflare AI Gateway](https://arize.com/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway): Trace OpenAI SDK calls routed through Cloudflare AI Gateway in Python, or export the gateway's OpenTelemetry spans to Phoenix
 - [Together AI](https://arize.com/docs/phoenix/integrations/llm-providers/together): Trace Together AI SDK chat completions, including streaming and tool calls, with openinference-instrumentation-together
 - [TypeSafe AI](https://arize.com/docs/phoenix/integrations/llm-providers/typesafe): Trace TypeSafe AI System One calls as DECISION spans in Python (openinference-instrumentation-typesafe) and TypeScript (@arizeai/openinference-instrumentation-typesafe)
-- [VertexAI](https://arize.com/docs/phoenix/integrations/llm-providers/vertexai): Trace Gemini calls through the Vertex AI SDK for Python with OpenInference, and use Gemini on Vertex AI as the judge model for evaluators (provider="vertex" through LiteLLM)
+- [VertexAI](https://arize.com/docs/phoenix/integrations/llm-providers/vertexai): Trace Gemini calls through the Vertex AI Python SDK, and use Gemini on Vertex AI as an evaluator judge model via LiteLLM
 - [Baseten](https://arize.com/docs/phoenix/integrations/llm-providers/baseten): Trace Baseten's OpenAI-compatible Model APIs in Python with the OpenAI instrumentor
 - [Cerebras](https://arize.com/docs/phoenix/integrations/llm-providers/cerebras): Trace Cerebras Inference's OpenAI-compatible API in Python with the OpenAI instrumentor
 - [DeepSeek](https://arize.com/docs/phoenix/integrations/llm-providers/deepseek): Trace DeepSeek reasoning and chat models through the OpenAI SDK with openinference-instrumentation-openai
@@ -316,7 +314,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Claude Agent SDK](https://arize.com/docs/phoenix/integrations/agent-frameworks/claude-agent-sdk): Trace agent runs and tool calls of Anthropic's Claude Agent SDK in Python or TypeScript, and hide inputs and outputs
 - [CrewAI](https://arize.com/docs/phoenix/integrations/agent-frameworks/crewai): Trace CrewAI crews, agents, tasks and model calls
 - [DSPy](https://arize.com/docs/phoenix/integrations/agent-frameworks/dspy): Trace DSPy modules, predictors and their LiteLLM model calls with the OpenInference DSPy and LiteLLM instrumentors
-- [Google ADK](https://arize.com/docs/phoenix/integrations/agent-frameworks/google-adk): Trace the agent runs, Gemini calls and tool calls of a Google Agent Development Kit app in Python or Java, and deploy a traced agent to Vertex AI Agent Engine
+- [Google ADK](https://arize.com/docs/phoenix/integrations/agent-frameworks/google-adk): Trace Google Agent Development Kit agents, Gemini calls and tool calls in Python or Java, and deploy to Vertex AI Agent Engine
 - [Graphite](https://arize.com/docs/phoenix/integrations/agent-frameworks/graphite): Trace the assistants, workflows, nodes and tools of a Graphite (grafi) app, and its OpenAI calls, with phoenix.otel and Graphite's runtime tracer
 - [Guardrails AI](https://arize.com/docs/phoenix/integrations/agent-frameworks/guardrails-ai): Trace Guardrails AI guards, their validators and the model calls they validate
 - [Haystack](https://arize.com/docs/phoenix/integrations/agent-frameworks/haystack): Trace Haystack pipeline runs, with a span per component and LLM spans for model calls
@@ -330,7 +328,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [NVIDIA](https://arize.com/docs/phoenix/integrations/agent-frameworks/nvidia): Trace NVIDIA NeMo Agent Toolkit workflows in Phoenix by adding a phoenix tracing section to the workflow config
 - [Pipecat](https://arize.com/docs/phoenix/integrations/agent-frameworks/pipecat): Trace Pipecat voice agents, one span per turn with STT, LLM, tool and TTS stage spans, grouped into sessions by conversation ID
 - [Portkey](https://arize.com/docs/phoenix/integrations/platforms/portkey): Trace LLM calls sent through the Portkey AI Gateway with the OpenAI SDK or the Portkey SDK
-- [Pydantic AI](https://arize.com/docs/phoenix/integrations/agent-frameworks/pydantic): Trace Pydantic AI agent runs, model calls and tool calls with the OpenInference span processor, then score the traces with Pydantic Evals and log the results to Phoenix as span annotations
+- [Pydantic AI](https://arize.com/docs/phoenix/integrations/agent-frameworks/pydantic): Trace Pydantic AI agent runs, model calls and tool calls, and log Pydantic Evals scores as span annotations
 - [Restate](https://arize.com/docs/phoenix/integrations/agent-frameworks/restate): Trace durable AI agents on Restate, with agent LLM and tool spans nested under Restate's workflow spans
 - [Strands Agents](https://arize.com/docs/phoenix/integrations/agent-frameworks/strands-agents): Trace Strands agent invocations, model calls, tool calls and event loop cycles by turning Strands' native OpenTelemetry spans into OpenInference spans
 - [Bedrock AgentCore](https://arize.com/docs/phoenix/integrations/agent-frameworks/bedrock-agentcore): Trace Strands agents deployed on AWS Bedrock AgentCore Runtime and send the agent, chain and LLM spans of each invocation to Phoenix
@@ -353,9 +351,6 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Spring AI](https://arize.com/docs/phoenix/integrations/agent-frameworks/springai): Trace Spring AI model calls in Java with the OpenInference Spring AI instrumentor
 - [Java Annotations](https://arize.com/docs/phoenix/integrations/agent-frameworks/annotation): Trace hand-built Java agents and pipelines with the OpenInference @Agent, @Chain, @LLM, @Tool and @Span annotations
 
-### .NET Frameworks
-
-
 ### Platforms
 
 - [Claude Managed Agents](https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents): Send Claude Platform OpenTelemetry spans and Claude SDK spans of Managed Agents sessions to Phoenix, in Python, TypeScript, Go or Java
@@ -363,8 +358,8 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Langflow](https://arize.com/docs/phoenix/integrations/platforms/langflow): Send the built-in Phoenix traces of Langflow flows to Phoenix with environment variables
 - [Prompt Flow](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow): Send the OpenTelemetry traces of Microsoft Prompt Flow flows and their OpenAI calls to Phoenix
 - [Scalekit](https://arize.com/docs/phoenix/integrations/platforms/scalekit): Trace Scalekit AgentKit tool calls in Phoenix with traceTool from @arizeai/phoenix-otel
-- [n8n](https://arize.com/docs/phoenix/integrations/platforms/n8n): Send the workflow, node and agent spans of a self-hosted n8n instance to Phoenix with environment variables, to inspect workflow latency, node failures and agent behavior
-- [Open WebUI](https://arize.com/docs/phoenix/integrations/platforms/openwebui): Send the backend OpenTelemetry spans of a self-hosted Open WebUI deployment to Phoenix over OTLP, to inspect route latency, database calls and outbound model requests
+- [n8n](https://arize.com/docs/phoenix/integrations/platforms/n8n): Send workflow, node and agent spans from a self-hosted n8n instance to Phoenix with environment variables
+- [Open WebUI](https://arize.com/docs/phoenix/integrations/platforms/openwebui): Send backend OpenTelemetry spans from a self-hosted Open WebUI deployment to Phoenix over OTLP
 - [TrueFoundry AI Gateway](https://arize.com/docs/phoenix/integrations/platforms/truefoundry): Configure the TrueFoundry AI Gateway to export a trace for every gateway request to Phoenix over OTLP
 
 ### Vector Databases
@@ -387,21 +382,6 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Vercel Sandbox](https://arize.com/docs/phoenix/integrations/sandboxes/vercel): Run Phoenix code evaluators in ephemeral Vercel compute, scoped to a Vercel team and project
 - [Modal](https://arize.com/docs/phoenix/integrations/sandboxes/modal): Run Phoenix code evaluators in Modal's serverless Python containers with sub-second cold starts
 - [Docker Sandboxes](https://arize.com/docs/phoenix/integrations/sandboxes/docker): Run Phoenix code evaluators in Docker Cloud Sandboxes for Python and TypeScript
-
-### Platforms — Additional
-
-
-### Java Frameworks — Additional
-
-
-### TypeScript Frameworks — Additional
-
-
-### Python Frameworks — Additional
-
-
-### LLM Providers — Additional
-
 
 ## Settings
 
