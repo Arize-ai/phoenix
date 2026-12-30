@@ -528,7 +528,7 @@ class Query:
             first=first,
             after=after if isinstance(after, CursorString) else None,
         )
-        offset = get_offset_with_default(args.after, -1) + 1
+        offset = max(get_offset_with_default(args.after, -1) + 1, 0)
         stmt = (
             select(models.User)
             .join(models.UserRole)

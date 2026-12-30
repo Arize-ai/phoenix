@@ -2486,6 +2486,19 @@ class TestUsersPagination:
         assert page == []
         assert page_info["hasNextPage"] is False
 
+    async def test_a_negative_cursor_returns_the_first_page(
+        self,
+        app: FastAPI,
+        db: DbSessionFactory,
+        usernames: list[str],
+    ) -> None:
+        first_page, _ = await self._fetch_page(app=app, db=db, first=2)
+        page, page_info = await self._fetch_page(
+            app=app, db=db, first=2, after=offset_to_cursor(-5)
+        )
+        assert page == first_page
+        assert page_info["hasNextPage"] is True
+
 
 @pytest.fixture
 async def secrets_for_pagination(db: DbSessionFactory) -> None:
