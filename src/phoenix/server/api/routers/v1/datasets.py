@@ -537,6 +537,7 @@ async def upload_dataset(
                     status_code=422,
                 )
             content = await file.read()
+        splits_provided = bool(split_key or split_keys)
         try:
             file_content_type = FileContentType(file.content_type)
             if file_content_type is FileContentType.CSV:
