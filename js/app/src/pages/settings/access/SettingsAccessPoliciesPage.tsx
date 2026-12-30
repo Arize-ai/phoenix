@@ -1,11 +1,27 @@
 import { useMemo } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 
-import { Card } from "@phoenix/components";
+import { Card, ContextualHelp, Text } from "@phoenix/components";
 
 import type { SettingsAccessPoliciesPageQuery } from "./__generated__/SettingsAccessPoliciesPageQuery.graphql";
 import { AccessPoliciesTable } from "./AccessPoliciesTable";
 import { NewAccessPolicyButton } from "./AccessPolicyEditorDrawer";
+
+function PoliciesHelp() {
+  return (
+    <ContextualHelp
+      variant="info"
+      triggerAriaLabel="Learn more about policies"
+      onPress={() =>
+        window.alert("TODO: implement the access policies documentation.")
+      }
+    >
+      <Text size="S">
+        Grant people view, edit or manage access to projects.
+      </Text>
+    </ContextualHelp>
+  );
+}
 
 export function SettingsAccessPoliciesPage() {
   const data = useLazyLoadQuery<SettingsAccessPoliciesPageQuery>(
@@ -37,7 +53,11 @@ export function SettingsAccessPoliciesPage() {
     [data.users]
   );
   return (
-    <Card title="Policies" extra={<NewAccessPolicyButton />}>
+    <Card
+      title="Policies"
+      titleExtra={<PoliciesHelp />}
+      extra={<NewAccessPolicyButton />}
+    >
       <AccessPoliciesTable
         query={data}
         users={users}
