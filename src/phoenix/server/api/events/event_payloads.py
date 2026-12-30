@@ -507,17 +507,17 @@ class SandboxConfigEvent(Event):
     data: SandboxConfigEventData
 
 
-class WebhookTestEventData(V1RoutesBaseModel):
+class DestinationTestEventData(V1RoutesBaseModel):
     """Empty: a test event carries no resource."""
 
 
-class WebhookTestEvent(Event):
+class DestinationTestEvent(Event):
     """A test event, sent to check that a receiver verifies signatures."""
 
-    type: Literal[EventType.WEBHOOK_TEST]
-    resource_type: Literal[EventResource.WEBHOOK]
+    type: Literal[EventType.DESTINATION_TEST]
+    resource_type: Literal[EventResource.DESTINATION]
     action: Literal[EventAction.TEST]
-    data: WebhookTestEventData
+    data: DestinationTestEventData
 
 
 EVENT_PAYLOAD_MODELS: tuple[type[Event], ...] = (
@@ -540,5 +540,5 @@ EVENT_PAYLOAD_MODELS: tuple[type[Event], ...] = (
     SystemApiKeyEvent,
     CustomModelProviderEvent,
     SandboxConfigEvent,
-    WebhookTestEvent,
+    DestinationTestEvent,
 )
