@@ -833,6 +833,34 @@ async def test_worker_starts_only_on_a_writable_server_with_webhooks_enabled(
     assert bool(started) is starts
 
 
+class _ClockThatRefusesOnce(_DatabaseClock):
+    def __init__(self) -> None:
+        super().__init__()
+        self._has_refused = False
+
+    async def __call__(self, session: AsyncSession, dialect: SupportedSQLDialect) -> datetime:
+        if not self._has_refused:
+            self._has_refused = True
+            raise ConnectionRefusedError
+        return self.now
+
+
+async def test_worker_keeps_polling_after_the_database_refuses_a_connection(
+    db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("phoenix.server.deliveries.worker._POLL_SECONDS", 0.01)
+    clock = _ClockThatRefusesOnce()
+    destination_id = await _add_destination(db)
+    await _add_deliveries(db, destination_id=destination_id, next_attempt_at=clock.now)
+    receiver = _HeldReceiver()
+    receiver.release.set()
+
+    async with _worker(db, clock=clock, receiver=receiver):
+        await receiver.wait_for_requests(1)
+
+    assert len(receiver.requests) == 1
+
+
 @pytest.mark.parametrize(
     "allowed_hosts, num_warnings",
     [

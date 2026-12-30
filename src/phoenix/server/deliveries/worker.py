@@ -66,7 +66,7 @@ class DeliveryWorker(DaemonTask):
             self._slot_freed.clear()
             try:
                 await self.claim_due_deliveries()
-            except (SQLAlchemyError, SQLiteError):
+            except (SQLAlchemyError, SQLiteError, OSError):
                 logger.exception("Failed to claim due deliveries")
             with suppress(TimeoutError):
                 await wait_for(self._slot_freed.wait(), timeout=_POLL_SECONDS)
