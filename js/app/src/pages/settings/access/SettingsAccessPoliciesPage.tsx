@@ -17,8 +17,8 @@ function PoliciesHelp() {
       }
     >
       <Text size="S">
-        Define policies for who can view, edit, or manage access to projects,
-        datasets, and other resources
+        Define policies for who can access and manage projects, datasets, and
+        other resources
       </Text>
     </ContextualHelp>
   );
