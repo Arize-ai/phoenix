@@ -1,5 +1,11 @@
 # @arizeai/phoenix-otel
 
+## 3.1.3
+
+### Patch Changes
+
+- 52596b1: Raise the `@arizeai/openinference-vercel` dependency floor to 3.3.8.
+
 ## 3.1.2
 
 ### Patch Changes
