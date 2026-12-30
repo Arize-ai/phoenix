@@ -77,7 +77,7 @@ const settingsTabPanelCSS = css`
 // annotations, and the PXI glyph for the assistant.
 const TABS = [
   { id: "general", label: "General", icon: <Icons.Settings /> },
-  { id: "access", label: "Access control", icon: <Icons.ShieldOutline /> },
+  { id: "access", label: "Access control", icon: <Icons.Shield /> },
   { id: "api-keys", label: "API Keys", icon: <Icons.Key /> },
   { id: "providers", label: "AI Providers", icon: <Icons.Sparkle /> },
   { id: "sandboxes", label: "Sandboxes", icon: <Icons.Console /> },
