@@ -12,10 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from phoenix.db import models
 from phoenix.db.eval_work import MAX_ATTEMPTS
+from phoenix.db.helpers import current_database_time
 from phoenix.db.types.identifier import Identifier
 from phoenix.server.app import _db
 from phoenix.server.online_eval import sweeping_producer as sweeping_producer_module
-from phoenix.server.online_eval.clock import current_database_time
 from phoenix.server.online_eval.derivation import (
     sample_key,
 )

@@ -14,7 +14,7 @@ from sqlalchemy.exc import DBAPIError, OperationalError
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
-from phoenix.db.helpers import SupportedSQLDialect
+from phoenix.db.helpers import SupportedSQLDialect, current_database_time
 from phoenix.db.insertion.span import insert_span
 from phoenix.db.types.annotation_configs import (
     ContinuousAnnotationConfig,
@@ -49,7 +49,6 @@ from phoenix.server.cleanup.primitives import (
 )
 from phoenix.server.daemons.cleanup_worker import CleanupWorker
 from phoenix.server.dml_event import SpanDeleteEvent
-from phoenix.server.online_eval.clock import current_database_time
 from phoenix.server.online_eval.coordinator import (
     EvalWorkCoordinator,
 )

@@ -23,6 +23,7 @@ from sqlalchemy import (
     or_,
     select,
     text,
+    type_coerce,
     util,
 )
 from sqlalchemy.exc import DBAPIError
@@ -62,6 +63,19 @@ class SupportedSQLDialect(Enum):
         if isinstance(v, str) and v and v.isascii() and not v.islower():
             return cls(v.lower())
         raise ValueError(f"`{v}` is not a supported SQL backend/dialect.")
+
+
+async def current_database_time(session: AsyncSession, dialect: SupportedSQLDialect) -> datetime:
+    if dialect is SupportedSQLDialect.POSTGRESQL:
+        clock = func.statement_timestamp()
+    else:
+        clock = func.strftime("%Y-%m-%d %H:%M:%f", "now")
+    now: Optional[datetime] = await session.scalar(
+        select(type_coerce(clock, models.UtcTimeStamp()))
+    )
+    if now is None:
+        raise RuntimeError("Database did not return its current time")
+    return now
 
 
 async def latest_code_evaluator_versions_by_evaluator_id(
