@@ -43,6 +43,7 @@ from phoenix.server.api.mutations.span_annotations_mutations import SpanAnnotati
 from phoenix.server.api.mutations.system_settings_mutations import SystemSettingsMutationMixin
 from phoenix.server.api.mutations.trace_annotations_mutations import TraceAnnotationMutationMixin
 from phoenix.server.api.mutations.trace_mutations import TraceMutationMixin
+from phoenix.server.api.mutations.user_group_mutations import UserGroupMutationMixin
 from phoenix.server.api.mutations.user_mutations import UserMutationMixin
 
 
@@ -79,6 +80,7 @@ class Mutation(
     ProjectSessionAnnotationMutationMixin,
     TraceAnnotationMutationMixin,
     TraceMutationMixin,
+    UserGroupMutationMixin,
     UserMutationMixin,
 ):
     pass

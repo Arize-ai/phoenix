@@ -1520,6 +1520,11 @@ type CreateUserApiKeyMutationPayload {
   query: Query!
 }
 
+input CreateUserGroupInput {
+  displayName: String!
+  memberIds: [ID!]! = []
+}
+
 input CreateUserInput {
   email: String!
   username: String!
@@ -2682,6 +2687,15 @@ input DeleteSandboxConfigInput {
 type DeleteSandboxConfigPayload {
   deletedId: ID!
   query: Query!
+}
+
+input DeleteUserGroupInput {
+  id: ID!
+}
+
+type DeleteUserGroupPayload {
+  query: Query!
+  id: ID!
 }
 
 input DeleteUsersInput {
@@ -4594,6 +4608,9 @@ type Mutation {
   deleteTraceAnnotations(input: DeleteAnnotationsInput!): TraceAnnotationMutationPayload!
   deleteTraces(traceIds: [ID!]!): Query!
   transferTracesToProject(traceIds: [ID!]!, projectId: ID!): Query!
+  createUserGroup(input: CreateUserGroupInput!): UserGroupMutationPayload!
+  patchUserGroup(input: PatchUserGroupInput!): UserGroupMutationPayload!
+  deleteUserGroup(input: DeleteUserGroupInput!): DeleteUserGroupPayload!
   createUser(input: CreateUserInput!): UserMutationPayload!
   patchUser(input: PatchUserInput!): UserMutationPayload!
   patchViewer(input: PatchViewerInput!): UserMutationPayload!
@@ -4844,6 +4861,13 @@ input PatchPromptLabelInput {
   promptLabelId: ID!
   name: String = null
   description: String = null
+}
+
+input PatchUserGroupInput {
+  id: ID!
+  displayName: String
+  addMemberIds: [ID!]! = []
+  removeMemberIds: [ID!]! = []
 }
 
 input PatchUserInput {
@@ -7965,6 +7989,11 @@ type UserGroupEdge {
   cursor: String!
 
   """The item at the end of the edge"""
+  node: UserGroup!
+}
+
+type UserGroupMutationPayload {
+  query: Query!
   node: UserGroup!
 }
 
