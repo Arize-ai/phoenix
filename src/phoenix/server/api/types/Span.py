@@ -914,17 +914,26 @@ class _JSONEncoder(json.JSONEncoder):
         return super().default(obj)
 
 
+# The tables request metadata for every row, so keep a huge metadata attribute
+# from bloating the response and the cell renderer.
+_MAX_METADATA_CHARS = 10_000
+
+
 def _convert_metadata_to_string(metadata: Any) -> Optional[str]:
     """
     Converts metadata to a string representation.
     """
 
-    if metadata is None or isinstance(metadata, str):
-        return metadata
-    try:
-        return json.dumps(metadata)
-    except Exception:
-        return str(metadata)
+    if metadata is None:
+        return None
+    if isinstance(metadata, str):
+        value = metadata
+    else:
+        try:
+            value = json.dumps(metadata)
+        except Exception:
+            value = str(metadata)
+    return truncate_value(value, chars=_MAX_METADATA_CHARS)
 
 
 INPUT_MIME_TYPE = SpanAttributes.INPUT_MIME_TYPE

@@ -15,7 +15,7 @@ from typing_extensions import TypeAlias
 from phoenix.db import models
 from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.api.types.Project import Project
-from phoenix.server.api.types.Span import Span
+from phoenix.server.api.types.Span import _MAX_METADATA_CHARS, Span
 from phoenix.server.api.types.Trace import Trace
 from phoenix.server.online_eval.executor import span_eval_context
 from phoenix.server.types import DbSessionFactory
@@ -1023,6 +1023,101 @@ async def test_span_with_invalid_mime_type_does_not_crash(
     assert span["input"]["value"] == "the-input-value"
     assert span["output"]["mimeType"] == "text"
     assert span["output"]["value"] == "the-output-value"
+
+
+async def test_large_span_attributes_are_bounded_in_table_previews(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    """Regression for #19160: large span attributes must not blank or bloat the traces table."""
+    large_value = "a" * 1_500_000
+    async with db() as session:
+        project_rowid = await session.scalar(
+            insert(models.Project).values(name=token_hex(8)).returning(models.Project.id)
+        )
+        trace_rowid = await session.scalar(
+            insert(models.Trace)
+            .values(
+                trace_id=token_hex(16),
+                project_rowid=project_rowid,
+                start_time=datetime.fromisoformat("2021-01-01T00:00:00.000+00:00"),
+                end_time=datetime.fromisoformat("2021-01-01T00:01:00.000+00:00"),
+            )
+            .returning(models.Trace.id)
+        )
+        span_rowid = await session.scalar(
+            insert(models.Span)
+            .values(
+                trace_rowid=trace_rowid,
+                span_id=token_hex(8),
+                parent_id=None,
+                name="span-with-large-attributes",
+                span_kind="CHAIN",
+                start_time=datetime.fromisoformat("2021-01-01T00:00:00.000+00:00"),
+                end_time=datetime.fromisoformat("2021-01-01T00:00:30.000+00:00"),
+                attributes={
+                    "input": {"value": large_value},
+                    "output": {"value": large_value},
+                    "metadata": {"blob": large_value},
+                },
+                events=[],
+                status_code="OK",
+                status_message="",
+                cumulative_error_count=0,
+                cumulative_llm_token_count_prompt=0,
+                cumulative_llm_token_count_completion=0,
+            )
+            .returning(models.Span.id)
+        )
+    assert project_rowid is not None and span_rowid is not None
+
+    query = """
+      query ($spanId: ID!, $projectId: ID!) {
+        span: node(id: $spanId) {
+          ... on Span {
+            input { value truncatedValue }
+            output { value truncatedValue }
+            metadata
+          }
+        }
+        project: node(id: $projectId) {
+          ... on Project {
+            spans(first: 30, filterCondition: "parent_span is None") {
+              edges {
+                node {
+                  id
+                  input { value: truncatedValue }
+                  output { value: truncatedValue }
+                  metadata
+                }
+              }
+            }
+          }
+        }
+      }
+    """
+    response = await gql_client.execute(
+        query=query,
+        variables={
+            "spanId": str(GlobalID(Span.__name__, str(span_rowid))),
+            "projectId": str(GlobalID(Project.__name__, str(project_rowid))),
+        },
+    )
+    assert not response.errors, response.errors
+    assert (data := response.data) is not None
+    span = data["span"]
+    assert span["input"]["value"] == large_value
+    assert span["input"]["truncatedValue"] == "a" * 97 + "..."
+    assert span["output"]["truncatedValue"] == "a" * 97 + "..."
+    assert len(span["metadata"]) == _MAX_METADATA_CHARS
+    assert span["metadata"].endswith("...")
+
+    edges = data["project"]["spans"]["edges"]
+    assert len(edges) == 1
+    node = edges[0]["node"]
+    assert node["input"]["value"] == "a" * 97 + "..."
+    assert node["output"]["value"] == "a" * 97 + "..."
+    assert len(node["metadata"]) == _MAX_METADATA_CHARS
 
 
 async def test_as_example_revision_with_annotations(
