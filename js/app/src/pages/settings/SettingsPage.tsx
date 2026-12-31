@@ -3,7 +3,13 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 import type { Key } from "react-aria-components";
 import { Collection } from "react-aria-components";
-import { Navigate, Outlet, useMatch, useNavigate } from "react-router";
+import {
+  Navigate,
+  Outlet,
+  useLocation,
+  useMatch,
+  useNavigate,
+} from "react-router";
 
 import { Icon, Icons, Tab, TabList, TabPanel, Tabs } from "@phoenix/components";
 import { PxiGlyphOutline } from "@phoenix/components/agent";
@@ -71,7 +77,7 @@ const settingsTabPanelCSS = css`
 // annotations, and the PXI glyph for the assistant.
 const TABS = [
   { id: "general", label: "General", icon: <Icons.Settings /> },
-  { id: "users", label: "Users", icon: <Icons.Person /> },
+  { id: "access", label: "Access control", icon: <Icons.Shield /> },
   { id: "api-keys", label: "API Keys", icon: <Icons.Key /> },
   { id: "providers", label: "AI Providers", icon: <Icons.Sparkle /> },
   { id: "sandboxes", label: "Sandboxes", icon: <Icons.Console /> },
@@ -85,6 +91,11 @@ const TABS = [
   { id: "mcp", label: "MCP", icon: <McpSVG /> },
 ] as const satisfies readonly { id: string; label: string; icon: ReactNode }[];
 
+/**
+ * Users now live under Access control > Users; old links still resolve.
+ */
+const LEGACY_USERS_TAB_ID = "users";
+
 type SettingsTabId = (typeof TABS)[number]["id"];
 
 function isSettingsTabId(value: string | undefined): value is SettingsTabId {
@@ -94,9 +105,10 @@ function isSettingsTabId(value: string | undefined): value is SettingsTabId {
 export function SettingsPage() {
   const navigate = useNavigate();
   const isLargeScreen = useMediaQuery(VERTICAL_TABS_MEDIA_QUERY);
-  // Matches nested routes (e.g. /settings/users/:userId) so the tab stays
+  // Matches nested routes (e.g. /settings/access/users/:userId) so the tab stays
   // selected while a child route like the user details drawer is open.
   const tab = useMatch("/settings/:tab/*")?.params.tab;
+  const { pathname } = useLocation();
   const onChangeTab = (tab: Key) => {
     if (typeof tab === "string") {
       navigate(`/settings/${tab}`, { replace: true });
@@ -108,12 +120,23 @@ export function SettingsPage() {
   // Tabs absent from this map are visible to everyone.
   const tabVisibility: Partial<Record<SettingsTabId, boolean>> = {
     agents: !window.Config.agentAssistantDisabled,
-    users: isAuthenticatedAdmin,
+    access: isAuthenticatedAdmin,
     "api-keys": isAuthenticatedAdmin,
     secrets: canManageSecrets,
     sandboxes: canViewSandboxes,
   };
   const tabs = TABS.filter((tab) => tabVisibility[tab.id] ?? true);
+  if (tab === LEGACY_USERS_TAB_ID && isAuthenticatedAdmin) {
+    return (
+      <Navigate
+        to={pathname.replace(
+          `/settings/${LEGACY_USERS_TAB_ID}`,
+          "/settings/access/users"
+        )}
+        replace
+      />
+    );
+  }
   if (!isSettingsTabId(tab) || !tabs.some((item) => item.id === tab)) {
     return <Navigate to="/settings/general" replace />;
   }

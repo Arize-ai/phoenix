@@ -116,6 +116,7 @@ async def test_access_policies_schema(
     assert await _run_async(_engine, _list_permission_sets) == {
         "Resource Viewer": {"read"},
         "Resource Editor": {"read", "write"},
+        "Resource Manager": {"read", "write", "manage_access"},
     }
     ids = await _run_async(_engine, _insert_fixtures)
 

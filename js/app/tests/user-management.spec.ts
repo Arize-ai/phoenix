@@ -1,8 +1,8 @@
 import { randomUUID } from "crypto";
 import { expect, test } from "@playwright/test";
 test("can create a user", async ({ page }) => {
-  await page.goto("/settings/users");
-  await page.waitForURL("**/settings/users");
+  await page.goto("/settings/access/users");
+  await page.waitForURL("**/settings/access/users");
   await page.getByRole("button", { name: "Add User" }).click();
 
   const email = `member-${randomUUID()}@localhost.com`;
@@ -26,8 +26,8 @@ test("can create a user", async ({ page }) => {
 });
 
 test("can create a user with viewer role", async ({ page }) => {
-  await page.goto("/settings/users");
-  await page.waitForURL("**/settings/users");
+  await page.goto("/settings/access/users");
+  await page.waitForURL("**/settings/access/users");
   await page.getByRole("button", { name: "Add User" }).click();
 
   const email = `viewer-${randomUUID()}@localhost.com`;
@@ -59,8 +59,8 @@ test("a new user only needs to reset their password once", async ({
     throw new Error("Playwright baseURL must be configured.");
   }
 
-  await page.goto("/settings/users");
-  await page.waitForURL("**/settings/users");
+  await page.goto("/settings/access/users");
+  await page.waitForURL("**/settings/access/users");
   await page.getByRole("button", { name: "Add User" }).click();
 
   const email = `password-reset-${randomUUID()}@localhost.com`;

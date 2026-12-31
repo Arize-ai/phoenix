@@ -163,7 +163,8 @@ CREATE TABLE public.permission_sets (
     CONSTRAINT "ck_permission_sets_`built_in_names`"
         CHECK ((is_built_in = ((name)::text = ANY ((ARRAY[
             'Resource Viewer'::character varying,
-            'Resource Editor'::character varying
+            'Resource Editor'::character varying,
+            'Resource Manager'::character varying
         ])::text[])))),
     CONSTRAINT "ck_permission_sets_`valid_name`" CHECK ((((name)::text = TRIM(BOTH FROM name)) AND ((name)::text <> ''::text)))
 );

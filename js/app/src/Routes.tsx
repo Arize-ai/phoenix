@@ -72,6 +72,9 @@ import {
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTracePage";
 import { PromptsLayout } from "@phoenix/pages/prompts/PromptsLayout";
 import { RootLayout } from "@phoenix/pages/RootLayout";
+import { SettingsAccessControlPage } from "@phoenix/pages/settings/access/SettingsAccessControlPage";
+import { SettingsAccessGroupsPage } from "@phoenix/pages/settings/access/SettingsAccessGroupsPage";
+import { SettingsAccessPoliciesPage } from "@phoenix/pages/settings/access/SettingsAccessPoliciesPage";
 import { BuiltInProviderDetailsDrawer } from "@phoenix/pages/settings/BuiltInProviderDetailsDrawer";
 import { CustomProviderDetailsDrawer } from "@phoenix/pages/settings/CustomProviderDetailsDrawer";
 import { settingsPromptsPageLoader } from "@phoenix/pages/settings/prompts/settingsPromptsPageLoader";
@@ -1539,19 +1542,25 @@ export const appRouteObjects = createRoutesFromElements(
               },
             }}
           />
+          <Route path="users/*" element={null} />
           <Route
-            path="users"
-            element={<SettingsUsersPage />}
+            path="access"
+            element={<SettingsAccessControlPage />}
             handle={{
-              crumb: () => "Users",
+              crumb: () => "Access control",
               agentRoute: {
-                label: "Users",
+                label: "Access control",
                 description:
-                  "Manage users and members: add or invite a user, change a user's role, reset a password, or delete a user.",
+                  "Manage who can see and change projects, across three tabs: Users (add or invite a user, change a user's role, reset a password, or delete a user), Groups (see user groups, where their members come from, and how many policies name them), and Policies (see who can view, edit or manage access to which projects, and grant a user, a group, a role, or everyone access to one project or every project).",
               },
             }}
           >
-            <Route path=":userId" element={<UserDetailsDrawer />} />
+            <Route index element={<Navigate to="users" replace />} />
+            <Route path="users" element={<SettingsUsersPage />}>
+              <Route path=":userId" element={<UserDetailsDrawer />} />
+            </Route>
+            <Route path="groups" element={<SettingsAccessGroupsPage />} />
+            <Route path="policies" element={<SettingsAccessPoliciesPage />} />
           </Route>
           <Route
             path="api-keys"

@@ -245,7 +245,9 @@ AccessResourceType: TypeAlias = Literal["projects"]
 AccessPermission: TypeAlias = Literal["read", "write", "manage_access"]
 AccessPolicySubjectType: TypeAlias = Literal["user", "group"]
 AccessPolicyOperator: TypeAlias = Literal["equals", "intersects"]
-BuiltInPermissionSetName: TypeAlias = Literal["Resource Viewer", "Resource Editor"]
+BuiltInPermissionSetName: TypeAlias = Literal[
+    "Resource Viewer", "Resource Editor", "Resource Manager"
+]
 SystemSettingKey: TypeAlias = Literal[
     "agent.assistant.trace_recording",
     "agent.assistant.enabled",

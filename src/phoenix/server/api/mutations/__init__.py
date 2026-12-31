@@ -1,5 +1,6 @@
 import strawberry
 
+from phoenix.server.api.mutations.access_policy_mutations import AccessPolicyMutationMixin
 from phoenix.server.api.mutations.agent_session_mutations import AgentSessionMutationMixin
 from phoenix.server.api.mutations.annotation_config_mutations import AnnotationConfigMutationMixin
 from phoenix.server.api.mutations.api_key_mutations import ApiKeyMutationMixin
@@ -42,11 +43,13 @@ from phoenix.server.api.mutations.span_annotations_mutations import SpanAnnotati
 from phoenix.server.api.mutations.system_settings_mutations import SystemSettingsMutationMixin
 from phoenix.server.api.mutations.trace_annotations_mutations import TraceAnnotationMutationMixin
 from phoenix.server.api.mutations.trace_mutations import TraceMutationMixin
+from phoenix.server.api.mutations.user_group_mutations import UserGroupMutationMixin
 from phoenix.server.api.mutations.user_mutations import UserMutationMixin
 
 
 @strawberry.type
 class Mutation(
+    AccessPolicyMutationMixin,
     AgentSessionMutationMixin,
     AnnotationConfigMutationMixin,
     ApiKeyMutationMixin,
@@ -77,6 +80,7 @@ class Mutation(
     ProjectSessionAnnotationMutationMixin,
     TraceAnnotationMutationMixin,
     TraceMutationMixin,
+    UserGroupMutationMixin,
     UserMutationMixin,
 ):
     pass

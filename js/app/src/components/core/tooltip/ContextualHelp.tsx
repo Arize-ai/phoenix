@@ -40,6 +40,10 @@ const contextualHelpTriggerCSS = css`
 export type ContextualHelpProps = PropsWithChildren<
   {
     href?: string;
+    /**
+     * Called when the trigger is pressed. Ignored when `href` is set.
+     */
+    onPress?: () => void;
     triggerAriaLabel?: string;
     variant?: "help" | "info";
   } & Partial<Omit<TooltipProps, "children">>
@@ -48,6 +52,7 @@ export type ContextualHelpProps = PropsWithChildren<
 export const ContextualHelp = ({
   children,
   href,
+  onPress,
   triggerAriaLabel = "More information",
   variant = "help",
   ...tooltipProps
@@ -66,7 +71,7 @@ export const ContextualHelp = ({
           <ExternalLinkButton {...triggerProps} href={href} />
         </Pressable>
       ) : (
-        <Button {...triggerProps} />
+        <Button {...triggerProps} onPress={onPress} />
       )}
       <Tooltip {...tooltipProps}>{children}</Tooltip>
     </TooltipTrigger>

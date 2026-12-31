@@ -93,7 +93,7 @@ const viewportDialogCases: Record<string, ViewportDialogCase> = {
     restoresFocus: true,
   },
   "Add User": {
-    route: "/settings/users",
+    route: "/settings/access/users",
     dialogName: "Add User",
     trigger: (page) => page.getByRole("button", { name: "Add User" }),
     restoresFocus: true,
@@ -203,7 +203,7 @@ test.describe("overlay audit", () => {
     test("a viewport dialog leaves the pinned assistant collaborative", async ({
       page,
     }) => {
-      await page.goto("/settings/users");
+      await page.goto("/settings/access/users");
       const rail = await openAssistant(page);
       const railInput = rail.getByLabel("Message input");
       await railInput.fill("audit draft");
@@ -235,7 +235,7 @@ test.describe("overlay audit", () => {
     test("Escape closes the innermost overlay of a viewport dialog first", async ({
       page,
     }) => {
-      await page.goto("/settings/users");
+      await page.goto("/settings/access/users");
       await page.getByRole("button", { name: "Add User" }).click();
       const dialog = page.getByRole("dialog", { name: "Add User" });
       await expect(dialog).toBeVisible();
@@ -261,7 +261,7 @@ test.describe("overlay audit", () => {
     test("a select popover inside a viewport dialog stacks above the dialog", async ({
       page,
     }) => {
-      await page.goto("/settings/users");
+      await page.goto("/settings/access/users");
       await page.getByRole("button", { name: "Add User" }).click();
       const dialog = page.getByRole("dialog", { name: "Add User" });
       await expect(dialog).toBeVisible();

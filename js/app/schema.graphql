@@ -78,6 +78,87 @@ input AWSBedrockCustomProviderConfigInput {
   awsBedrockClientKwargs: AWSBedrockClientKwargsInput!
 }
 
+enum AccessPermission {
+  READ
+  WRITE
+  MANAGE_ACCESS
+}
+
+type AccessPolicy implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  name: String
+  description: String
+
+  """Who the policy grants access to. Null means everyone."""
+  subject: AccessPolicySubject
+  permissionSet: PermissionSet!
+  resourceType: AccessResourceType!
+
+  """The one project the policy covers. Null means every project."""
+  project: Project
+
+  """Conditions that narrow the resources the policy covers."""
+  conditions: [AccessPolicyCondition!]!
+}
+
+type AccessPolicyCondition {
+  resourceAttributeKey: String!
+  resourceAttributeValue: String
+  subjectType: AccessPolicySubjectType
+  subjectAttributeKey: String
+  operator: AccessPolicyOperator
+}
+
+"""A connection to a list of items."""
+type AccessPolicyConnection {
+  """Pagination data for this connection"""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection"""
+  edges: [AccessPolicyEdge!]!
+}
+
+"""An edge in a connection."""
+type AccessPolicyEdge {
+  """A cursor for use in pagination"""
+  cursor: String!
+
+  """The item at the end of the edge"""
+  node: AccessPolicy!
+}
+
+type AccessPolicyMutationPayload {
+  query: Query!
+  node: AccessPolicy!
+}
+
+enum AccessPolicyOperator {
+  EQUALS
+  INTERSECTS
+}
+
+union AccessPolicySubject = User | UserRole | UserGroup
+
+"""
+Who an access policy grants access to: a user, group or role, or everyone.
+"""
+input AccessPolicySubjectInput @oneOf {
+  userId: ID
+  userGroupId: ID
+  userRoleId: ID
+  everyone: Boolean
+}
+
+enum AccessPolicySubjectType {
+  USER
+  GROUP
+}
+
+enum AccessResourceType {
+  PROJECTS
+}
+
 input AddAnnotationConfigToProjectInput {
   projectId: ID!
   annotationConfigId: ID!
@@ -985,6 +1066,17 @@ type CostBreakdown {
   cost: Float
 }
 
+input CreateAccessPolicyInput {
+  name: String
+  description: String
+  subject: AccessPolicySubjectInput!
+  permissionSetId: ID!
+  resourceType: AccessResourceType!
+
+  """The one project the policy covers. Leave out to cover every project."""
+  projectId: ID
+}
+
 input CreateAgentSessionInput {
   model: AgentModelSelectionInput!
 
@@ -1426,6 +1518,11 @@ type CreateUserApiKeyMutationPayload {
   jwt: String!
   apiKey: UserApiKey!
   query: Query!
+}
+
+input CreateUserGroupInput {
+  displayName: String!
+  memberIds: [ID!]! = []
 }
 
 input CreateUserInput {
@@ -2590,6 +2687,15 @@ input DeleteSandboxConfigInput {
 type DeleteSandboxConfigPayload {
   deletedId: ID!
   query: Query!
+}
+
+input DeleteUserGroupInput {
+  id: ID!
+}
+
+type DeleteUserGroupPayload {
+  query: Query!
+  id: ID!
 }
 
 input DeleteUsersInput {
@@ -4269,6 +4375,7 @@ input MontyConfigInput {
 }
 
 type Mutation {
+  createAccessPolicy(input: CreateAccessPolicyInput!): AccessPolicyMutationPayload!
   createAgentSession(input: CreateAgentSessionInput!): CreateAgentSessionMutationPayload!
   truncateAgentSession(input: TruncateAgentSessionInput!): TruncateAgentSessionMutationPayload!
   branchAgentSession(input: BranchAgentSessionInput!): BranchAgentSessionMutationPayload!
@@ -4501,6 +4608,9 @@ type Mutation {
   deleteTraceAnnotations(input: DeleteAnnotationsInput!): TraceAnnotationMutationPayload!
   deleteTraces(traceIds: [ID!]!): Query!
   transferTracesToProject(traceIds: [ID!]!, projectId: ID!): Query!
+  createUserGroup(input: CreateUserGroupInput!): UserGroupMutationPayload!
+  patchUserGroup(input: PatchUserGroupInput!): UserGroupMutationPayload!
+  deleteUserGroup(input: DeleteUserGroupInput!): DeleteUserGroupPayload!
   createUser(input: CreateUserInput!): UserMutationPayload!
   patchUser(input: PatchUserInput!): UserMutationPayload!
   patchViewer(input: PatchViewerInput!): UserMutationPayload!
@@ -4753,6 +4863,13 @@ input PatchPromptLabelInput {
   description: String = null
 }
 
+input PatchUserGroupInput {
+  id: ID!
+  displayName: String
+  addMemberIds: [ID!]! = []
+  removeMemberIds: [ID!]! = []
+}
+
 input PatchUserInput {
   userId: ID!
   newRole: UserRoleInput
@@ -4764,6 +4881,32 @@ input PatchViewerInput {
   newUsername: String
   newPassword: String
   currentPassword: String
+}
+
+type PermissionSet implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  name: String!
+  isBuiltIn: Boolean!
+  permissions: [AccessPermission!]!
+}
+
+"""A connection to a list of items."""
+type PermissionSetConnection {
+  """Pagination data for this connection"""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection"""
+  edges: [PermissionSetEdge!]!
+}
+
+"""An edge in a connection."""
+type PermissionSetEdge {
+  """A cursor for use in pagination"""
+  cursor: String!
+
+  """The item at the end of the edge"""
+  node: PermissionSet!
 }
 
 type PlaygroundConfig {
@@ -6146,6 +6289,9 @@ type Query {
   playgroundModels(input: ModelsInput = null): [PlaygroundModel!]!
   users(first: Int!, after: String): UserConnection!
   userRoles: [UserRole!]!
+  accessPolicies(first: Int!, after: String): AccessPolicyConnection!
+  permissionSets(first: Int!, after: String): PermissionSetConnection!
+  userGroups(first: Int!, after: String): UserGroupConnection!
   userApiKeys: [UserApiKey!]!
   oauth2Grants: [OAuth2Grant!]!
   systemApiKeys: [SystemApiKey!]!
@@ -7807,6 +7953,48 @@ type UserEdge {
 
   """The item at the end of the edge"""
   node: User!
+}
+
+type UserGroup implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+
+  """The identity provider: local, ldap or oauth2:{idp_name}."""
+  provider: String!
+  groupKey: String!
+  displayName: String
+
+  """How many users belong to the group."""
+  memberCount: Int!
+
+  """The group's members, in the order they were created."""
+  members(first: Int!, after: String): UserConnection!
+
+  """How many access policies name the group as their subject."""
+  accessPolicyCount: Int!
+}
+
+"""A connection to a list of items."""
+type UserGroupConnection {
+  """Pagination data for this connection"""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection"""
+  edges: [UserGroupEdge!]!
+}
+
+"""An edge in a connection."""
+type UserGroupEdge {
+  """A cursor for use in pagination"""
+  cursor: String!
+
+  """The item at the end of the edge"""
+  node: UserGroup!
+}
+
+type UserGroupMutationPayload {
+  query: Query!
+  node: UserGroup!
 }
 
 type UserMutationPayload {

@@ -143,7 +143,11 @@ CREATE TABLE permission_sets (
     is_built_in BOOLEAN NOT NULL,
     CONSTRAINT uq_permission_sets_name UNIQUE (name),
     CONSTRAINT "ck_permission_sets_`built_in_names`"
-        CHECK (is_built_in = (name IN ('Resource Viewer', 'Resource Editor'))),
+CHECK (is_built_in = (name IN (
+            'Resource Viewer',
+            'Resource Editor',
+            'Resource Manager'
+        ))),
     CONSTRAINT "ck_permission_sets_`valid_name`"
         CHECK (name = trim(name) AND name <> '')
 );

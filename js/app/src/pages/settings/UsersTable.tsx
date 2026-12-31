@@ -36,6 +36,10 @@ import { UserActionMenu } from "./UserActionMenu";
 import { UserRoleChangeDialog } from "./UserRoleChangeDialog";
 
 const USER_TABLE_ROW_HEIGHT = 55;
+/**
+ * Keeps the table's spare width out of the pinned actions column.
+ */
+const PINNED_COLUMN_WIDTH = "1%";
 const PAGE_SIZE = 50;
 
 const emailLinkCSS = css`
@@ -150,7 +154,7 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
   const columns = useMemo((): ColumnDef<TableRow>[] => {
     return [
       {
-        header: "user",
+        header: "User",
         accessorKey: "username",
         size: 300,
         cell: ({ row }) => {
@@ -161,7 +165,7 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
                 profilePictureUrl={row.original.profilePictureUrl}
                 size={20}
               />
-              <Link to={`/settings/users/${row.original.id}`}>
+              <Link to={`/settings/access/users/${row.original.id}`}>
                 <Truncate maxWidth="100%">{row.original.username}</Truncate>
               </Link>
               {row.original.email && (
@@ -200,13 +204,13 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
         ),
       },
       {
-        header: "authentication",
+        header: "Authentication",
         accessorKey: "authMethod",
         size: 140,
         cell: ({ row }) => row.original.authMethod.toLowerCase(),
       },
       {
-        header: "role",
+        header: "Role",
         accessorKey: "role",
         size: 160,
         cell: ({ row }) => {
@@ -242,7 +246,7 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
         },
       },
       {
-        header: "created at",
+        header: "Created at",
         accessorKey: "createdAt",
         size: 220,
         cell: TimestampCell,
@@ -329,7 +333,10 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
                       minWidth: header.column.getSize(),
                       maxWidth: header.column.getSize(),
                       ...(header.column.getIsPinned()
-                        ? getCommonPinningStyles(header.column)
+                        ? {
+                            ...getCommonPinningStyles(header.column),
+                            width: PINNED_COLUMN_WIDTH,
+                          }
                         : {}),
                       zIndex: header.column.getIsPinned() ? 3 : undefined,
                     }}
@@ -379,7 +386,9 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
                   key={row.id}
                   css={userTableRowCSS}
                   data-selected={isSelected}
-                  onClick={() => navigate(`/settings/users/${row.original.id}`)}
+                  onClick={() =>
+                    navigate(`/settings/access/users/${row.original.id}`)
+                  }
                 >
                   {row.getVisibleCells().map((cell) => {
                     return (
@@ -388,7 +397,10 @@ export function UsersTable({ query }: { query: UsersTable_users$key }) {
                         align={cell.column.columnDef.meta?.textAlign}
                         style={
                           cell.column.getIsPinned()
-                            ? getCommonPinningStyles(cell.column)
+                            ? {
+                                ...getCommonPinningStyles(cell.column),
+                                width: PINNED_COLUMN_WIDTH,
+                              }
                             : undefined
                         }
                         onClick={(event) => {

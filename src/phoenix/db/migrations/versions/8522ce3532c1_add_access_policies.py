@@ -19,6 +19,7 @@ depends_on: Union[str, Sequence[str], None] = None
 _BUILT_IN_PERMISSION_SETS: dict[str, tuple[str, ...]] = {
     "Resource Viewer": ("read",),
     "Resource Editor": ("read", "write"),
+    "Resource Manager": ("read", "write", "manage_access"),
 }
 
 

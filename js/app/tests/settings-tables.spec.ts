@@ -11,12 +11,12 @@ async function clickSortableHeaderAndExpect(
 
 test.describe("Settings Tables", () => {
   test("users table supports core interactions", async ({ page }) => {
-    await page.goto("/settings/users");
-    await page.waitForURL("**/settings/users");
+    await page.goto("/settings/access/users");
+    await page.waitForURL("**/settings/access/users");
 
     await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
 
-    const userHeader = page.getByRole("columnheader", { name: "user" }).first();
+    const userHeader = page.getByRole("columnheader", { name: "User" }).first();
     await clickSortableHeaderAndExpect(userHeader, "ascending");
   });
 
@@ -47,8 +47,8 @@ test.describe("Settings Tables", () => {
     await expect(page.getByRole("cell", { name: keyName })).toBeVisible();
 
     // User API keys now live in the user details drawer on the Users tab
-    await page.goto("/settings/users");
-    await page.waitForURL("**/settings/users");
+    await page.goto("/settings/access/users");
+    await page.waitForURL("**/settings/access/users");
     await page.getByRole("link", { name: "member", exact: true }).click();
     const dialog = page.getByRole("dialog", {
       name: "User details for member",
