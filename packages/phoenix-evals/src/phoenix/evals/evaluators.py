@@ -1212,7 +1212,7 @@ def create_evaluator(
                     tuple_score_data["score"] = item
                     saw_number = True
                 elif isinstance(item, str):
-                    if item.count(" ") <= LABEL_WORD_COUNT_THRESHOLD - 1:
+                    if len(item.split()) <= LABEL_WORD_COUNT_THRESHOLD:
                         tuple_score_data["label"] = item
                     else:  # longer strings = explanations
                         tuple_score_data["explanation"] = item
@@ -1240,7 +1240,7 @@ def create_evaluator(
 
         # Handle strings
         if isinstance(result, str):
-            if result.count(" ") <= LABEL_WORD_COUNT_THRESHOLD - 1:
+            if len(result.split()) <= LABEL_WORD_COUNT_THRESHOLD:
                 return Score(
                     label=result,
                     name=name,
