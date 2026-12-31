@@ -31,10 +31,26 @@ fake = Faker()
 
 async def _delete_traces(
     session: AsyncSession,
-    rule: Union[MaxDaysRule, MaxCountRule, MaxDaysOrCountRule],
+    rule: MaxDaysRule,
     project_rowids: Union[Iterable[int], InElementRole],
 ) -> None:
     await session.execute(sa.delete(models.Trace).where(rule.deletion_filter(project_rowids)))
+
+
+async def _delete_traces_by_cutoff(
+    session: AsyncSession,
+    rule: Union[MaxCountRule, MaxDaysOrCountRule],
+    project_rowids: Iterable[int],
+) -> None:
+    for project_rowid in project_rowids:
+        cutoff_stmt = rule.cutoff_query(project_rowid)
+        cutoff = None
+        if cutoff_stmt is not None:
+            row = (await session.execute(cutoff_stmt)).first()
+            cutoff = (row[0], row[1]) if row is not None else None
+        deletion_filter = rule.cutoff_deletion_filter(project_rowid, cutoff)
+        if deletion_filter is not None:
+            await session.execute(sa.delete(models.Trace).where(deletion_filter))
 
 
 class TestMaxDaysMixin:
@@ -81,18 +97,19 @@ class TestMaxCountMixin:
         with nullcontext() if is_valid else pytest.raises(ValidationError):
             _MaxCount(max_count=max_count)
 
-    @pytest.mark.parametrize(
-        "max_count,expected",
-        [
-            pytest.param(0, "false", id="zero_count"),
-        ],
-    )
-    def test_filter(self, max_count: int, expected: str) -> None:
-        """Test that max_count_filter generates correct SQL query."""
-        rule: _MaxCount = _MaxCount(max_count=max_count)
-        actual = str(rule.max_count_filter(()).compile(compile_kwargs={"literal_binds": True}))
-        actual = " ".join(actual.split())
-        assert actual == expected
+    def test_cutoff_helpers(self) -> None:
+        """Test that max-count cutoff query and filter handle zero and positive limits."""
+        zero_rule = _MaxCount(max_count=0)
+        assert zero_rule._max_count_cutoff_query(1) is None
+        assert zero_rule._max_count_cutoff_filter(1, None) is None
+
+        rule = MaxCountRule(max_count=5)
+        assert rule.cutoff_deletion_filter(1, None) is None
+        stmt = rule.cutoff_query(1)
+        assert stmt is not None
+        sql = " ".join(str(stmt.compile(compile_kwargs={"literal_binds": True})).split())
+        assert "OFFSET 5" in sql
+        assert "LIMIT 1" in sql
 
 
 class TestTraceRetentionRuleMaxDays:
@@ -186,10 +203,8 @@ class TestTraceRetentionRuleMaxCount:
     - Unaffected projects retain all their traces
     """
 
-    @pytest.mark.parametrize("scalar_subquery", [True, False])
     async def test_delete_traces(
         self,
-        scalar_subquery: bool,
         db: DbSessionFactory,
     ) -> None:
         # Setup test data
@@ -225,16 +240,7 @@ class TestTraceRetentionRuleMaxCount:
         # Apply retention rule
         rule = MaxCountRule(max_count=1)
         async with db() as session:
-            if scalar_subquery:
-                await _delete_traces(
-                    session,
-                    rule,
-                    sa.select(models.Project.id)
-                    .where(models.Project.id.in_(affected_projects.keys()))
-                    .scalar_subquery(),
-                )
-            else:
-                await _delete_traces(session, rule, affected_projects.keys())
+            await _delete_traces_by_cutoff(session, rule, affected_projects.keys())
 
         # Verify affected projects have only one trace
         async with db() as session:
@@ -342,7 +348,7 @@ class TestTraceRetentionRuleMaxCount:
             )
 
         async with db() as session:
-            await _delete_traces(session, MaxCountRule(max_count=1), [project_id])
+            await _delete_traces_by_cutoff(session, MaxCountRule(max_count=1), [project_id])
             retained_session = await session.get(models.ProjectSession, project_session_id)
             assert retained_session is not None
             retained_work = await session.get(models.EvalSessionWorkUnit, work_unit_id)
@@ -381,10 +387,8 @@ class TestTraceRetentionRuleMaxDaysOrCountRule:
     - Beyond max_count for its project
     """
 
-    @pytest.mark.parametrize("scalar_subquery", [True, False])
     async def test_delete_traces(
         self,
-        scalar_subquery: bool,
         db: DbSessionFactory,
     ) -> None:
         # Setup test data
@@ -444,16 +448,7 @@ class TestTraceRetentionRuleMaxDaysOrCountRule:
         # Apply retention rule
         rule = MaxDaysOrCountRule(max_days=2, max_count=1)
         async with db() as session:
-            if scalar_subquery:
-                await _delete_traces(
-                    session,
-                    rule,
-                    sa.select(models.Project.id)
-                    .where(models.Project.id.in_(affected_projects.keys()))
-                    .scalar_subquery(),
-                )
-            else:
-                await _delete_traces(session, rule, affected_projects.keys())
+            await _delete_traces_by_cutoff(session, rule, affected_projects.keys())
 
         # Verify affected projects have only one trace
         async with db() as session:
