@@ -35,6 +35,8 @@ __all__ = [
 
 logger = logging.getLogger(__name__)
 
+_PRODUCER_POLL_SECONDS = 0.01
+
 
 class Unset:
     pass
@@ -258,7 +260,7 @@ class AsyncExecutor(Executor):
                     break
                 while queue.qsize() >= max_fill:
                     # keep room in the queue for requeues
-                    await asyncio.sleep(1)
+                    await asyncio.sleep(_PRODUCER_POLL_SECONDS)
                 await queue.put((self.base_priority, (index, input)))
         finally:
             done_producing.set()
