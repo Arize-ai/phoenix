@@ -1,12 +1,11 @@
 import { css } from "@emotion/react";
-import { formatRelative } from "date-fns/formatRelative";
 import { useFragment } from "react-relay";
 import { graphql } from "relay-runtime";
 
 import { Flex, Text, TimelineItem } from "@phoenix/components";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
 import { UserPicture } from "@phoenix/components/user/UserPicture";
-import { useCurrentTime } from "@phoenix/hooks";
+import { useCurrentTime, useTimeFormatters } from "@phoenix/hooks";
 
 import type {
   PromptVersionSummaryFragment$data,
@@ -72,6 +71,7 @@ export function PromptVersionTimelineItem({
   );
 
   const { nowEpochMs } = useCurrentTime();
+  const { relativeTimeFormatter } = useTimeFormatters();
 
   return (
     <TimelineItem to={to} isCurrent={isCurrent}>
@@ -88,7 +88,10 @@ export function PromptVersionTimelineItem({
           </Truncate>
         </span>
         <Text color="text-700" size="XS">
-          {formatRelative(version.createdAt, nowEpochMs)}
+          {relativeTimeFormatter({
+            date: new Date(version.createdAt),
+            baseDate: new Date(nowEpochMs),
+          })}
         </Text>
       </div>
       <PromptVersionSummaryDetails version={version} />

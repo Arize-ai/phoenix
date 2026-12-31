@@ -1,11 +1,10 @@
 import { css } from "@emotion/react";
-import { formatRelative } from "date-fns/formatRelative";
 import { graphql, usePaginationFragment } from "react-relay";
 
 import { Text, Timeline, TimelineItem } from "@phoenix/components";
 import { EmptyState, EmptyStateGraphic } from "@phoenix/components/core/empty";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
-import { useCurrentTime } from "@phoenix/hooks";
+import { useCurrentTime, useTimeFormatters } from "@phoenix/hooks";
 
 import type { DatasetVersionsTimeline_versions$key } from "./__generated__/DatasetVersionsTimeline_versions.graphql";
 
@@ -49,6 +48,7 @@ export function DatasetVersionsTimeline({
   dataset,
 }: DatasetVersionsTimelineProps) {
   const { nowEpochMs } = useCurrentTime();
+  const { relativeTimeFormatter } = useTimeFormatters();
   const { data, loadNext, hasNext, isLoadingNext } = usePaginationFragment(
     graphql`
       fragment DatasetVersionsTimeline_versions on Dataset
@@ -109,7 +109,10 @@ export function DatasetVersionsTimeline({
                 </Truncate>
               </span>
               <Text color="text-700" size="XS">
-                {formatRelative(version.createdAt, nowEpochMs)}
+                {relativeTimeFormatter({
+                  date: new Date(version.createdAt),
+                  baseDate: new Date(nowEpochMs),
+                })}
               </Text>
             </div>
             {version.description ? (

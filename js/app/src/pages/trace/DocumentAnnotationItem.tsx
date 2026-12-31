@@ -1,10 +1,9 @@
-import { formatRelative } from "date-fns/formatRelative";
-
 import type { TokenProps, ViewProps } from "@phoenix/components";
 import { Flex, Text, Token, View } from "@phoenix/components";
 import { AnnotatorKindToken } from "@phoenix/components/trace/AnnotatorKindToken";
 import { UserPicture } from "@phoenix/components/user/UserPicture";
 import { isAnnotatorKind } from "@phoenix/constants";
+import { useTimeFormatters } from "@phoenix/hooks";
 import { formatFloat } from "@phoenix/utils/numberFormatUtils";
 
 import { DocumentAnnotationActionMenu } from "./DocumentAnnotationActionMenu";
@@ -73,6 +72,8 @@ export function DocumentAnnotationItem({
       ? "var(--global-color-danger)"
       : tokenColor;
 
+  const { relativeTimeFormatter } = useTimeFormatters();
+
   const isEditing =
     editingAnnotation != null && editingAnnotation.id === documentAnnotation.id;
 
@@ -129,7 +130,10 @@ export function DocumentAnnotationItem({
               </Text>
             </Flex>
             <Text color="text-300" size="XS">
-              {formatRelative(documentAnnotation.updatedAt, nowEpochMs)}
+              {relativeTimeFormatter({
+                date: new Date(documentAnnotation.updatedAt),
+                baseDate: new Date(nowEpochMs),
+              })}
             </Text>
             {canAnnotate && (
               <DocumentAnnotationActionMenu

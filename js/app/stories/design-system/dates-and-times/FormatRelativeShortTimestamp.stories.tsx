@@ -6,7 +6,8 @@ import {
   ONE_HOUR_MS,
   ONE_MINUTE_MS,
 } from "@phoenix/constants/timeConstants";
-import { formatRelativeShort } from "@phoenix/utils/timeFormatUtils";
+import { createRelativeShortFormatter } from "@phoenix/utils/timeFormatUtils";
+import { getLocale, getTimeZone } from "@phoenix/utils/timeUtils";
 
 const meta: Meta = {
   title: "Design System/Dates and times/Format Relative Short Timestamp",
@@ -19,6 +20,11 @@ const meta: Meta = {
 export default meta;
 
 const NOW = new Date("2026-03-24T14:30:00").getTime();
+
+const formatRelativeShort = createRelativeShortFormatter({
+  locale: getLocale(),
+  timeZone: getTimeZone(),
+});
 
 /**
  * Each sample defines a label describing the age and a timestamp offset
@@ -77,7 +83,7 @@ export const FormattingRules: StoryFn = () => (
         <tbody>
           {SAMPLES.map(({ label, offsetMs }) => {
             const timestamp = offsetMs === -1 ? 0 : NOW - offsetMs;
-            const output = formatRelativeShort(timestamp, NOW);
+            const output = formatRelativeShort({ timestamp, now: NOW });
             const rule = getRuleName(offsetMs);
             return (
               <tr key={label}>
@@ -130,7 +136,7 @@ export const Thumbnail = {
             </td>
             <td>
               <Text size="S" weight="heavy">
-                {formatRelativeShort(NOW - offsetMs, NOW)}
+                {formatRelativeShort({ timestamp: NOW - offsetMs, now: NOW })}
               </Text>
             </td>
           </tr>

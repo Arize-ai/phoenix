@@ -2,6 +2,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { PreferencesProvider } from "@phoenix/contexts";
+
 import { VersionSummary } from "../VersionSummary";
 
 describe("VersionSummary", () => {
@@ -20,11 +22,13 @@ describe("VersionSummary", () => {
   it("leads with the version number", async () => {
     await act(async () => {
       root.render(
-        <VersionSummary
-          id="RGVjaXNpb25WZXJzaW9uOjI="
-          sequenceNumber={2}
-          createdAt="2026-12-09T17:09:00Z"
-        />
+        <PreferencesProvider>
+          <VersionSummary
+            id="RGVjaXNpb25WZXJzaW9uOjI="
+            sequenceNumber={2}
+            createdAt="2026-12-09T17:09:00Z"
+          />
+        </PreferencesProvider>
       );
     });
     expect(container.textContent).toMatch(/^v2RGVjaXNpb25WZXJzaW9uOjI=/);

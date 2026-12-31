@@ -1,8 +1,12 @@
+import { formatRelative } from "date-fns/formatRelative";
+
 import {
   ONE_DAY_MS,
   ONE_HOUR_MS,
   ONE_MINUTE_MS,
 } from "@phoenix/constants/timeConstants";
+
+import { toLocalISOWithOffset } from "./timeUtils";
 
 /**
  * Creates a time formatter from a pattern
@@ -16,6 +20,26 @@ export type TimeFormatter = (date: Date) => string;
  * A time range formatter
  */
 export type TimeRangeFormatter = (timeRange: OpenTimeRange) => string;
+
+/**
+ * A relative time formatter, e.g. "today at 11:31 AM"
+ */
+export type RelativeTimeFormatter = (params: {
+  /** The moment to describe relative to the base date */
+  date: Date;
+  /** The moment the label is relative to. Defaults to the current time. */
+  baseDate?: Date;
+}) => string;
+
+/**
+ * A short relative formatter: a clock time within a day, otherwise hours or days
+ */
+export type RelativeShortFormatter = (params: {
+  /** Unix timestamp in milliseconds. Returns an empty string when 0. */
+  timestamp: number;
+  /** The moment the label is relative to, in epoch milliseconds. Defaults to the current time. */
+  now?: number;
+}) => string;
 
 /**
  * Options for displaying time in a specific locale and timezone
@@ -200,36 +224,73 @@ export function getTimeZoneShortName(
 }
 
 /**
+ * Projects a moment onto the wall clock of `timeZone`, returned as a Date whose
+ * local getters read that wall clock. Lets formatters that only understand the
+ * runtime timezone (e.g. date-fns `formatRelative`) render in another timezone.
+ */
+function getWallClockDate({
+  date,
+  timeZone,
+}: {
+  date: Date;
+  timeZone: string;
+}): Date {
+  const localIso = toLocalISOWithOffset(date, timeZone);
+  return new Date(localIso.slice(0, 19));
+}
+
+/**
+ * Creates a relative time formatter ("today at …", "yesterday at …") that
+ * resolves both the day bucket and the time of day in the display timezone.
+ * @param displayOptions - The display options to use for the formatter
+ * @returns A relative time formatter
+ */
+export function createRelativeTimeFormatter(
+  displayOptions: TimeDisplayOptions
+): RelativeTimeFormatter {
+  const { timeZone } = displayOptions;
+  return ({ date, baseDate = new Date() }) =>
+    formatRelative(
+      getWallClockDate({ date, timeZone }),
+      getWallClockDate({ date: baseDate, timeZone })
+    );
+}
+
+/**
  * Formats a Unix timestamp as a compact, human-readable age string.
  *
  * Rules:
- * - Within 6 hours: locale-formatted time, e.g. "1:23 PM"
+ * - Within 6 hours: locale-formatted time in the display timezone, e.g. "1:23 PM"
  * - Between 6 and 24 hours: whole hours, e.g. "8h"
  * - Beyond 24 hours: whole days, e.g. "1d", "45d"
  *
- * @param timestamp - Unix timestamp in milliseconds. Returns empty string if 0.
- * @param now - optional "now" timestamp for testability (defaults to Date.now())
+ * @param displayOptions - The display options to use for the formatter
+ * @returns A short relative formatter
  */
-export function formatRelativeShort(
-  timestamp: number,
-  now: number = Date.now()
-): string {
-  if (timestamp === 0) return "";
+export function createRelativeShortFormatter(
+  displayOptions: TimeDisplayOptions
+): RelativeShortFormatter {
+  const { locale, timeZone } = displayOptions;
+  const formatTime = createTimeFormatter(locale, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  });
+  return ({ timestamp, now = Date.now() }) => {
+    if (timestamp === 0) return "";
 
-  const diffMs = now - timestamp;
+    const diffMs = now - timestamp;
 
-  if (diffMs < 6 * ONE_HOUR_MS) {
-    return new Date(timestamp).toLocaleTimeString(undefined, {
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  }
+    if (diffMs < 6 * ONE_HOUR_MS) {
+      return formatTime(new Date(timestamp));
+    }
 
-  if (diffMs < ONE_DAY_MS) {
-    return `${Math.floor(diffMs / ONE_HOUR_MS)}h`;
-  }
+    if (diffMs < ONE_DAY_MS) {
+      return `${Math.floor(diffMs / ONE_HOUR_MS)}h`;
+    }
 
-  return `${Math.floor(diffMs / ONE_DAY_MS)}d`;
+    return `${Math.floor(diffMs / ONE_DAY_MS)}d`;
+  };
 }
 
 /** A duration in its largest whole unit: "<1m", "12m", "3h", "2d". */

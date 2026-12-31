@@ -1,7 +1,6 @@
 import { css } from "@emotion/react";
 import { parseDiffFromFile } from "@pierre/diffs";
 import { FileDiff } from "@pierre/diffs/react";
-import { formatRelative } from "date-fns/formatRelative";
 import { useMemo, useState } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 import invariant from "tiny-invariant";
@@ -27,7 +26,7 @@ import type {
 import { CodeEvaluatorSourceCodeBlock } from "@phoenix/components/evaluators/CodeEvaluatorSourceCodeBlock";
 import { UserPicture } from "@phoenix/components/user/UserPicture";
 import { useTheme } from "@phoenix/contexts";
-import { useCurrentTime } from "@phoenix/hooks";
+import { useCurrentTime, useTimeFormatters } from "@phoenix/hooks";
 
 type CodeEvaluator = Extract<
   CodeEvaluatorVersionsQuery$data["node"],
@@ -110,6 +109,7 @@ function VersionListItem({
   nowEpochMs: number;
   onSelect: (id: string) => void;
 }) {
+  const { relativeTimeFormatter } = useTimeFormatters();
   return (
     <button
       type="button"
@@ -145,7 +145,10 @@ function VersionListItem({
                 <Text size="XS">{version.user?.username || "system"}</Text>
               </Flex>
               <Text color="text-300" size="XS">
-                {formatRelative(version.createdAt, nowEpochMs)}
+                {relativeTimeFormatter({
+                  date: new Date(version.createdAt),
+                  baseDate: new Date(nowEpochMs),
+                })}
               </Text>
             </Flex>
           </View>
