@@ -244,8 +244,8 @@ importers:
         specifier: 3.0.16
         version: 3.0.16(zod@4.6.7)
       '@ai-sdk/react':
-        specifier: 4.0.211
-        version: 4.0.211(react@19.3.0)(zod@4.6.7)
+        specifier: 4.0.216
+        version: 4.0.216(react@19.3.0)(zod@4.6.7)
       '@apollo/client':
         specifier: ^4.3.8
         version: 4.3.8(graphql@17.1.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(rxjs@7.8.2)
@@ -2006,8 +2006,8 @@ packages:
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/mcp@2.0.119':
-    resolution: {integrity: sha512-P0+GTtKoa1LcE46jli9Vgra4amIvAMxGYjsT5FCI/VMHYJLEhczanOC6XTLeP+YfbyO0C2lbbLsBUl7vVSbyUg==}
+  '@ai-sdk/mcp@2.0.122':
+    resolution: {integrity: sha512-rqYzyeIV1+2HIAHkFkBupYKPGoRuWO5zIlAv07eNk5fWe6j6xlHSIt85/KtVkcXm8/yetwhhIe1YPaThEoRexg==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -2154,8 +2154,8 @@ packages:
       zod:
         optional: true
 
-  '@ai-sdk/react@4.0.211':
-    resolution: {integrity: sha512-gUyxisFi2wSpovfIwF+XHuC2KxkY39zAjfVSyGy2KSc5gmkRdjFI3UeBNSa003u9fyPcUNUKDm68MgL4zvgDuA==}
+  '@ai-sdk/react@4.0.216':
+    resolution: {integrity: sha512-cQmRSFj0qxIBXdH+DZaI73leBjcFVbeP/lvJAMnLcGTswqmalLqQpHgaCX3N50fq0wclcKd6m8IhPp2ro5ODzQ==}
     engines: {node: '>=22'}
     peerDependencies:
       react: ^18 || ~19.0.1 || ~19.1.2 || ^19.2.1
@@ -11780,6 +11780,7 @@ snapshots:
       '@ai-sdk/provider-utils': 5.0.96(zod@4.6.7)
       '@vercel/oidc': 6.0.4
       zod: 4.6.7
+    optional: true
 
   '@ai-sdk/gateway@4.0.180(zod@4.6.7)':
     dependencies:
@@ -11819,10 +11820,10 @@ snapshots:
       pkce-challenge: 5.0.1
       zod: 4.6.7
 
-  '@ai-sdk/mcp@2.0.119(zod@4.6.7)':
+  '@ai-sdk/mcp@2.0.122(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.43
-      '@ai-sdk/provider-utils': 5.0.96(zod@4.6.7)
+      '@ai-sdk/provider-utils': 5.0.99(zod@4.6.7)
       cross-spawn: 7.1.1
       pkce-challenge: 5.0.1
       zod: 4.6.7
@@ -11940,6 +11941,7 @@ snapshots:
       '@workflow/serde': 4.1.0
       eventsource-parser: 3.1.1
       zod: 4.6.7
+    optional: true
 
   '@ai-sdk/provider-utils@5.0.99(zod@4.6.7)':
     dependencies:
@@ -11991,12 +11993,12 @@ snapshots:
     optionalDependencies:
       zod: 3.25.58
 
-  '@ai-sdk/react@4.0.211(react@19.3.0)(zod@4.6.7)':
+  '@ai-sdk/react@4.0.216(react@19.3.0)(zod@4.6.7)':
     dependencies:
-      '@ai-sdk/mcp': 2.0.119(zod@4.6.7)
+      '@ai-sdk/mcp': 2.0.122(zod@4.6.7)
       '@ai-sdk/provider': 4.0.43
-      '@ai-sdk/provider-utils': 5.0.96(zod@4.6.7)
-      ai: 7.1.15(zod@4.6.7)
+      '@ai-sdk/provider-utils': 5.0.99(zod@4.6.7)
+      ai: 7.1.20(zod@4.6.7)
       react: 19.3.0
       swr: 2.5.1(react@19.3.0)
       throttleit: 2.1.0
@@ -16673,6 +16675,7 @@ snapshots:
       '@ai-sdk/provider': 4.0.43
       '@ai-sdk/provider-utils': 5.0.96(zod@4.6.7)
       zod: 4.6.7
+    optional: true
 
   ai@7.1.20(zod@4.6.7):
     dependencies:
