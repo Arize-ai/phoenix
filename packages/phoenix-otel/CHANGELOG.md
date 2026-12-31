@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.6](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-otel-v0.17.5...arize-phoenix-otel-v0.17.6) (2026-12-31)
+
+
+### Bug Fixes
+
+* **docs:** drop unused linkify from the client, evals and otel docs builds ([#19314](https://github.com/Arize-ai/phoenix/issues/19314)) ([b55c69e](https://github.com/Arize-ai/phoenix/commit/b55c69e080c53623d4f52d2db45f01412c482307))
+
 ## [0.17.5](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-otel-v0.17.4...arize-phoenix-otel-v0.17.5) (2026-12-28)
 
 
