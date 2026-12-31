@@ -7,6 +7,7 @@ and that it caches the discovered method for subsequent calls.
 """
 
 import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -534,3 +535,155 @@ class TestClientConfigForwarding:
         call_kwargs = acompletion_mock.call_args.kwargs
         assert call_kwargs["api_key"] == "sk-test"
         assert "tools" in call_kwargs
+
+
+def _ns_response(
+    *,
+    content: str | None = None,
+    refusal: str | None = None,
+    tool_calls: list | None = None,
+    finish_reason: str | None = "stop",
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                finish_reason=finish_reason,
+                message=SimpleNamespace(content=content, refusal=refusal, tool_calls=tool_calls),
+            )
+        ]
+    )
+
+
+class TestResponseDiagnostics:
+    """Refusals, token/filter cutoffs, and empty choices raise diagnostic ValueErrors."""
+
+    @pytest.mark.parametrize(
+        "response, match",
+        [
+            pytest.param(
+                _ns_response(refusal="Cannot evaluate harmful input."),
+                "Cannot evaluate harmful input",
+                id="refusal",
+            ),
+            pytest.param(
+                _ns_response(content='{"label": "ye', finish_reason="length"),
+                "max_tokens",
+                id="length-truncated",
+            ),
+            pytest.param(
+                _ns_response(content='{"label": "yes"}', finish_reason="content_filter"),
+                "content_filter",
+                id="content-filter",
+            ),
+            pytest.param(SimpleNamespace(choices=[]), "no choices", id="empty-choices"),
+            pytest.param(
+                SimpleNamespace(choices=[SimpleNamespace(finish_reason="stop", message=None)]),
+                "no message",
+                id="missing-message",
+            ),
+        ],
+    )
+    def test_structured_output_diagnostics(
+        self, monkeypatch: pytest.MonkeyPatch, response: SimpleNamespace, match: str
+    ) -> None:
+        adapter, completion_mock, _ = _make_adapter(monkeypatch)
+        completion_mock.return_value = response
+
+        with pytest.raises(ValueError, match=match):
+            adapter.generate_object(
+                "test prompt", SIMPLE_SCHEMA, method=ObjectGenerationMethod.STRUCTURED_OUTPUT
+            )
+
+    def test_auto_does_not_fall_back_on_refusal(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        adapter, completion_mock, _ = _make_adapter(monkeypatch)
+        completion_mock.return_value = _ns_response(refusal="Safety policy refusal.")
+
+        with pytest.raises(ValueError, match="Safety policy refusal"):
+            adapter.generate_object(
+                "test prompt", SIMPLE_SCHEMA, method=ObjectGenerationMethod.AUTO
+            )
+        assert completion_mock.call_count == 1
+        assert adapter._preferred_method is None
+
+    @pytest.mark.parametrize(
+        "response, match",
+        [
+            pytest.param(
+                _ns_response(refusal="Cannot call tool."),
+                "Cannot call tool",
+                id="refusal",
+            ),
+            pytest.param(
+                _ns_response(
+                    tool_calls=[
+                        SimpleNamespace(function=SimpleNamespace(arguments='{"label": "y'))
+                    ],
+                    finish_reason="length",
+                ),
+                "max_tokens",
+                id="length-truncated",
+            ),
+            pytest.param(
+                _ns_response(finish_reason="content_filter"),
+                "content_filter",
+                id="content-filter",
+            ),
+            pytest.param(SimpleNamespace(choices=[]), "no choices", id="empty-choices"),
+        ],
+    )
+    def test_tool_calling_diagnostics(
+        self, monkeypatch: pytest.MonkeyPatch, response: SimpleNamespace, match: str
+    ) -> None:
+        adapter, completion_mock, _ = _make_adapter(monkeypatch)
+        completion_mock.return_value = response
+
+        with pytest.raises(ValueError, match=match):
+            adapter.generate_object(
+                "test prompt", SIMPLE_SCHEMA, method=ObjectGenerationMethod.TOOL_CALLING
+            )
+
+    @pytest.mark.parametrize(
+        "response, match",
+        [
+            pytest.param(_ns_response(refusal="Refused text."), "Refused text", id="refusal"),
+            pytest.param(
+                _ns_response(content="", finish_reason="length"), "max_tokens", id="empty-length"
+            ),
+            pytest.param(
+                _ns_response(content=None, finish_reason="content_filter"),
+                "content_filter",
+                id="content-filter",
+            ),
+            pytest.param(SimpleNamespace(choices=[]), "no choices", id="empty-choices"),
+        ],
+    )
+    def test_generate_text_diagnostics(
+        self, monkeypatch: pytest.MonkeyPatch, response: SimpleNamespace, match: str
+    ) -> None:
+        adapter, completion_mock, _ = _make_adapter(monkeypatch)
+        completion_mock.return_value = response
+
+        with pytest.raises(ValueError, match=match):
+            adapter.generate_text("test prompt")
+
+    @pytest.mark.asyncio
+    async def test_async_diagnostics_across_all_paths(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        adapter, _, acompletion_mock = _make_adapter(monkeypatch)
+
+        acompletion_mock.return_value = _ns_response(refusal="Refused async.")
+        with pytest.raises(ValueError, match="Refused async"):
+            await adapter.async_generate_text("test prompt")
+
+        acompletion_mock.return_value = _ns_response(content='{"label": "y', finish_reason="length")
+        with pytest.raises(ValueError, match="max_tokens"):
+            await adapter.async_generate_object(
+                "test prompt", SIMPLE_SCHEMA, method=ObjectGenerationMethod.STRUCTURED_OUTPUT
+            )
+
+        acompletion_mock.return_value = SimpleNamespace(choices=[])
+        with pytest.raises(ValueError, match="no choices"):
+            await adapter.async_generate_object(
+                "test prompt", SIMPLE_SCHEMA, method=ObjectGenerationMethod.TOOL_CALLING
+            )

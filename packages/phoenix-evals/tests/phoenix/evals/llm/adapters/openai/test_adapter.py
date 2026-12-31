@@ -7,6 +7,7 @@ method for subsequent calls.
 """
 
 import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx2
@@ -378,3 +379,164 @@ class TestAsyncGenerateObjectFallback:
 
         assert client.chat.completions.create.call_count == 1
         assert adapter._preferred_method is None
+
+
+def _ns_response(
+    *,
+    content: str | None = None,
+    refusal: str | None = None,
+    tool_calls: list | None = None,
+    finish_reason: str | None = "stop",
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                finish_reason=finish_reason,
+                message=SimpleNamespace(content=content, refusal=refusal, tool_calls=tool_calls),
+            )
+        ]
+    )
+
+
+class TestResponseDiagnostics:
+    """Refusals, token/filter cutoffs, and empty choices raise diagnostic ValueErrors."""
+
+    @pytest.mark.parametrize(
+        "response, match",
+        [
+            pytest.param(
+                _ns_response(refusal="Cannot evaluate harmful input."),
+                "Cannot evaluate harmful input",
+                id="refusal",
+            ),
+            pytest.param(
+                _ns_response(content='{"label": "ye', finish_reason="length"),
+                "max_tokens",
+                id="length-truncated",
+            ),
+            pytest.param(
+                _ns_response(content='{"label": "yes"}', finish_reason="content_filter"),
+                "content_filter",
+                id="content-filter",
+            ),
+            pytest.param(SimpleNamespace(choices=[]), "no choices", id="empty-choices"),
+            pytest.param(
+                SimpleNamespace(choices=[SimpleNamespace(finish_reason="stop", message=None)]),
+                "no message",
+                id="missing-message",
+            ),
+        ],
+    )
+    def test_structured_output_diagnostics(self, response: SimpleNamespace, match: str) -> None:
+        client = _make_sync_client("gpt-4o")
+        client.chat.completions.create.return_value = response
+        adapter = OpenAIAdapter(client, "gpt-4o")
+
+        with pytest.raises(ValueError, match=match):
+            adapter.generate_object(
+                "test prompt", SIMPLE_SCHEMA, method=ObjectGenerationMethod.STRUCTURED_OUTPUT
+            )
+
+    def test_auto_does_not_fall_back_on_refusal_or_truncation(self) -> None:
+        client = _make_sync_client("gpt-4o")
+        client.chat.completions.create.return_value = _ns_response(refusal="Safety policy refusal.")
+        adapter = OpenAIAdapter(client, "gpt-4o")
+
+        with pytest.raises(ValueError, match="Safety policy refusal"):
+            adapter.generate_object(
+                "test prompt", SIMPLE_SCHEMA, method=ObjectGenerationMethod.AUTO
+            )
+        assert client.chat.completions.create.call_count == 1
+        assert adapter._preferred_method is None
+
+    @pytest.mark.parametrize(
+        "response, match",
+        [
+            pytest.param(
+                _ns_response(refusal="Cannot call tool for harmful input."),
+                "Cannot call tool",
+                id="refusal",
+            ),
+            pytest.param(
+                _ns_response(
+                    tool_calls=[
+                        SimpleNamespace(function=SimpleNamespace(arguments='{"label": "y'))
+                    ],
+                    finish_reason="length",
+                ),
+                "max_tokens",
+                id="length-truncated",
+            ),
+            pytest.param(
+                _ns_response(finish_reason="content_filter"),
+                "content_filter",
+                id="content-filter",
+            ),
+            pytest.param(SimpleNamespace(choices=[]), "no choices", id="empty-choices"),
+        ],
+    )
+    def test_tool_calling_diagnostics(self, response: SimpleNamespace, match: str) -> None:
+        client = _make_sync_client("gpt-4o")
+        client.chat.completions.create.return_value = response
+        adapter = OpenAIAdapter(client, "gpt-4o")
+
+        with pytest.raises(ValueError, match=match):
+            adapter.generate_object(
+                "test prompt", SIMPLE_SCHEMA, method=ObjectGenerationMethod.TOOL_CALLING
+            )
+
+    @pytest.mark.parametrize(
+        "response, match",
+        [
+            pytest.param(_ns_response(refusal="Refused text."), "Refused text", id="refusal"),
+            pytest.param(
+                _ns_response(content="", finish_reason="length"), "max_tokens", id="empty-length"
+            ),
+            pytest.param(
+                _ns_response(content=None, finish_reason="content_filter"),
+                "content_filter",
+                id="content-filter",
+            ),
+            pytest.param(SimpleNamespace(choices=[]), "no choices", id="empty-choices"),
+        ],
+    )
+    def test_generate_text_diagnostics(self, response: SimpleNamespace, match: str) -> None:
+        client = _make_sync_client("gpt-4o")
+        client.chat.completions.create.return_value = response
+        adapter = OpenAIAdapter(client, "gpt-4o")
+
+        with pytest.raises(ValueError, match=match):
+            adapter.generate_text("test prompt")
+
+    def test_generate_text_returns_partial_content_on_length(self) -> None:
+        client = _make_sync_client("gpt-4o")
+        client.chat.completions.create.return_value = _ns_response(
+            content="Partial", finish_reason="length"
+        )
+        adapter = OpenAIAdapter(client, "gpt-4o")
+
+        assert adapter.generate_text("test prompt") == "Partial"
+
+    @pytest.mark.asyncio
+    async def test_async_diagnostics_across_all_paths(self) -> None:
+        client, adapter = _make_async_adapter("gpt-4o")
+
+        client.chat.completions.create = AsyncMock(
+            return_value=_ns_response(refusal="Refused async.")
+        )
+        with pytest.raises(ValueError, match="Refused async"):
+            await adapter.async_generate_text("test prompt")
+
+        client.chat.completions.create = AsyncMock(
+            return_value=_ns_response(content='{"label": "y', finish_reason="length")
+        )
+        with pytest.raises(ValueError, match="max_tokens"):
+            await adapter.async_generate_object(
+                "test prompt", SIMPLE_SCHEMA, method=ObjectGenerationMethod.STRUCTURED_OUTPUT
+            )
+
+        client.chat.completions.create = AsyncMock(return_value=SimpleNamespace(choices=[]))
+        with pytest.raises(ValueError, match="no choices"):
+            await adapter.async_generate_object(
+                "test prompt", SIMPLE_SCHEMA, method=ObjectGenerationMethod.TOOL_CALLING
+            )
