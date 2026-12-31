@@ -1,4 +1,5 @@
 import inspect
+import logging
 from types import MappingProxyType
 from typing import (
     TYPE_CHECKING,
@@ -22,6 +23,8 @@ from phoenix.client.__generated__ import v1
 if TYPE_CHECKING:
     import pandas as pd
 
+
+logger = logging.getLogger(__name__)
 
 _AnnotatorKind: TypeAlias = Literal["LLM", "CODE", "HUMAN", "DECISION", "AGENT"]
 _VALID_ANNOTATOR_KINDS: frozenset[_AnnotatorKind] = frozenset(get_args(_AnnotatorKind))
@@ -529,10 +532,12 @@ def _chunk_annotations_dataframe(
 ) -> Iterator[list[T]]:
     """Convert DataFrame rows to annotation objects in chunks. Assumes pre-validated DataFrame.
 
-    Global parameters override DataFrame columns when provided.
+    Global parameters override DataFrame columns when provided. Rows without a label, score, or
+    explanation, such as those of a failed evaluation, are skipped with a warning.
     """
 
     annotations = []
+    num_skipped = 0
     for idx, raw_row in dataframe.iterrows():  # pyright: ignore[reportUnknownVariableType,reportUnknownMemberType]
         try:
             row: "pd.Series[Any]" = raw_row.dropna()  # pyright: ignore[reportUnknownMemberType]
@@ -597,6 +602,9 @@ def _chunk_annotations_dataframe(
                 if "explanation" in row and bool(row.loc["explanation"])
                 else None
             )
+            if label is None and score is None and not explanation:
+                num_skipped += 1
+                continue
             metadata = cast(
                 dict[str, Any],
                 dict(row.loc["metadata"])
@@ -633,6 +641,13 @@ def _chunk_annotations_dataframe(
 
         except Exception as e:
             raise ValueError(f"Error processing row {idx}: {str(e)}")
+
+    if num_skipped:
+        if num_skipped == len(dataframe):
+            raise ValueError("At least one of label, score, or explanation must be provided")
+        logger.warning(
+            f"Skipped {num_skipped} of {len(dataframe)} rows without a label, score, or explanation"
+        )
 
     if annotations:
         yield annotations
