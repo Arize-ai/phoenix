@@ -1,6 +1,6 @@
 # Arize Phoenix for Cursor
 
-This directory makes the Phoenix repository a [Cursor plugin](https://cursor.com/docs/plugins). Installing it gives Cursor the Phoenix [remote MCP server](https://arize.com/docs/phoenix/integrations/mcp#remote-mcp-server), the [docs MCP](https://arize.com/docs/phoenix/integrations/mcp#phoenix-docs-mcp), and all five public Phoenix skills, so Cursor can debug traces, look up current docs, run evals, and instrument apps against your Phoenix instance.
+This directory makes the Phoenix repository a [Cursor plugin](https://cursor.com/docs/plugins). Installing it gives Cursor the Phoenix [remote MCP server](https://arize.com/docs/phoenix/integrations/mcp#remote-mcp-server), the [docs MCP](https://arize.com/docs/phoenix/integrations/mcp#phoenix-docs-mcp), and every public Phoenix skill, so Cursor can debug traces, look up current docs, run evals, and instrument apps against your Phoenix instance.
 
 ## What you get
 
@@ -11,7 +11,9 @@ This directory makes the Phoenix repository a [Cursor plugin](https://cursor.com
 | `phoenix-cli` skill | Fetch traces, inspect datasets and experiments, query GraphQL with the `px` CLI. Needs `px` installed. |
 | `phoenix-error-analysis` skill | Read sampled traces and group failures into categories that pick eval targets. |
 | `phoenix-evals` skill | Build and run evaluators. |
+| `phoenix-experiments` skill | Build datasets, run and compare experiments, and gate CI on evals. |
 | `phoenix-harbor` skill | Configure and interpret Harbor agent evaluations in Phoenix. |
+| `phoenix-judge-alignment` skill | Check an LLM judge against human labels, improve it, and decide whether to trust it. |
 | `phoenix-tracing` skill | Instrument apps with OpenInference. |
 
 The skills are the public skills in [`skills/`](../skills/), referenced directly from the manifest. `make skills` writes the `skills` list in `plugin.json`; do not edit it by hand.
