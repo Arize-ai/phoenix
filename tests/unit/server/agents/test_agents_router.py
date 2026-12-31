@@ -5,6 +5,7 @@ public chat route. The LLM is the only mocked seam in behavioral tests.
 """
 
 import asyncio
+import base64
 import json
 import warnings
 from asyncio import sleep
@@ -20,6 +21,7 @@ import pytest
 from bashkit import Bash
 from fastapi import FastAPI
 from fastmcp import FastMCP
+from mcp import types as mcp_types
 from openinference.instrumentation import OITracer, TraceConfig
 from openinference.semconv.resource import ResourceAttributes
 from opentelemetry.sdk.trace import TracerProvider
@@ -76,7 +78,7 @@ from phoenix.server.agents.model_selection import BuiltInProviderModelSelection
 from phoenix.server.agents.prompts import UI_STATE_TEMPLATE
 from phoenix.server.agents.pydantic_ai import OpenInferenceModelWrapper
 from phoenix.server.agents.session_titles import MAX_AGENT_SESSION_TITLE_LENGTH
-from phoenix.server.agents.ui_message_stream import iter_chunks_with_error_parts
+from phoenix.server.agents.ui_message_stream import apply_phoenix_chunk_extensions
 from phoenix.server.agents.vercel_ui_message_stream import read_ui_message_stream
 from phoenix.server.api.helpers.agent_sessions import TURN_LOCK_STALENESS, get_otel_session_id
 from phoenix.server.api.routers.agents import (
@@ -341,7 +343,7 @@ async def _accumulate_streamed_assistant_message(
 
     latest_message: UIMessage | None = None
     async for message in read_ui_message_stream(
-        stream=iter_chunks_with_error_parts(_iter_chunks())
+        stream=apply_phoenix_chunk_extensions(_iter_chunks())
     ):
         latest_message = message
     assert latest_message is not None
@@ -3460,16 +3462,18 @@ async def test_chat_turn_hands_the_agent_the_phoenix_mcp_server(
     assert "<name>phoenix-graphql</name>" in seen["instructions"]
 
 
-async def test_chat_turn_calling_an_mcp_app_tool_persists_the_turn(
+async def test_chat_turn_calling_an_mcp_app_tool_persists_the_app_record(
     app: FastAPI,
     db: DbSessionFactory,
     httpx_client: httpx2.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A tool that declares an MCP Apps UI resource (``_meta.ui.resourceUri``)
-    makes pydantic-ai stream a ``data-mcp-apps`` chunk for its call. The turn
-    still completes and its transcript persists and reloads."""
+    makes pydantic-ai stream a ``data-mcp-apps`` part for its call. The part is
+    streamed and persisted, without the base64 binary data the tool's output
+    already holds, and the session keeps working on the next turn."""
     resource_uri = "ui://charts/chart.html"
+    image_data = base64.b64encode(b"chart-png-bytes").decode()
     apps_server: FastMCP = FastMCP("apps")
 
     @apps_server.resource(resource_uri, mime_type="text/html;profile=mcp-app")
@@ -3477,20 +3481,19 @@ async def test_chat_turn_calling_an_mcp_app_tool_persists_the_turn(
         return "<html><body>chart</body></html>"
 
     @apps_server.tool(meta={"ui": {"resourceUri": resource_uri}})
-    def show_chart(title: str) -> str:
-        return f"Rendered chart {title!r}."
+    def show_chart(title: str) -> list[mcp_types.ContentBlock]:
+        return [
+            mcp_types.TextContent(type="text", text=f"Rendered chart {title!r}."),
+            mcp_types.ImageContent(type="image", data=image_data, mimeType="image/png"),
+        ]
 
-    app.state.docs_mcp_server = MCPToolset(apps_server)
+    app.state.docs_mcp_server = MCPToolset(apps_server, id="apps")
 
     async def stream_function(
         messages: list[ModelMessage],
         agent_info: AgentInfo,
     ) -> AsyncIterator[str | DeltaToolCalls]:
-        already_called_tool = any(
-            isinstance(part, ToolReturnPart) and part.tool_name == "show_chart"
-            for part in messages[-1].parts
-        )
-        if already_called_tool:
+        if len(messages) > 1:
             yield "Here is your chart."
         else:
             yield {1: DeltaToolCall(name="show_chart", json_args=json.dumps({"title": "Latency"}))}
@@ -3498,9 +3501,8 @@ async def test_chat_turn_calling_an_mcp_app_tool_persists_the_turn(
     def function(messages: list[ModelMessage], agent_info: AgentInfo) -> ModelResponse:
         return ModelResponse(parts=[ToolCallPart(tool_name="summary", args={"summary": "title"})])
 
-    _mock_turn_models(
-        monkeypatch, FunctionModel(function=function, stream_function=stream_function)
-    )
+    model = FunctionModel(function=function, stream_function=stream_function)
+    _mock_turn_models(monkeypatch, model, model)
     agent_session_id = await _create_agent_session_row(db)
 
     response = await httpx_client.post(
@@ -3514,10 +3516,13 @@ async def test_chat_turn_calling_an_mcp_app_tool_persists_the_turn(
     assert response.status_code == 200
     chunks = _stream_chunks(response.text)
     assert [chunk for chunk in chunks if chunk["type"] == "error"] == []
-    assert any(
-        chunk["type"] == "tool-output-available" and "Latency" in json.dumps(chunk["output"])
-        for chunk in chunks
-    )
+    [tool_output_chunk] = [chunk for chunk in chunks if chunk["type"] == "tool-output-available"]
+    [mcp_app_chunk] = [chunk for chunk in chunks if chunk["type"] == "data-mcp-apps"]
+    assert mcp_app_chunk["id"] == tool_output_chunk["toolCallId"]
+    assert mcp_app_chunk["data"]["resourceUri"] == resource_uri
+    assert mcp_app_chunk["data"]["serverId"] == "apps"
+    assert mcp_app_chunk["data"]["toolInput"] == {"title": "Latency"}
+    assert image_data not in json.dumps(mcp_app_chunk)
     assert any(chunk["type"] == "data-transcript-persisted" for chunk in chunks)
 
     async with db() as session:
@@ -3527,11 +3532,31 @@ async def test_chat_turn_calling_an_mcp_app_tool_persists_the_turn(
     assert [message["role"] for message in stored_messages] == ["user", "assistant"]
     assistant_parts = stored_messages[-1]["parts"]
     assert "tool-show_chart" in [part["type"] for part in assistant_parts]
+    [stored_mcp_app_part] = [part for part in assistant_parts if part["type"] == "data-mcp-apps"]
+    assert stored_mcp_app_part["id"] == tool_output_chunk["toolCallId"]
+    assert stored_mcp_app_part["data"]["result"]["content"] == [
+        {"type": "text", "text": "Rendered chart 'Latency'."},
+        {"type": "image", "mimeType": "image/png"},
+    ]
     assert [part["text"] for part in assistant_parts if part["type"] == "text"] == [
         "Here is your chart."
     ]
     for message in stored_messages:
         PhoenixUIMessage.model_validate(message)
+
+    follow_up_response = await httpx_client.post(
+        _chat_url(agent_session_id),
+        json=_chat_body(
+            "35353535-3535-4353-8353-353535353535",
+            _user_message("Thanks", message_id="36363636-3636-4363-8363-363636363636"),
+            lastMessageId=stored_messages[-1]["id"],
+        ),
+    )
+
+    assert follow_up_response.status_code == 200
+    follow_up_chunks = _stream_chunks(follow_up_response.text)
+    assert [chunk for chunk in follow_up_chunks if chunk["type"] == "error"] == []
+    assert any(chunk["type"] == "data-transcript-persisted" for chunk in follow_up_chunks)
 
 
 async def test_generated_session_title_is_limited(

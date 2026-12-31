@@ -136,10 +136,11 @@ export default defineConfig(({ mode }) => {
                 name: "vendor-streamdown",
                 test: /streamdown/,
               },
-              // Catch-all for remaining node_modules
+              // Catch-all for remaining node_modules. The MCP Apps SDK is left
+              // out so it stays in the lazily loaded chunk of its only importer.
               {
                 name: "vendor",
-                test: /node_modules/,
+                test: /node_modules(?!.*@modelcontextprotocol)/,
               },
             ],
           },

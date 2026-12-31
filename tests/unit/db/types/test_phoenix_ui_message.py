@@ -338,3 +338,50 @@ def test_phoenix_ui_message_adapter_rejects_invalid_metadata() -> None:
                 ],
             }
         )
+
+
+def _mcp_app_message(data: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": "assistant-1",
+        "role": "assistant",
+        "parts": [{"type": "data-mcp-apps", "id": "call-1", "data": data}],
+    }
+
+
+_MCP_APP_DATA: dict[str, Any] = {
+    "resourceUri": "ui://charts/chart.html",
+    "toolInput": {"title": "Latency"},
+    "result": {"content": [{"type": "text", "text": "chart"}], "isError": False},
+    "serverId": "charts",
+    "serverHash": "charts",
+}
+
+
+def test_mcp_app_data_part_is_accepted() -> None:
+    message = PhoenixUIMessageAdapter.validate_python(_mcp_app_message(_MCP_APP_DATA))
+
+    assert message.parts[0].model_dump(by_alias=True) == {
+        "type": "data-mcp-apps",
+        "id": "call-1",
+        "data": _MCP_APP_DATA,
+    }
+
+
+def test_mcp_app_data_part_without_a_server_is_accepted() -> None:
+    data = {key: value for key, value in _MCP_APP_DATA.items() if not key.startswith("server")}
+
+    PhoenixUIMessageAdapter.validate_python(_mcp_app_message(data))
+
+
+def test_mcp_app_data_part_outside_the_ui_scheme_raises() -> None:
+    with pytest.raises(ValidationError, match="resource_uri|resourceUri"):
+        PhoenixUIMessageAdapter.validate_python(
+            _mcp_app_message({**_MCP_APP_DATA, "resourceUri": "https://example.com/app.html"})
+        )
+
+
+def test_mcp_app_data_part_with_an_unknown_key_raises() -> None:
+    with pytest.raises(ValidationError):
+        PhoenixUIMessageAdapter.validate_python(
+            _mcp_app_message({**_MCP_APP_DATA, "html": "<script></script>"})
+        )

@@ -33,7 +33,7 @@ from phoenix.server.agents.model_selection import (
     AgentModelSelection,
     BuiltInProviderModelSelection,
 )
-from phoenix.server.agents.ui_message_stream import iter_chunks_with_error_parts
+from phoenix.server.agents.ui_message_stream import apply_phoenix_chunk_extensions
 from phoenix.server.agents.vercel_ui_message_stream import read_ui_message_stream
 from phoenix.server.api.routers.agents import ChatRequestBody, CreateAgentSessionRequestBody
 
@@ -89,7 +89,7 @@ async def accumulate_assistant_message(
     errors: list[str] = []
     latest: Any = None
     async for message in read_ui_message_stream(
-        stream=iter_chunks_with_error_parts(chunks), on_error=lambda e: errors.append(str(e))
+        stream=apply_phoenix_chunk_extensions(chunks), on_error=lambda e: errors.append(str(e))
     ):
         latest = message
     if latest is None:

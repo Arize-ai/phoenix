@@ -26,7 +26,7 @@ from phoenix.db.types.data_stream_protocol import (
     UIMessage,
 )
 from phoenix.server.agents.types import AgentDependencies, AgentOutput
-from phoenix.server.agents.ui_message_stream import iter_chunks_with_error_parts
+from phoenix.server.agents.ui_message_stream import apply_phoenix_chunk_extensions
 from phoenix.server.agents.vercel_ui_message_stream import read_ui_message_stream
 
 CALL_SUBAGENT_TOOL_DESCRIPTION = """\
@@ -100,7 +100,7 @@ class CallSubAgentToolset(FunctionToolset[AgentDependencies]):
             ) as stream:
                 chunks = event_stream.transform_stream(stream, on_complete=_on_complete)
                 async for message in read_ui_message_stream(
-                    stream=iter_chunks_with_error_parts(chunks)
+                    stream=apply_phoenix_chunk_extensions(chunks)
                 ):
                     latest_message = message
                     if not _has_renderable_ui_message_parts(message):
