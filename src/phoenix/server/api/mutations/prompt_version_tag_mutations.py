@@ -98,14 +98,14 @@ class PromptVersionTagMutationMixin:
             if not prompt:
                 raise BadRequest("All prompt version tags must belong to a prompt")
 
-            updated_tag = await upsert_prompt_version_tag(
-                session, prompt_id, prompt_version_id, input.name, input.description
-            )
-
-            if not updated_tag:
-                raise BadRequest("Failed to create or update PromptVersionTag.")
-
             try:
+                updated_tag = await upsert_prompt_version_tag(
+                    session, prompt_id, prompt_version_id, input.name, input.description
+                )
+
+                if not updated_tag:
+                    raise BadRequest("Failed to create or update PromptVersionTag.")
+
                 await session.commit()
             except (PostgreSQLIntegrityError, SQLiteIntegrityError):
                 raise Conflict("Failed to update PromptVersionTag.")

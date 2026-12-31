@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import string
 from contextlib import AbstractContextManager, nullcontext
 from enum import Enum
@@ -21,6 +22,7 @@ from strawberry.relay import GlobalID
 from typing_extensions import assert_never
 
 from phoenix.db import models
+from phoenix.db.helpers import SupportedSQLDialect
 from phoenix.db.types.identifier import Identifier
 from phoenix.db.types.model_provider import ModelProvider
 from phoenix.db.types.prompts import (
@@ -49,6 +51,9 @@ from phoenix.server.api.types.Prompt import Prompt
 from phoenix.server.api.types.PromptVersion import PromptVersion
 from phoenix.server.encryption import EncryptionService
 from phoenix.server.types import DbSessionFactory
+from tests.unit.server.evaluators.services.test_concurrent_edit_and_delete import (
+    _wait_until_lock_wait_or_done,
+)
 
 fake = Faker()
 
@@ -1490,6 +1495,58 @@ class TestPromptRestContract:
         assert (third["version_number"], third["tag_names"]) == (3, ["prod"])
         listed = (await httpx_client.get("v1/prompts/qa/versions")).json()["data"]
         assert [v["version_number"] for v in listed] == [3, 2, 1]
+
+    async def test_create_appends_to_a_prompt_created_concurrently(
+        self, httpx_client: httpx2.AsyncClient, db: DbSessionFactory
+    ) -> None:
+        if db.dialect is not SupportedSQLDialect.POSTGRESQL:
+            pytest.skip("needs PostgreSQL row locks")
+        body = {"prompt": {"name": "qa"}, "version": self._version()}
+        async with db() as session:
+            prompt = models.Prompt(name=Identifier("qa"), metadata_={})
+            session.add(prompt)
+            await session.flush()
+            # The request does not see this uncommitted prompt, so it inserts its own, which
+            # waits until this transaction ends.
+            request = asyncio.create_task(httpx_client.post("v1/prompts", json=body))
+            await _wait_until_lock_wait_or_done(db, request, "INSERT INTO prompts")
+        response = await request
+        assert response.status_code == 201, response.text
+        assert response.json()["data"]["prompt_id"] == str(GlobalID("Prompt", str(prompt.id)))
+
+    async def test_create_version_moves_a_tag_created_concurrently(
+        self, httpx_client: httpx2.AsyncClient, db: DbSessionFactory
+    ) -> None:
+        if db.dialect is not SupportedSQLDialect.POSTGRESQL:
+            pytest.skip("needs PostgreSQL row locks")
+        body = {"prompt": {"name": "qa"}, "version": self._version()}
+        first = (await httpx_client.post("v1/prompts", json=body)).json()["data"]
+        async with db() as session:
+            tag = models.PromptVersionTag(
+                name=Identifier("prod"),
+                description="live",
+                prompt_id=int(GlobalID.from_id(first["prompt_id"]).node_id),
+                prompt_version_id=int(GlobalID.from_id(first["id"]).node_id),
+            )
+            session.add(tag)
+            await session.flush()
+            # The request does not see this uncommitted tag, so it inserts its own, which waits
+            # until this transaction ends.
+            request = asyncio.create_task(
+                httpx_client.post(
+                    "v1/prompts/qa/versions",
+                    json={"version": self._version(), "tags": [{"name": "prod"}]},
+                )
+            )
+            await _wait_until_lock_wait_or_done(db, request, "INSERT INTO prompt_version_tags")
+        response = await request
+        assert response.status_code == 201, response.text
+        second = response.json()["data"]
+        tagged = (await httpx_client.get("v1/prompts/qa/tags/prod")).json()["data"]
+        assert tagged["id"] == second["id"]
+        async with db() as session:
+            moved = await session.get_one(models.PromptVersionTag, tag.id)
+        assert moved.description == "live"
 
     async def test_tag_writes_return_the_tag(self, httpx_client: httpx2.AsyncClient) -> None:
         body = {"prompt": {"name": "qa"}, "version": self._version()}
