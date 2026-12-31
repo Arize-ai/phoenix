@@ -31,8 +31,6 @@ import {
   accessSentencePartsCSS,
   formatRoleLabel,
   formatRoleName,
-  getSubjectDisplayLabel,
-  SubjectChip,
   SubjectIcon,
 } from "./AccessPolicySentence";
 import type {
@@ -503,25 +501,6 @@ const pickedCSS = css`
   color: var(--global-text-color-700);
 `;
 
-const suggestionsCSS = css`
-  ${accessSentencePartsCSS};
-
-  .access-suggestion {
-    all: unset;
-    cursor: pointer;
-    border-radius: var(--global-rounding-full);
-  }
-
-  .access-suggestion:hover .access-sentence__chip {
-    background-color: var(--global-color-gray-200);
-  }
-
-  .access-suggestion:focus-visible {
-    outline: 2px solid var(--global-color-primary);
-    outline-offset: 1px;
-  }
-`;
-
 function toSubjectKey(subject: AccessPolicyDraftSubject | null): string | null {
   if (subject == null) {
     return null;
@@ -660,15 +639,6 @@ export function WhoStep({
   options: AccessPolicyEditorOptions;
   onChange: (subject: AccessPolicyDraftSubject | null) => void;
 }) {
-  const suggestions: AccessPolicyDraftSubject[] = [
-    { kind: "everyone" },
-    ...options.roles.map(
-      (role): AccessPolicyDraftSubject => ({
-        kind: "role",
-        userRoleId: role.id,
-      })
-    ),
-  ];
   return (
     <Flex direction="column" gap="size-150">
       <ComboBox
@@ -771,32 +741,6 @@ export function WhoStep({
           {describePickedSubject({ subject: draft.subject, options })}
         </span>
       )}
-      <Flex direction="column" gap="size-75">
-        <Text size="XS" color="text-500" weight="heavy">
-          Suggestions
-        </Text>
-        <div css={suggestionsCSS}>
-          <Flex direction="row" gap="size-75" wrap>
-            {suggestions.map((subject) => {
-              const display = getDraftSubjectDisplay({ subject, options });
-              if (display == null) {
-                return null;
-              }
-              return (
-                <button
-                  key={toSubjectKey(subject)}
-                  type="button"
-                  className="access-suggestion"
-                  aria-label={`Choose ${getSubjectDisplayLabel(display)}`}
-                  onClick={() => onChange(subject)}
-                >
-                  <SubjectChip subject={display} />
-                </button>
-              );
-            })}
-          </Flex>
-        </div>
-      </Flex>
     </Flex>
   );
 }
