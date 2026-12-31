@@ -1,5 +1,27 @@
 # Changelog
 
+## [5.2.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v5.1.1...arize-phoenix-client-v5.2.0) (2026-12-31)
+
+
+### Features
+
+* **playground:** first-class OpenRouter support with chat and decision models ([#19121](https://github.com/Arize-ai/phoenix/issues/19121)) ([8f2f03f](https://github.com/Arize-ai/phoenix/commit/8f2f03f091ef20a6df3a02bd3d3ece05d6e15d8e))
+
+
+### Bug Fixes
+
+* **client:** preserve multi-event lists in dataframe_to_spans ([#18630](https://github.com/Arize-ai/phoenix/issues/18630)) ([f96dc2b](https://github.com/Arize-ai/phoenix/commit/f96dc2bcd7b234a54b65b33188c029021cea5473))
+* **client:** render Mustache prompts with Mustache libraries to match the server ([#18947](https://github.com/Arize-ai/phoenix/issues/18947)) ([9e6eb96](https://github.com/Arize-ai/phoenix/commit/9e6eb96fd8740310beb002e42e9f0c7739df9243))
+* **docs:** drop unused linkify from the client, evals and otel docs builds ([#19314](https://github.com/Arize-ai/phoenix/issues/19314)) ([b55c69e](https://github.com/Arize-ai/phoenix/commit/b55c69e080c53623d4f52d2db45f01412c482307))
+* **evals:** report decision model evaluations as the DECISION annotator kind ([#19059](https://github.com/Arize-ai/phoenix/issues/19059)) ([9d85306](https://github.com/Arize-ai/phoenix/commit/9d85306d1e737e97e23da3e1428b22e61bbdfae7))
+* **tests:** parse client source as bytes in the public API test ([#18943](https://github.com/Arize-ai/phoenix/issues/18943)) ([a8d9474](https://github.com/Arize-ai/phoenix/commit/a8d9474b37f421ac2d377959b4faac5065230ebb)), closes [#18941](https://github.com/Arize-ai/phoenix/issues/18941)
+
+
+### Documentation
+
+* close weekly docs gap audit — 2026-12-30 ([#19301](https://github.com/Arize-ai/phoenix/issues/19301)) ([040ec91](https://github.com/Arize-ai/phoenix/commit/040ec915dabbe6fe70c04ea565f9c2d362fccab1))
+* state the Python 3.11 minimum on installation surfaces ([#19137](https://github.com/Arize-ai/phoenix/issues/19137)) ([55b7789](https://github.com/Arize-ai/phoenix/commit/55b778989e98ecdfc7a8e7d09c416a24e506469a))
+
 ## [5.1.1](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v5.1.0...arize-phoenix-client-v5.1.1) (2026-12-18)
 
 
