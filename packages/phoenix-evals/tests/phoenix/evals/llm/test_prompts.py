@@ -446,6 +446,65 @@ class TestNonStringValuesRenderAsJson:
         rendered = MustacheFormatter().render("{{user.name}}", {"user": {"name": "Ada"}})
         assert rendered == "Ada"
 
+    def test_mustache_template_cannot_reach_caller_objects(self) -> None:
+        class User:
+            def __init__(self) -> None:
+                self.name = "alice"
+                self._secret = "canary"
+
+            def greet(self) -> str:
+                return "called"
+
+        formatter = MustacheFormatter()
+        # An object that is not plain data is refused outright, so no
+        # template can read its attributes or call its methods.
+        for template in ("{{user._secret}}", "{{user.greet}}", "{{#user}}x{{/user}}"):
+            with pytest.raises(PhoenixTemplateRenderError):
+                formatter.render(template, {"user": User()})
+        # The same values as plain data still render.
+        assert formatter.render("{{user.name}}", {"user": {"name": "alice"}}) == "alice"
+
+    def test_mustache_section_values_keep_truthiness_and_iteration(self) -> None:
+        from collections import namedtuple
+        from datetime import date
+        from decimal import Decimal
+
+        formatter = MustacheFormatter()
+        conditional = "{{#b}}yes{{/b}}{{^b}}no{{/b}}"
+        assert formatter.render(conditional, {"b": Decimal(0)}) == "no"
+        assert formatter.render(conditional, {"b": Decimal("1.5")}) == "yes"
+        assert formatter.render("{{#g}}[{{.}}]{{/g}}", {"g": range(2)}) == "[0][1]"
+        assert formatter.render("{{#g}}[{{.}}]{{/g}}", {"g": (i for i in range(2))}) == "[0][1]"
+        assert formatter.render("{{#g}}[{{.}}]{{/g}}", {"g": frozenset({1})}) == "[1]"
+        assert formatter.render("{{#g}}[{{.}}]{{/g}}", {"g": {1, 2}}) in ("[1][2]", "[2][1]")
+        point = namedtuple("Point", ["x", "y"])(3, 4)
+        assert formatter.render("{{p.x}}/{{p.y}}", {"p": point}) == "3/4"
+        assert formatter.render("{{#d}}{{.}}{{/d}}", {"d": date(2020, 1, 1)}) == "2020-01-01"
+
+    def test_mustache_numpy_scalars_keep_truthiness(self) -> None:
+        np = pytest.importorskip("numpy")
+        formatter = MustacheFormatter()
+        conditional = "{{#b}}yes{{/b}}{{^b}}no{{/b}}"
+        assert formatter.render(conditional, {"b": np.bool_(False)}) == "no"
+        assert formatter.render(conditional, {"b": np.bool_(True)}) == "yes"
+        assert formatter.render(conditional, {"b": np.int64(0)}) == "no"
+        assert formatter.render(conditional, {"b": np.float64(0.0)}) == "no"
+        assert formatter.render("{{#g}}[{{.}}]{{/g}}", {"g": np.array([1, 2])}) == "[1][2]"
+        assert formatter.render(conditional, {"b": np.array(0)}) == "no"
+
+    def test_mustache_string_subclass_cannot_leak(self) -> None:
+        class S(str):
+            secret = "canary"
+
+            def leak(self) -> str:
+                return "called"
+
+        formatter = MustacheFormatter()
+        rendered = formatter.render(
+            "{{#a}}{{x.secret}}|{{x.leak}}{{/a}}{{x}}", {"a": True, "x": S("hi")}
+        )
+        assert rendered == "|hi"
+
     def test_f_string_format_spec_formats_original_value(self) -> None:
         rendered = FStringFormatter().render(
             "{score:.2f} ({score}), turn {turn:03d}", {"score": 0.87654, "turn": 7}

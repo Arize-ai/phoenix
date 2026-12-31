@@ -11,10 +11,13 @@ mustache ({{variable}}) or f-string ({variable}) syntax.
 """
 
 import json
+import numbers
 import re
 import warnings
 from abc import ABC, abstractmethod
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import date, time
+from decimal import Decimal
 from enum import Enum
 from string import Formatter
 from textwrap import dedent
@@ -39,6 +42,7 @@ from typing import (
     Union,
     cast,
 )
+from uuid import UUID
 
 import pystache  # type: ignore
 from opentelemetry.trace import Tracer
@@ -274,7 +278,9 @@ def serialize_variable_value(value: Any) -> str:
     JSON can't represent renders with `str()`.
     """
     if isinstance(value, str):
-        return value
+        # A str subclass would still expose its attributes and methods to
+        # pystache, so it becomes a plain string.
+        return str.__str__(value)
     try:
         return json.dumps(value, ensure_ascii=False)
     except (TypeError, ValueError):
@@ -335,6 +341,64 @@ def _list_parse_tree_nodes(parsed: Any) -> List[Any]:
     return list(getattr(parsed, "_parse_tree", []))
 
 
+def _to_mustache_data(value: Any) -> Any:
+    """Copies a variable as plain data, so a template only ever sees data.
+
+    pystache reads attributes with `getattr`, calls what it finds, and renders a
+    callable's result as a template. Prompt templates can come from a shared
+    Phoenix server, so a template must not reach the caller's objects. This
+    mirrors `_to_mustache_data` in the phoenix-client template formatters.
+
+    Dicts, namedtuples, lists, tuples, sets, ranges, generators and other
+    finite iterables are copied item by item, built-in and numpy scalars keep
+    their value and truthiness, and dates, times and UUIDs render as their
+    `str()`. Any other object raises `PhoenixTemplateRenderError` rather than
+    silently rendering a different prompt than the caller passed in.
+    """
+    if value is None or type(value) in (str, int, float, bool):
+        return value
+    # Subclasses such as `StrEnum` would still expose their attributes and
+    # methods, so they become their base type.
+    if isinstance(value, str):
+        return str.__str__(value)
+    if isinstance(value, Mapping):
+        mapping: Mapping[Any, Any] = value
+        return {
+            str.__str__(key) if isinstance(key, str) else key: _to_mustache_data(item)
+            for key, item in mapping.items()
+        }
+    if isinstance(value, tuple) and hasattr(value, "_fields") and hasattr(value, "_asdict"):
+        return {key: _to_mustache_data(item) for key, item in value._asdict().items()}
+    # numpy is only a transitive dependency (through pandas), so its scalars
+    # and arrays are recognised by module rather than imported. ``item()``
+    # gives the Python scalar, which keeps falsy values falsy.
+    if type(value).__module__.split(".")[0] == "numpy":
+        if getattr(value, "ndim", 0) > 0:
+            return [_to_mustache_data(item) for item in value]
+        item = getattr(value, "item", None)
+        if callable(item):
+            return _to_mustache_data(item())
+    if isinstance(value, bool):
+        return bool(value)
+    if isinstance(value, numbers.Integral):
+        return int(value)
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    if isinstance(value, numbers.Real):
+        return float(value)
+    if isinstance(value, numbers.Complex):
+        return 0 if value == 0 else str(value)
+    if isinstance(value, (date, time, UUID)):
+        return str(value)
+    if isinstance(value, Iterable):
+        return [_to_mustache_data(item) for item in value]
+    raise PhoenixTemplateRenderError(
+        f"Mustache section variables must be plain data (dicts, lists, "
+        f"scalars, or iterables of those); got {type(value).__name__!r}. "
+        f"Convert it before rendering, for example with a dict or str()."
+    )
+
+
 class MustacheFormatter(TemplateFormatter):
     """Formatter for mustache-style templates using pystache.
 
@@ -358,10 +422,18 @@ class MustacheFormatter(TemplateFormatter):
         Returns:
             str: The rendered template. Values are **not** HTML-escaped, and a
             non-string value of a "string" variable is JSON-serialized.
+            Section values are copied to plain data first, so a template
+            cannot read attributes of, or call methods on, the caller's
+            objects; an object that is not plain data raises
+            ``PhoenixTemplateRenderError``.
         """
         variable_types = self.extract_variables_with_types(template)
         serialized_variables = {
-            name: serialize_variable_value(value) if variable_types.get(name) == "string" else value
+            name: (
+                serialize_variable_value(value)
+                if variable_types.get(name) == "string"
+                else _to_mustache_data(value)
+            )
             for name, value in variables.items()
         }
         return self._renderer.render(template, serialized_variables)  # type: ignore
@@ -386,12 +458,13 @@ class MustacheFormatter(TemplateFormatter):
         """Extract variable names with type info from a mustache template.
 
         Section variables (``{{#var}}`` / ``{{^var}}``) are typed as ``"section"``
-        and should accept any Python value (list, dict, etc.) so pystache can
-        iterate or conditionally render them. All other variables (``{{var}}``,
-        ``{{{var}}}``) are typed as ``"string"`` and will be JSON-serialized if
-        they are not already strings. Variables inside an inverted section are
-        top-level variables, but variables inside a section are read from each
-        item and aren't included.
+        and accept plain data (list, dict, scalars, iterables of those), which
+        is copied before pystache iterates or conditionally renders it; any
+        other object raises ``PhoenixTemplateRenderError`` at render time. All
+        other variables (``{{var}}``, ``{{{var}}}``) are typed as ``"string"``
+        and will be JSON-serialized if they are not already strings. Variables
+        inside an inverted section are top-level variables, but variables
+        inside a section are read from each item and aren't included.
 
         When the same variable name appears as both a section and a string node
         (uncommon but valid), ``"section"`` takes precedence.
