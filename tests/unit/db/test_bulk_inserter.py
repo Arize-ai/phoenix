@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import re
+import sqlite3
 from asyncio import sleep
 from collections.abc import AsyncIterator, Iterable, Mapping
 from contextlib import asynccontextmanager
@@ -13,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import opentelemetry.proto.trace.v1.trace_pb2 as otlp
 import pytest
+import sqlean
 from opentelemetry.proto.common.v1.common_pb2 import AnyValue, KeyValue
 from sqlalchemy import NullPool, delete, event, func, select, text
 from sqlalchemy.engine import Engine
@@ -20,7 +22,11 @@ from sqlalchemy.exc import DBAPIError, StatementError
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction, create_async_engine
 
 from phoenix.db import bulk_inserter, models
-from phoenix.db.bulk_inserter import BulkInserter
+from phoenix.db.bulk_inserter import (
+    BulkInserter,
+    _is_retryable_span_error,
+    _must_replay_span_batch,
+)
 from phoenix.db.engines import aio_sqlite_engine, get_async_db_url
 from phoenix.db.helpers import get_sqlstate
 from phoenix.db.insertion.helpers import advance_liveness
@@ -54,6 +60,28 @@ def _span(name: str, trace_id: str = "trace", parent_id: str | None = None) -> S
         events=[],
         conversation=None,
     )
+
+
+def _sqlite_busy_error(tmp_path: Path) -> Exception:
+    """Raise SQLITE_BUSY the way Phoenix's SQLite driver does: sqlean, unwrapped."""
+    path = tmp_path / "busy-probe.db"
+    holder = sqlean.connect(str(path))
+    holder.execute("CREATE TABLE t (x INTEGER)")
+    holder.commit()
+    holder.execute("BEGIN IMMEDIATE")
+    probe = sqlean.connect(str(path))
+    probe.execute("PRAGMA busy_timeout = 0")
+    try:
+        probe.execute("BEGIN")
+        probe.execute("SELECT x FROM t")
+        probe.execute("INSERT INTO t VALUES (1)")
+    except Exception as error:
+        return error
+    finally:
+        probe.close()
+        holder.rollback()
+        holder.close()
+    raise AssertionError("expected SQLITE_BUSY from a deferred write under BEGIN IMMEDIATE")
 
 
 def _inserter(db: DbSessionFactory, *spans: Span, **kwargs: Any) -> BulkInserter:
@@ -487,6 +515,125 @@ async def test_sqlite_production_batch_is_atomic_and_releases_connection(
             if not task.done():
                 task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+        await engine.dispose()
+
+
+def test_sqlite_busy_is_retryable_from_sqlean_and_sqlalchemy_wrapper(tmp_path: Path) -> None:
+    error = _sqlite_busy_error(tmp_path)
+    assert getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_BUSY
+    assert not isinstance(error, DBAPIError)
+    assert _is_retryable_span_error(error)
+    assert _must_replay_span_batch(error)
+    wrapped = DBAPIError("INSERT", {}, error)
+    assert _is_retryable_span_error(wrapped)
+    assert _must_replay_span_batch(wrapped)
+    assert not _is_retryable_span_error(Exception("database is locked"))
+
+
+async def test_sqlite_busy_during_insert_replays_batch_instead_of_dropping_spans(
+    db: DbSessionFactory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if db.dialect.name_literal != "sqlite":
+        pytest.skip("SQLite busy errors come from the SQLite driver")
+    error = _sqlite_busy_error(tmp_path)
+    calls = 0
+
+    async def insert(
+        session: AsyncSession, span: Span, project_name: str
+    ) -> SpanInsertionEvent | None:
+        nonlocal calls
+        calls += 1
+        if span.name == "first" and calls == 1:
+            raise error
+        return await insert_span(session, span, project_name)
+
+    monkeypatch.setattr(bulk_inserter, "insert_span", insert)
+    inserter = _inserter(
+        db, _span("first"), _span("second"), max_spans_queue_size=2, span_retry_allowance=1
+    )
+    await inserter._insert_spans(2)
+    assert calls == 1
+    assert [span.name for span, _ in inserter._span_batch] == ["first", "second"]
+    assert inserter._span_retry_attempts == 1
+    async with db() as session:
+        assert await session.scalar(select(func.count()).select_from(models.Span)) == 0
+    await inserter._insert_spans(0)
+    assert calls == 3
+    assert not inserter._span_batch
+    async with db() as session:
+        assert set(await session.scalars(select(models.Span.span_id))) == {"first", "second"}
+
+
+async def test_sqlite_held_write_lock_does_not_drop_spans(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    engine = aio_sqlite_engine(
+        get_async_db_url(f"sqlite:///{tmp_path / 'locked.db'}"), migrate=False
+    )
+    locker = None
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(models.Base.metadata.create_all)
+            await connection.exec_driver_sql("PRAGMA busy_timeout = 50")
+        production_db = DbSessionFactory(_db(engine), "sqlite")
+        locker = sqlean.connect(str(tmp_path / "locked.db"))
+        locker.execute("BEGIN IMMEDIATE")
+        inserter = _inserter(
+            production_db,
+            _span("first"),
+            _span("second"),
+            max_spans_queue_size=2,
+            span_retry_allowance=2,
+        )
+        await asyncio.wait_for(inserter._insert_spans(2), timeout=10)
+        assert [span.name for span, _ in inserter._span_batch] == ["first", "second"]
+        assert inserter._span_retry_attempts >= 1
+        assert "Span insertion failed after savepoint rollback" not in caplog.text
+        locker.rollback()
+        locker.close()
+        locker = None
+        async with production_db() as session:
+            assert await session.scalar(select(func.count()).select_from(models.Span)) == 0
+        await asyncio.wait_for(inserter._insert_spans(0), timeout=10)
+        assert not inserter._span_batch
+        async with production_db() as session:
+            assert set(await session.scalars(select(models.Span.span_id))) == {"first", "second"}
+    finally:
+        if locker is not None:
+            locker.rollback()
+            locker.close()
+        await engine.dispose()
+
+
+async def test_sqlite_writer_waits_out_a_short_write_lock(tmp_path: Path) -> None:
+    engine = aio_sqlite_engine(get_async_db_url(f"sqlite:///{tmp_path / 'wait.db'}"), migrate=False)
+    locker = None
+    task: asyncio.Task[None] | None = None
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(models.Base.metadata.create_all)
+        production_db = DbSessionFactory(_db(engine), "sqlite")
+        locker = sqlean.connect(str(tmp_path / "wait.db"))
+        locker.execute("BEGIN IMMEDIATE")
+        inserter = _inserter(production_db, _span("first"), _span("second"))
+        task = asyncio.create_task(inserter._insert_spans(2))
+        await asyncio.sleep(0.2)
+        assert not task.done()
+        locker.rollback()
+        locker.close()
+        locker = None
+        await asyncio.wait_for(task, timeout=10)
+        assert inserter._span_retry_attempts == 0
+        assert not inserter._span_batch
+        async with production_db() as session:
+            assert set(await session.scalars(select(models.Span.span_id))) == {"first", "second"}
+    finally:
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        if locker is not None:
+            locker.rollback()
+            locker.close()
         await engine.dispose()
 
 

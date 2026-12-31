@@ -215,10 +215,23 @@ def _begin_sqlite_transaction(connection: SAConnection) -> None:
     connection.exec_driver_sql("BEGIN")
 
 
-def configure_sqlite_transactions(engine: AsyncEngine) -> None:
+def _begin_sqlite_immediate_transaction(connection: SAConnection) -> None:
+    """Take the write lock at BEGIN so busy_timeout applies.
+
+    A deferred BEGIN plus a later write returns SQLITE_BUSY immediately when
+    another connection already holds the write lock: SQLite refuses a
+    SHARED-to-RESERVED upgrade that would deadlock, and does not call the busy
+    handler. IMMEDIATE waits up to busy_timeout instead. Read-only connections
+    cannot use this; they keep deferred BEGIN.
+    """
+    connection.exec_driver_sql("BEGIN IMMEDIATE")
+
+
+def configure_sqlite_transactions(engine: AsyncEngine, *, immediate: bool = False) -> None:
     """Make SQLAlchemy start SQLite transactions explicitly."""
     event.listen(engine.sync_engine, "connect", _disable_implicit_transactions)
-    event.listen(engine.sync_engine, "begin", _begin_sqlite_transaction)
+    begin = _begin_sqlite_immediate_transaction if immediate else _begin_sqlite_transaction
+    event.listen(engine.sync_engine, "begin", begin)
 
 
 def aio_sqlite_read_engine(url: URL, log_to_stdout: bool = False) -> Optional[AsyncEngine]:
@@ -331,7 +344,7 @@ def aio_sqlite_engine(
         pool_timeout=None,
     )
     event.listen(engine.sync_engine, "connect", set_sqlite_pragma)
-    configure_sqlite_transactions(engine)
+    configure_sqlite_transactions(engine, immediate=True)
     if not migrate:
         return engine
     if database.startswith(":memory:"):
@@ -359,7 +372,7 @@ def sqlite_migration_engine(url: URL, echo: bool = False) -> AsyncEngine:
     event.listen(engine.sync_engine, "connect", set_sqlite_migration_pragma)
     # Without an explicit BEGIN, pysqlite commits each DDL statement that precedes
     # the first DML one, so a failed migration would leave its schema changes behind.
-    configure_sqlite_transactions(engine)
+    configure_sqlite_transactions(engine, immediate=True)
     return engine
 
 

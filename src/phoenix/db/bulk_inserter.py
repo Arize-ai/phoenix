@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import sqlite3
 from asyncio import Queue, as_completed, sleep
 from collections import deque
 from functools import singledispatchmethod
@@ -47,10 +48,45 @@ logger = logging.getLogger(__name__)
 
 _REUSE_CACHED_PLANS = text("SET LOCAL plan_cache_mode = auto")
 
+# Primary SQLite codes for writer contention. Extended codes (BUSY_SNAPSHOT,
+# BUSY_TIMEOUT, LOCKED_SHAREDCACHE) keep the same low byte.
+_SQLITE_BUSY_PRIMARY_CODES = frozenset({sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED})
+
+
+def _is_sqlite_busy_or_locked(error: BaseException) -> bool:
+    """Whether SQLite refused the write because another connection holds a lock.
+
+    sqlean raises its own OperationalError, which is not a SQLAlchemy DBAPIError
+    and has no SQLSTATE. sqlite_errorcode is the driver-stable signal; walking
+    orig/cause covers a wrapped SQLAlchemy error as well as the raw driver one.
+    """
+    seen: set[int] = set()
+    candidates: list[object] = [error]
+    while candidates:
+        candidate = candidates.pop()
+        if candidate is None or id(candidate) in seen:
+            continue
+        seen.add(id(candidate))
+        error_code = getattr(candidate, "sqlite_errorcode", None)
+        if isinstance(error_code, int) and error_code & 0xFF in _SQLITE_BUSY_PRIMARY_CODES:
+            return True
+        if isinstance(candidate, BaseException):
+            candidates.append(candidate.__cause__)
+            candidates.append(candidate.__context__)
+        orig = getattr(candidate, "orig", None)
+        if orig is not None:
+            candidates.append(orig)
+    return False
+
 
 def _is_retryable_span_error(error: Exception) -> bool:
-    # Only these server codes confirm a rollback suitable for replay.
-    return isinstance(error, DBAPIError) and get_sqlstate(error) in ("40P01", "40001")
+    # These errors abort or block the transaction; replay after rollback.
+    # PostgreSQL: deadlock and serialization failure (SQLSTATE).
+    # SQLite: SQLITE_BUSY / SQLITE_LOCKED, including the deferred-BEGIN
+    # SHARED-to-RESERVED upgrade that returns BUSY without waiting.
+    return (
+        isinstance(error, DBAPIError) and get_sqlstate(error) in ("40P01", "40001")
+    ) or _is_sqlite_busy_or_locked(error)
 
 
 def _must_replay_span_batch(error: Exception) -> bool:

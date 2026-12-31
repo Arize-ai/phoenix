@@ -6,7 +6,7 @@ import pytest
 import sqlean
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import make_url, text
+from sqlalchemy import event, make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 import phoenix.db
@@ -117,6 +117,63 @@ async def test_postgresql_connection_plans_every_execution_after_a_rolled_back_t
     async with postgresql_engine.connect() as conn:
         assert await conn.scalar(text("SELECT pg_backend_pid()")) == pid
         assert await conn.scalar(text("SHOW plan_cache_mode")) == "force_custom_plan"
+
+
+def _begin_statements(engine: AsyncEngine) -> list[str]:
+    statements: list[str] = []
+
+    def capture(
+        _connection: object,
+        _cursor: object,
+        statement: str,
+        _parameters: object,
+        _context: object,
+        _executemany: bool,
+    ) -> None:
+        if statement.upper().lstrip().startswith("BEGIN"):
+            statements.append(statement.strip())
+
+    event.listen(engine.sync_engine, "before_cursor_execute", capture)
+    return statements
+
+
+async def test_sqlite_write_engine_begins_immediately(tmp_path: Path) -> None:
+    path = tmp_path / "phoenix.db"
+    engine = aio_sqlite_engine(get_async_db_url(f"sqlite:///{path}"), migrate=False)
+    try:
+        begins = _begin_statements(engine)
+        async with engine.begin() as connection:
+            await connection.exec_driver_sql("SELECT 1")
+        assert begins
+        assert all(statement.upper() == "BEGIN IMMEDIATE" for statement in begins)
+    finally:
+        await engine.dispose()
+
+
+async def test_sqlite_read_engine_begin_stays_deferred_under_write_lock(tmp_path: Path) -> None:
+    path = tmp_path / "phoenix.db"
+    writer = aio_sqlite_engine(get_async_db_url(f"sqlite:///{path}"), migrate=False)
+    reader = aio_sqlite_read_engine(get_async_db_url(f"sqlite:///{path}"))
+    assert reader is not None
+    locker = None
+    try:
+        async with writer.begin() as connection:
+            await connection.exec_driver_sql("CREATE TABLE t (x INTEGER)")
+            await connection.exec_driver_sql("INSERT INTO t VALUES (1)")
+        locker = sqlean.connect(str(path))
+        locker.execute("BEGIN IMMEDIATE")
+        begins = _begin_statements(reader)
+        async with reader.connect() as connection:
+            await connection.begin()
+            assert await connection.scalar(text("select count(*) from t")) == 1
+        assert begins
+        assert all(statement.upper() == "BEGIN" for statement in begins)
+    finally:
+        if locker is not None:
+            locker.rollback()
+            locker.close()
+        await reader.dispose()
+        await writer.dispose()
 
 
 async def test_sqlite_read_session_holds_one_snapshot(tmp_path: Path) -> None:
