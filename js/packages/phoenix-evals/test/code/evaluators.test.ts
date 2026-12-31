@@ -85,6 +85,13 @@ describe("createFBetaEvaluator", () => {
     const result = await evaluator.evaluate(multiClassExample);
     expect(result.score).toBeCloseTo(7 / 11, 10);
   });
+
+  it("rejects an infinite beta instead of scoring NaN", async () => {
+    const evaluator = createFBetaEvaluator({ beta: Number.POSITIVE_INFINITY });
+    await expect(evaluator.evaluate(multiClassExample)).rejects.toThrow(
+      /beta must be finite and > 0/
+    );
+  });
 });
 
 describe("createF1Evaluator", () => {

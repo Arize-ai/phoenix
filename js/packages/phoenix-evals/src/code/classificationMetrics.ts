@@ -33,7 +33,8 @@ export interface ClassificationExample {
  */
 export interface PrecisionRecallFScoreOptions {
   /**
-   * Weight of recall relative to precision in the F-score. Must be > 0.
+   * Weight of recall relative to precision in the F-score. Must be finite
+   * and > 0.
    * @defaultValue 1
    */
   beta?: number;
@@ -82,8 +83,8 @@ interface ClassCounts {
 }
 
 function validateBeta(beta: number): void {
-  if (!(beta > 0)) {
-    throw new Error("beta must be > 0");
+  if (!Number.isFinite(beta) || beta <= 0) {
+    throw new Error("beta must be finite and > 0");
   }
 }
 

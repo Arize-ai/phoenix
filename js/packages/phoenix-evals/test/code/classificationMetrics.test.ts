@@ -182,8 +182,20 @@ describe("computePrecisionRecallFScore", () => {
         { expected: ["a"], output: ["a"] },
         { beta: 0 }
       )
-    ).toThrow(/beta must be > 0/);
+    ).toThrow(/beta must be finite and > 0/);
   });
+
+  it.each([Number.POSITIVE_INFINITY, Number.NaN])(
+    "throws when beta is %s",
+    (beta) => {
+      expect(() =>
+        computePrecisionRecallFScore(
+          { expected: ["a", "b", "a"], output: ["a", "a", "a"] },
+          { beta }
+        )
+      ).toThrow(/beta must be finite and > 0/);
+    }
+  );
 
   it("throws for an invalid average strategy", () => {
     expect(() =>
