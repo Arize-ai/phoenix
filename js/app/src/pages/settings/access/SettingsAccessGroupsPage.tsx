@@ -18,7 +18,7 @@ import { formatCount, formatGroupProvider } from "./accessPolicyUtils";
 
 const GROUP_ROW_HEIGHT = 55;
 
-const MEMBER_AVATAR_SIZE = 20;
+const MEMBER_AVATAR_SIZE = 18;
 
 const memberStackCSS = css`
   display: inline-flex;
@@ -34,11 +34,11 @@ const memberStackCSS = css`
   }
 
   .member-stack__avatar + .member-stack__avatar {
-    margin-left: -4px;
+    margin-left: -5px;
   }
 
   .member-stack__more {
-    margin-left: var(--global-dimension-size-75);
+    margin-left: var(--global-dimension-size-50);
     font-size: var(--global-font-size-xs);
     color: var(--global-text-color-700);
     font-variant-numeric: tabular-nums;
