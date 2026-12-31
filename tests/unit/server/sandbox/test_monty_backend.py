@@ -139,9 +139,12 @@ async def test_execute_rejects_oversized_result(runtime: MontyRuntime) -> None:
 
 
 async def test_execute_interrupts_runaway_loop_in_worker(runtime: MontyRuntime) -> None:
+    backend = MontySandboxBackend(runtime)
+    # Start the worker pool first, so the elapsed-time bound measures only the guest limit.
+    assert (await backend.execute("1", session_key="")).success
     started_at = time.monotonic()
 
-    result = await MontySandboxBackend(runtime).execute(
+    result = await backend.execute(
         "while True:\n    pass",
         session_key="",
         timeout=1,
