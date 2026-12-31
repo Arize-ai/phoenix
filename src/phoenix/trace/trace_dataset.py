@@ -24,6 +24,7 @@ from phoenix.trace.schemas import ATTRIBUTE_PREFIX, CONTEXT_PREFIX, Span
 from phoenix.trace.span_evaluations import Evaluations, SpanEvaluations
 from phoenix.trace.span_json_decoder import json_to_span
 from phoenix.trace.span_json_encoder import span_to_json
+from phoenix.utilities import no_emojis_on_windows
 
 DOCUMENT_METADATA = DocumentAttributes.DOCUMENT_METADATA
 RERANKER_INPUT_DOCUMENTS = RerankerAttributes.RERANKER_INPUT_DOCUMENTS
@@ -292,8 +293,8 @@ class TraceDataset:
             }
         )
         parquet.write_table(table, path)
-        print(f"💾 Trace dataset saved to under ID: {self._id}")
-        print(f"📂 Trace dataset path: {path}")
+        print(no_emojis_on_windows("💾 Trace dataset saved to under ID:"), self._id)
+        print(no_emojis_on_windows("📂 Trace dataset path:"), path)
         return self._id
 
     @classmethod

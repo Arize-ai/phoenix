@@ -1,4 +1,5 @@
 import contextlib
+import io
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -23,13 +24,14 @@ from phoenix.config import (
     ENV_PHOENIX_SMTP_PORT,
     ENV_PHOENIX_SMTP_USERNAME,
     ENV_PHOENIX_SMTP_VALIDATE_CERTS,
+    ENV_PHOENIX_SQL_DATABASE_URL,
     get_env_access_token_expiry,
     get_env_auth_settings,
     get_env_password_reset_token_expiry,
     get_env_phoenix_secret,
     get_env_refresh_token_expiry,
 )
-from phoenix.db import models
+from phoenix.db import get_printable_db_url, models
 from phoenix.server.email.sender import SimpleEmailSender, email_sender_from_env
 from phoenix.server.telemetry import ServerTelemetry
 from phoenix.session.session import ThreadSession, launch_app
@@ -275,6 +277,43 @@ def test_launch_app_prints_auth_notice(
             session_module._session_working_dir = None
             working_dir.cleanup()
     assert ("Authentication is enabled" in capsys.readouterr().out) is expected
+
+
+def test_launch_app_prints_to_a_windows_stdout_that_cannot_encode_emoji(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    database_dir = tmp_path / "données"
+    database_dir.mkdir()
+    database_url = f"sqlite:///{database_dir.as_posix()}/phoenix.db"
+    monkeypatch.setenv(ENV_PHOENIX_SQL_DATABASE_URL, database_url)
+    monkeypatch.setenv(ENV_PHOENIX_ENABLE_AUTH, "true")
+    monkeypatch.delenv(ENV_PHOENIX_DISABLE_BASIC_AUTH, raising=False)
+    _clear_login_providers(monkeypatch)
+    # A Windows script whose output goes to a file or a pipe writes stdout as cp1252.
+    stdout = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    with (
+        monkeypatch.context() as windows,
+        contextlib.redirect_stdout(stdout),
+        patch("phoenix.session.session.ThreadServer") as mock_server,
+        patch.object(session_module, "_session", None),
+        pytest.warns(DeprecationWarning),
+    ):
+        windows.setattr("phoenix.utilities.sys.platform", "win32")
+        mock_server.return_value.run_in_thread.return_value = _fake_server_generator()
+        session = launch_app(host="127.0.0.1", port=6006, use_temp_dir=False)
+        assert session is not None
+        session.view()
+        session.end()
+
+    stdout.seek(0)
+    printed = stdout.read()
+    assert "The launch_app `port` parameter is deprecated" in printed
+    assert "The launch_app `host` parameter is deprecated" in printed
+    assert f"To view the Phoenix app in your browser, visit {session.url}" in printed
+    assert "Authentication is enabled" in printed
+    assert f"Your data is being persisted to {get_printable_db_url(database_url)}" in printed
+    assert "For more information on how to use Phoenix" in printed
+    assert f"Opening a view to the Phoenix app. The app is running at {session.url}" in printed
 
 
 def test_email_sender_from_env_validates_credentials(
