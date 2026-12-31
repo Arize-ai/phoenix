@@ -9,12 +9,8 @@ import { type OverviewQueryRef, useOverviewQuery } from "./useOverviewQuery";
 
 export const apiKeysOverviewCardGql = graphql`
   query APIKeysOverviewCardQuery {
-    systemApiKeys {
-      id
-    }
-    userApiKeys {
-      id
-    }
+    systemApiKeyCount
+    userApiKeyCount
   }
 `;
 
@@ -38,19 +34,19 @@ function APIKeysSummary({
 }: APIKeysOverviewCardProps & {
   children: RenderOverviewSummary;
 }) {
-  const { systemApiKeys, userApiKeys } =
+  const { systemApiKeyCount, userApiKeyCount } =
     useOverviewQuery<APIKeysOverviewCardQuery>({
       query: apiKeysOverviewCardGql,
       queryRef,
     });
-  const hasSystemKeys = systemApiKeys.length > 0;
+  const hasSystemKeys = systemApiKeyCount > 0;
   return children({
     value: hasSystemKeys
-      ? formatNumKeys({ numKeys: systemApiKeys.length, owner: "system" })
+      ? formatNumKeys({ numKeys: systemApiKeyCount, owner: "system" })
       : "No system keys",
     isWord: true,
     isDimmed: !hasSystemKeys,
-    qualifier: formatNumKeys({ numKeys: userApiKeys.length, owner: "user" }),
+    qualifier: formatNumKeys({ numKeys: userApiKeyCount, owner: "user" }),
     nextStep: hasSystemKeys ? undefined : "Create",
   });
 }

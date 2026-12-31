@@ -249,7 +249,7 @@ px profile show staging                      # show a named profile's settings
 px profile create prod --endpoint https://app.phoenix.arize.com --api-key <key> --activate
 px profile create local --endpoint http://localhost:6006 --project my-app
 px profile use prod                          # switch the active profile
-px profile edit prod                         # open profile JSON in $EDITOR (validates on save)
+px profile edit prod                         # open profile JSON in $EDITOR (lists every field; validates on save)
 px profile delete prod --yes                 # delete a profile (--yes skips confirmation)
 ```
 
@@ -262,6 +262,8 @@ px trace list --limit 10 --format raw --no-progress | jq .
 ```
 
 `px profile create` options: `--endpoint <url>`, `--project <name>`, `--api-key <key>`, `--header <key=value>` (repeatable), `--activate`.
+
+`px profile edit` opens every editable field, with `null` for unset ones, and prints each field's description to stderr. Leave a field `null` or remove it to unset it. Tokens from `px auth login` aren't in the buffer and are kept, unless the edit changes `endpoint`; then they're removed and you run `px auth login --profile <name>` again.
 
 ## Projects
 
@@ -301,6 +303,8 @@ px trace add-note <trace-id> --text "needs follow-up"
 px trace add-note <trace-id> --text "needs follow-up" --identifier "<coding-annotation-id>"  # tag + upsert on identifier
 px trace-annotations delete --identifier "<coding-annotation-id>" --all -y            # nuke every annotation tied to this coding annotation identifier
 ```
+
+`px trace get` takes the full OpenTelemetry trace ID, not a prefix, and returns every span in the trace.
 
 `px <entity>-annotations delete` requires `--all` or both `--start-time` and `--end-time` and emits `{deleted: true, target, filter}` on success.
 
@@ -540,6 +544,8 @@ px evaluator version create Q29kZUV2YWx1YXRvcjoy --file evaluator.py --expected-
 # delete an unbound LLM or code evaluator (an LLM evaluator's prompt is kept) — requires PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES=true; refused with 409 while bound
 px evaluator delete Q29kZUV2YWx1YXRvcjoy --yes
 ```
+
+An LLM evaluator's prompt version must define a function tool named after each output config, with a `tool_choice` that lets the model call all of them (such as `one_or_more`). The model answers each output by calling its tool with one of the output's labels. A `create`, or an `update` that changes the prompt version or output configs, that breaks this rule is refused with `invalid_argument`, and the message names the outputs left unanswered and the tools the prompt defines.
 
 Errors carry the server's explanation and exit `1` for any of these — not found, a name clash, a validation error, and so on; only invalid flags (`3`) and rejected credentials (`4`) get their own codes. In `raw`/`json` mode they are a `{error, code, status, problem_code, problem_reason, existing_id, problem}` JSON envelope on stderr: `problem_code` is the server's stable code (`already_exists`, `validation_error`, `conflict`, `not_found`, `invalid_argument`), `problem_reason` is a finer condition under it when the server sends one (e.g. `still_bound`), `existing_id` names the resource holding a taken name, and `problem` is the full parsed body, every field included. `--if-not-exists` on `create` sidesteps the name-clash case rather than requiring a stderr parse.
 

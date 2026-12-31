@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<fa800097e1685fd199a823ef2373c502>>
+ * @generated SignedSource<<91ae255a05c582aa3e8607862f3f7998>>
  * @lightSyntaxTransform
  */
 
@@ -16,16 +16,7 @@ export type UsageStats_query$data = {
   }>;
   readonly defaultProjectTraceRetentionPolicy: {
     readonly id: string;
-    readonly projects: {
-      readonly edges: ReadonlyArray<{
-        readonly node: {
-          readonly id: string;
-        };
-      }>;
-      readonly pageInfo: {
-        readonly hasNextPage: boolean;
-      };
-    };
+    readonly projectCount: number;
     readonly rule: {
       readonly __typename: "TraceRetentionRuleMaxCount";
       readonly maxCount: number;
@@ -60,17 +51,10 @@ var v0 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "id",
-  "storageKey": null
-},
-v1 = {
-  "alias": null,
-  "args": null,
-  "kind": "ScalarField",
   "name": "maxCount",
   "storageKey": null
 },
-v2 = {
+v1 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -174,7 +158,13 @@ return {
       "name": "defaultProjectTraceRetentionPolicy",
       "plural": false,
       "selections": [
-        (v0/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "id",
+          "storageKey": null
+        },
         {
           "alias": null,
           "args": null,
@@ -193,7 +183,7 @@ return {
             {
               "kind": "InlineFragment",
               "selections": [
-                (v1/*:: as any*/)
+                (v0/*:: as any*/)
               ],
               "type": "TraceRetentionRuleMaxCount",
               "abstractKey": null
@@ -201,7 +191,7 @@ return {
             {
               "kind": "InlineFragment",
               "selections": [
-                (v2/*:: as any*/)
+                (v1/*:: as any*/)
               ],
               "type": "TraceRetentionRuleMaxDays",
               "abstractKey": null
@@ -209,8 +199,8 @@ return {
             {
               "kind": "InlineFragment",
               "selections": [
-                (v2/*:: as any*/),
-                (v1/*:: as any*/)
+                (v1/*:: as any*/),
+                (v0/*:: as any*/)
               ],
               "type": "TraceRetentionRuleMaxDaysOrCount",
               "abstractKey": null
@@ -220,61 +210,10 @@ return {
         },
         {
           "alias": null,
-          "args": [
-            {
-              "kind": "Literal",
-              "name": "first",
-              "value": 1000
-            }
-          ],
-          "concreteType": "ProjectConnection",
-          "kind": "LinkedField",
-          "name": "projects",
-          "plural": false,
-          "selections": [
-            {
-              "alias": null,
-              "args": null,
-              "concreteType": "PageInfo",
-              "kind": "LinkedField",
-              "name": "pageInfo",
-              "plural": false,
-              "selections": [
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "hasNextPage",
-                  "storageKey": null
-                }
-              ],
-              "storageKey": null
-            },
-            {
-              "alias": null,
-              "args": null,
-              "concreteType": "ProjectEdge",
-              "kind": "LinkedField",
-              "name": "edges",
-              "plural": true,
-              "selections": [
-                {
-                  "alias": null,
-                  "args": null,
-                  "concreteType": "Project",
-                  "kind": "LinkedField",
-                  "name": "node",
-                  "plural": false,
-                  "selections": [
-                    (v0/*:: as any*/)
-                  ],
-                  "storageKey": null
-                }
-              ],
-              "storageKey": null
-            }
-          ],
-          "storageKey": "projects(first:1000)"
+          "args": null,
+          "kind": "ScalarField",
+          "name": "projectCount",
+          "storageKey": null
         }
       ],
       "storageKey": null
@@ -285,6 +224,6 @@ return {
 };
 })();
 
-(node as any).hash = "b235d4479922201765152ab291319cc5";
+(node as any).hash = "48ef881510874aeea4e3aabbe48568c8";
 
 export default node;

@@ -248,6 +248,13 @@ plain dict, for example to return a score from an experiment task.
 several scores (for example, precision, recall, and F1). Read `scores[0]` for
 single-score evaluators.
 
+An evaluator's `score_names` property lists the score names it returns, in order:
+the evaluator's name by default, each criterion's name for a multi-criteria
+`ClassificationEvaluator`. A subclass of `Evaluator` that returns several scores, or
+a score named something other than the evaluator, should override `score_names`.
+`evaluate_dataframe` uses it to clear old score columns on a re-run, and the
+evaluator issues a `UserWarning` when the scores it returns don't match it.
+
 ## Evaluate a dataframe
 
 `evaluate_dataframe` and `async_evaluate_dataframe` run evaluators over every row of
@@ -285,6 +292,10 @@ results_df = await async_evaluate_dataframe(
 | ------ | ----- |
 | `{score_name}_score` | a dict: `{"name", "score", "label", "explanation", "direction", ...}` |
 | `{evaluator_name}_execution_details` | a dict: `{"status", "exceptions", "execution_seconds"}`; `status` is `COMPLETED`, `COMPLETED WITH RETRIES`, `FAILED`, or `DID NOT RUN` |
+
+Running an evaluator again on a dataframe that already holds its results replaces
+the `{score_name}_score` column for every name in `score_names`, so a row that fails
+on the re-run holds `None`, not the old score.
 
 The score columns hold dicts, so `results_df["grounded_score"].mean()` fails. Read
 the fields out, and count the rows that didn't run:

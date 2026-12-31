@@ -15,6 +15,8 @@ Phoenix has a curated icon set in `js/app/src/components/core/icon/Icons.tsx`. U
 | Trace | `Icons.Trace` | A single trace. |
 | Span | `Icons.Span` | A single span, or the span count. |
 | Span filter | `Icons.Funnel` | A validated span filter expression. |
+| Input | `Icons.Input` | The arrow points toward the dot to show data entering a task. |
+| Output | `Icons.Output` | The arrow points away from the dot to show data leaving a task. |
 | Grounding / retrieval evaluation | `Icons.ScanSearch` | Evaluations that check whether a response is supported by retrieved context. |
 | Agent evaluation | `Icons.Agent` | Evaluations of agent behavior, tool use, and task completion. |
 | Response-quality evaluation | `Icons.BadgeCheck` | Evaluations of response correctness, relevance, and overall quality. |

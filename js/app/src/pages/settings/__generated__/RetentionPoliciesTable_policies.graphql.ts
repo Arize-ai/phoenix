@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<3d83a3ffb353380baaecaaf83f89fd09>>
+ * @generated SignedSource<<b229288ee983cdd1ad41cfba2360920a>>
  * @lightSyntaxTransform
  */
 
@@ -178,6 +178,13 @@ return {
                       "storageKey": null
                     },
                     (v6/*:: as any*/),
+                    {
+                      "alias": null,
+                      "args": null,
+                      "kind": "ScalarField",
+                      "name": "projectCount",
+                      "storageKey": null
+                    },
                     {
                       "alias": null,
                       "args": [
