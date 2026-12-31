@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.2.1](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.2.0...arize-phoenix-evals-v5.2.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **docs:** drop unused linkify from the client, evals and otel docs builds ([#19314](https://github.com/Arize-ai/phoenix/issues/19314)) ([b55c69e](https://github.com/Arize-ai/phoenix/commit/b55c69e080c53623d4f52d2db45f01412c482307))
+
 ## [5.2.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.1.2...arize-phoenix-evals-v5.2.0) (2026-12-29)
 
 
