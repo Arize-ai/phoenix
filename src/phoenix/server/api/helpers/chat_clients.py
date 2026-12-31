@@ -496,6 +496,9 @@ class OpenAICompatibleClient(ChatClient["AsyncOpenAI"]):
                 for part in msg.content:
                     if part.type == "text" and part.text:
                         yield TextChunk(content=part.text)
+        if isinstance(refusal := getattr(msg, "refusal", None), str) and refusal:
+            # Structured Outputs refusals arrive in `refusal`, not `content`.
+            yield TextChunk(content=refusal)
         if msg.tool_calls:
             for tc in msg.tool_calls:
                 if tc.type == "function":
@@ -706,6 +709,11 @@ class OpenAICompatibleClient(ChatClient["AsyncOpenAI"]):
                 delta = choice.delta
                 if isinstance(chunk_content := delta.content, str):
                     tc = TextChunk(content=chunk_content)
+                    text_chunks.append(tc)
+                    yield tc
+                if isinstance(refusal := getattr(delta, "refusal", None), str) and refusal:
+                    # Structured Outputs refusals stream in `delta.refusal`, not `delta.content`.
+                    tc = TextChunk(content=refusal)
                     text_chunks.append(tc)
                     yield tc
                 if (tool_calls := delta.tool_calls) is not None:
