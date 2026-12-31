@@ -1,10 +1,13 @@
 import { css } from "@emotion/react";
 import { flexRender, useTable } from "@tanstack/react-table";
 import { useMemo } from "react";
-import { graphql, useLazyLoadQuery } from "react-relay";
+import { graphql, readInlineData, useLazyLoadQuery } from "react-relay";
 
-import { Card, Text } from "@phoenix/components";
-import { tableCSS } from "@phoenix/components/table/styles";
+import { Card, ContextualHelp, Flex, Text } from "@phoenix/components";
+import {
+  getCommonPinningStyles,
+  tableCSS,
+} from "@phoenix/components/table/styles";
 import { TableEmpty } from "@phoenix/components/table/TableEmpty";
 import {
   appTableFeatures,
@@ -12,9 +15,49 @@ import {
 } from "@phoenix/components/table/tableFeatures";
 import { UserPicture } from "@phoenix/components/user/UserPicture";
 
+import type { SettingsAccessGroupsPage_userGroup$key } from "./__generated__/SettingsAccessGroupsPage_userGroup.graphql";
 import type { SettingsAccessGroupsPageQuery } from "./__generated__/SettingsAccessGroupsPageQuery.graphql";
 import { accessSentencePartsCSS, SubjectChip } from "./AccessPolicySentence";
 import { formatCount, formatGroupProvider } from "./accessPolicyUtils";
+import { UserGroupActionMenu } from "./UserGroupActionMenu";
+import { NewUserGroupButton } from "./UserGroupDialogs";
+
+const USER_GROUP_FRAGMENT = graphql`
+  fragment SettingsAccessGroupsPage_userGroup on UserGroup @inline {
+    id
+    groupKey
+    displayName
+    provider
+    memberCount
+    accessPolicyCount
+    members(first: 5) {
+      edges {
+        node {
+          id
+          username
+          profilePictureUrl
+        }
+      }
+    }
+  }
+`;
+
+function GroupsHelp() {
+  return (
+    <ContextualHelp
+      variant="info"
+      triggerAriaLabel="Learn more about groups"
+      onPress={() =>
+        window.alert("TODO: implement the user groups documentation.")
+      }
+    >
+      <Text size="S">
+        Groups collect users so that one policy can give access to all of them.
+        Groups synced from LDAP or OAuth2 are managed by the identity provider
+      </Text>
+    </ContextualHelp>
+  );
+}
 
 const GROUP_ROW_HEIGHT = 55;
 
@@ -113,24 +156,11 @@ export function SettingsAccessGroupsPage() {
   const data = useLazyLoadQuery<SettingsAccessGroupsPageQuery>(
     graphql`
       query SettingsAccessGroupsPageQuery {
-        userGroups(first: 1000) {
+        userGroups(first: 1000)
+          @connection(key: "SettingsAccessGroupsPage_userGroups") {
           edges {
             node {
-              id
-              groupKey
-              displayName
-              provider
-              memberCount
-              accessPolicyCount
-              members(first: 5) {
-                edges {
-                  node {
-                    id
-                    username
-                    profilePictureUrl
-                  }
-                }
-              }
+              ...SettingsAccessGroupsPage_userGroup
             }
           }
         }
@@ -141,18 +171,24 @@ export function SettingsAccessGroupsPage() {
   );
   const tableData = useMemo<UserGroupRow[]>(
     () =>
-      data.userGroups.edges.map(({ node }) => ({
-        id: node.id,
-        displayName: node.displayName ?? node.groupKey,
-        provider: node.provider,
-        memberCount: node.memberCount,
-        members: node.members.edges.map(({ node: member }) => ({
-          id: member.id,
-          username: member.username,
-          profilePictureUrl: member.profilePictureUrl ?? null,
-        })),
-        accessPolicyCount: node.accessPolicyCount,
-      })),
+      data.userGroups.edges.map(({ node: nodeKey }) => {
+        const node = readInlineData<SettingsAccessGroupsPage_userGroup$key>(
+          USER_GROUP_FRAGMENT,
+          nodeKey
+        );
+        return {
+          id: node.id,
+          displayName: node.displayName ?? node.groupKey,
+          provider: node.provider,
+          memberCount: node.memberCount,
+          members: node.members.edges.map(({ node: member }) => ({
+            id: member.id,
+            username: member.username,
+            profilePictureUrl: member.profilePictureUrl ?? null,
+          })),
+          accessPolicyCount: node.accessPolicyCount,
+        };
+      }),
     [data.userGroups]
   );
   const columns = useMemo<ColumnDef<UserGroupRow>[]>(
@@ -192,6 +228,21 @@ export function SettingsAccessGroupsPage() {
           <Text size="S">{row.original.accessPolicyCount}</Text>
         ),
       },
+      {
+        header: "",
+        id: "actions",
+        size: 56,
+        cell: ({ row }) => (
+          <Flex direction="row" justifyContent="end" width="100%">
+            <UserGroupActionMenu
+              userGroupId={row.original.id}
+              displayName={row.original.displayName}
+              provider={row.original.provider}
+              accessPolicyCount={row.original.accessPolicyCount}
+            />
+          </Flex>
+        ),
+      },
     ],
     []
   );
@@ -199,17 +250,39 @@ export function SettingsAccessGroupsPage() {
     features: appTableFeatures,
     columns,
     data: tableData,
+    state: {
+      columnPinning: {
+        start: [],
+        end: ["actions"],
+      },
+    },
     getRowId: (row) => row.id,
   });
   const rows = table.getRowModel().rows;
   return (
-    <Card title="Groups">
+    <Card
+      title="Groups"
+      titleExtra={<GroupsHelp />}
+      extra={<NewUserGroupButton />}
+    >
       <table css={tableCSS}>
         <thead>
           {table.getHeaderGroups().map((headerGroup) => (
             <tr key={headerGroup.id}>
               {headerGroup.headers.map((header) => (
-                <th colSpan={header.colSpan} key={header.id}>
+                <th
+                  colSpan={header.colSpan}
+                  key={header.id}
+                  style={
+                    header.column.getIsPinned()
+                      ? {
+                          ...getCommonPinningStyles(header.column),
+                          width: "1%",
+                          zIndex: 3,
+                        }
+                      : undefined
+                  }
+                >
                   {header.isPlaceholder
                     ? null
                     : flexRender(
@@ -228,7 +301,17 @@ export function SettingsAccessGroupsPage() {
             {rows.map((row) => (
               <tr key={row.id} css={groupRowCSS}>
                 {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id}>
+                  <td
+                    key={cell.id}
+                    style={
+                      cell.column.getIsPinned()
+                        ? {
+                            ...getCommonPinningStyles(cell.column),
+                            width: "1%",
+                          }
+                        : undefined
+                    }
+                  >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 ))}
