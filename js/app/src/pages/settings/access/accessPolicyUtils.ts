@@ -211,3 +211,23 @@ export function formatCount({
 }): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
+
+const OAUTH2_PROVIDER_PREFIX = "oauth2:";
+
+/**
+ * Names where a group's membership comes from: "Phoenix", "LDAP", or the
+ * OAuth2 identity provider, such as "Google".
+ */
+export function formatGroupProvider(provider: string): string {
+  if (provider === "local") {
+    return "Phoenix";
+  }
+  if (provider === "ldap") {
+    return "LDAP";
+  }
+  if (provider.startsWith(OAUTH2_PROVIDER_PREFIX)) {
+    const idpName = provider.slice(OAUTH2_PROVIDER_PREFIX.length);
+    return `${idpName.charAt(0).toUpperCase()}${idpName.slice(1)}`;
+  }
+  return provider;
+}

@@ -178,7 +178,7 @@ async def test_create_access_policy_for_role_and_everyone(db: DbSessionFactory) 
 LIST_USER_GROUPS = """
 query {
   userGroups(first: 100) {
-    edges { node { id groupKey displayName provider memberCount } }
+    edges { node { id groupKey displayName provider memberCount accessPolicyCount } }
   }
 }
 """
@@ -215,6 +215,7 @@ async def test_create_access_policy_for_user_group(db: DbSessionFactory) -> None
                 "displayName": "ML team",
                 "provider": "local",
                 "memberCount": 2,
+                "accessPolicyCount": 0,
             },
             {
                 "id": str(GlobalID("UserGroup", str(empty_group.id))),
@@ -222,6 +223,7 @@ async def test_create_access_policy_for_user_group(db: DbSessionFactory) -> None
                 "displayName": None,
                 "provider": "ldap",
                 "memberCount": 0,
+                "accessPolicyCount": 0,
             },
         ]
         member_listed = await _execute(client, member_headers, LIST_USER_GROUPS)
@@ -250,6 +252,10 @@ async def test_create_access_policy_for_user_group(db: DbSessionFactory) -> None
             "memberCount": 2,
         }
         assert (await client.get("v1/projects/search", headers=member_headers)).status_code == 200
+        relisted = await _execute(client, admin_headers, LIST_USER_GROUPS)
+        assert [
+            edge["node"]["accessPolicyCount"] for edge in relisted["data"]["userGroups"]["edges"]
+        ] == [1, 0]
 
 
 async def test_create_access_policy_rejects_bad_references(db: DbSessionFactory) -> None:

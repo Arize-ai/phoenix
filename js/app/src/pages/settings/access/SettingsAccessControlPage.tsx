@@ -25,6 +25,7 @@ const tabPanelCSS = css`
 
 const ACCESS_CONTROL_TABS = [
   { id: "users", label: "Users" },
+  { id: "groups", label: "Groups" },
   { id: "policies", label: "Policies" },
 ] as const;
 
@@ -37,7 +38,7 @@ function isAccessControlTabId(
 }
 
 /**
- * Shell of the access control page: the Users and Policies tabs, each a
+ * Shell of the access control page: the Users, Groups and Policies tabs, each a
  * nested route under /settings/access.
  */
 export function SettingsAccessControlPage() {

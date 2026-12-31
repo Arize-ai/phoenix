@@ -1,6 +1,7 @@
 import {
   createEmptyAccessPolicyDraft,
   describeIncludedPermissions,
+  formatGroupProvider,
   getAccessVerb,
   getAccessVerbPhrase,
   listUsersMatchingSubject,
@@ -137,5 +138,13 @@ describe("getAccessVerbPhrase", () => {
     expect(getAccessVerbPhrase("view")).toBe("view");
     expect(getAccessVerbPhrase("edit")).toBe("edit");
     expect(getAccessVerbPhrase("manage")).toBe("manage access to");
+  });
+});
+
+describe("formatGroupProvider", () => {
+  it("names where a group's members come from", () => {
+    expect(formatGroupProvider("local")).toBe("Phoenix");
+    expect(formatGroupProvider("ldap")).toBe("LDAP");
+    expect(formatGroupProvider("oauth2:google")).toBe("Google");
   });
 });

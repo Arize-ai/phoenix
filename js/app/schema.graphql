@@ -7942,6 +7942,9 @@ type UserGroup implements Node {
 
   """How many users belong to the group."""
   memberCount: Int!
+
+  """How many access policies name the group as their subject."""
+  accessPolicyCount: Int!
 }
 
 """A connection to a list of items."""

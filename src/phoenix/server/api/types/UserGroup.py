@@ -50,6 +50,10 @@ class UserGroup(Node):
     async def member_count(self, info: Info[Context, None]) -> int:
         return await info.context.data_loaders.user_group_member_counts.load(self.id)
 
+    @strawberry.field(description="How many access policies name the group as their subject.")  # type: ignore[untyped-decorator]
+    async def access_policy_count(self, info: Info[Context, None]) -> int:
+        return await info.context.data_loaders.user_group_access_policy_counts.load(self.id)
+
 
 def to_gql_user_group(user_group: models.UserGroup) -> UserGroup:
     return UserGroup(id=user_group.id, db_record=user_group)
