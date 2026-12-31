@@ -1,5 +1,25 @@
 # Changelog
 
+## [23.6.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v23.5.0...arize-phoenix-v23.6.0) (2026-12-31)
+
+
+### Features
+
+* **settings:** show the instance's configuration at a glance on General ([#19276](https://github.com/Arize-ai/phoenix/issues/19276)) ([aa35818](https://github.com/Arize-ai/phoenix/commit/aa358188547e423dc060ecf3840da25d7b15fe13))
+
+
+### Bug Fixes
+
+* **deps:** update arize-phoenix-evals to 5.2.0 ([#19272](https://github.com/Arize-ai/phoenix/issues/19272)) ([0b45f88](https://github.com/Arize-ai/phoenix/commit/0b45f889e90a98069c006dac70debb2c624f4913))
+* **settings:** count API keys and policy projects on the server ([#19280](https://github.com/Arize-ai/phoenix/issues/19280)) ([72d0268](https://github.com/Arize-ai/phoenix/commit/72d0268f787b7fde3e3ee8fe23cdf6ed5b69fcd1))
+* **users:** load only the requested page of users ([#19278](https://github.com/Arize-ai/phoenix/issues/19278)) ([671976d](https://github.com/Arize-ai/phoenix/commit/671976df85a31bd21fb3c97b785a2b10fc8eb01a))
+
+
+### Documentation
+
+* correct uv version guidance to 0.13.x ([#19252](https://github.com/Arize-ai/phoenix/issues/19252)) ([19f6eea](https://github.com/Arize-ai/phoenix/commit/19f6eeaee2374eebe4234c470a8407fbb28ccb5a))
+* **skills:** weekly audit — 2026-12-30 ([#19302](https://github.com/Arize-ai/phoenix/issues/19302)) ([fc5ae09](https://github.com/Arize-ai/phoenix/commit/fc5ae09507142a1683ee2640781153675758d8e3))
+
 ## [23.5.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v23.4.0...arize-phoenix-v23.5.0) (2026-12-29)
 
 
