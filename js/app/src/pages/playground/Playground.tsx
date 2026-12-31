@@ -147,6 +147,7 @@ import {
 import { PlaygroundConfigButton } from "./PlaygroundConfigButton";
 import { PlaygroundCredentialsDropdown } from "./PlaygroundCredentialsDropdown";
 import { PlaygroundRunButton } from "./PlaygroundRunButton";
+import { PlaygroundSessionUsage } from "./PlaygroundSessionUsage";
 import { PlaygroundCompareMenu } from "./TaskMenu";
 import { useCancelPlaygroundRun } from "./useCancelPlaygroundRun";
 import { PlaygroundWorkspace } from "./workspace";
@@ -750,6 +751,7 @@ function PlaygroundContent() {
           >
             <PageHeader
               title="Playground"
+              subTitle={<PlaygroundSessionUsage />}
               extra={
                 <Flex direction="row" gap="size-100" alignItems="center">
                   {mode === "task" ? (

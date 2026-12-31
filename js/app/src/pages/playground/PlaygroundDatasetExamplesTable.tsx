@@ -959,6 +959,10 @@ export function PlaygroundDatasetExamplesTable({
     (state) => state.runPlaygroundInstances
   );
 
+  const recordSessionRunUsages = usePlaygroundContext(
+    (state) => state.recordSessionRunUsages
+  );
+
   const updateExampleData = usePlaygroundDatasetExamplesTableContext(
     (state) => state.updateExampleData
   );
@@ -999,6 +1003,25 @@ export function PlaygroundDatasetExamplesTable({
   const pendingExperimentRunAnnotations = useRef<ExperimentRunAnnotation[]>([]);
   const pendingExperimentRunCosts = useRef<ExperimentRunCost[]>([]);
 
+  const recordCostsInSession = useCallback(
+    (costs: ExperimentRunCost[]) => {
+      recordSessionRunUsages(
+        costs.flatMap(({ spanId, instanceId, cost, tokenCountTotal }) =>
+          spanId == null
+            ? []
+            : [
+                {
+                  spanId,
+                  instanceId,
+                  usage: { cost, tokenCount: tokenCountTotal },
+                },
+              ]
+        )
+      );
+    },
+    [recordSessionRunUsages]
+  );
+
   // Throttled to avoid re-rendering aggregate statistics with every eval chunk;
   // instead updates at most once per AGGREGATE_EXPERIMENT_METRICS_THROTTLE_MS for readability.
   const flushPendingExperimentMetrics = useMemo(
@@ -1017,12 +1040,13 @@ export function PlaygroundDatasetExamplesTable({
           pendingExperimentRunCosts.current = [];
           if (costs.length > 0) {
             addRunCosts(costs);
+            recordCostsInSession(costs);
           }
         },
         AGGREGATE_EXPERIMENT_METRICS_THROTTLE_MS,
         { leading: true, trailing: true }
       ),
-    [addRunAnnotations, addRunCosts]
+    [addRunAnnotations, addRunCosts, recordCostsInSession]
   );
   const handleExperimentRunAnnotation = useCallback(
     (annotation: ExperimentRunAnnotation) => {
@@ -1041,8 +1065,10 @@ export function PlaygroundDatasetExamplesTable({
   const resetPendingExperimentMetrics = useCallback(() => {
     flushPendingExperimentMetrics.cancel();
     pendingExperimentRunAnnotations.current = [];
+    // The column aggregates drop these, but the runs finished and were billed.
+    recordCostsInSession(pendingExperimentRunCosts.current);
     pendingExperimentRunCosts.current = [];
-  }, [flushPendingExperimentMetrics]);
+  }, [flushPendingExperimentMetrics, recordCostsInSession]);
 
   useEffect(() => {
     return () => {
