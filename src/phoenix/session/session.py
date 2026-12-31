@@ -52,6 +52,7 @@ from phoenix.services import AppService
 from phoenix.settings import Settings
 from phoenix.trace.fixtures import evaluations_to_precursors
 from phoenix.trace.trace_dataset import TraceDataset
+from phoenix.utilities import no_emojis_on_windows
 
 logger = logging.getLogger(__name__)
 
@@ -141,7 +142,10 @@ class Session(ABC):
                 "Please install it with: pip install ipython"
             ) from e
         url_to_view = urljoin(self.url, slug)
-        print(f"📺 Opening a view to the Phoenix app. The app is running at {self.url}")
+        print(
+            no_emojis_on_windows("📺 Opening a view to the Phoenix app. The app is running at"),
+            self.url,
+        )
         return IFrame(src=url_to_view, width="100%", height=height)
 
     @property
@@ -414,7 +418,7 @@ def launch_app(
             "will be removed in a future release. "
             f"Use the `{ENV_PHOENIX_PORT}` environment variable instead."
         )
-        print(warning_message)
+        print(no_emojis_on_windows(warning_message))
         warnings.warn(
             warning_message,
             DeprecationWarning,
@@ -425,7 +429,7 @@ def launch_app(
             "will be removed in a future release. "
             f"Use the `{ENV_PHOENIX_HOST}` environment variable instead."
         )
-        print(warning_message)
+        print(no_emojis_on_windows(warning_message))
         warnings.warn(
             warning_message,
             DeprecationWarning,
@@ -480,16 +484,25 @@ def launch_app(
         _session = None
         return None
 
-    print(f"🌍 To view the Phoenix app in your browser, visit {_session.url}")
+    print(no_emojis_on_windows("🌍 To view the Phoenix app in your browser, visit"), _session.url)
     if auth_enabled_for_host(_session.host):
         print(
-            "🔐 Authentication is enabled, so you must sign in to the app. Clients and trace "
-            "exporters need an API key (PHOENIX_API_KEY), or their requests are rejected. "
-            "To turn authentication off, set PHOENIX_ENABLE_AUTH=false."
+            no_emojis_on_windows(
+                "🔐 Authentication is enabled, so you must sign in to the app. Clients and trace "
+                "exporters need an API key (PHOENIX_API_KEY), or their requests are rejected. "
+                "To turn authentication off, set PHOENIX_ENABLE_AUTH=false."
+            )
         )
     if not use_temp_dir:
-        print(f"💽 Your data is being persisted to {get_printable_db_url(database_url)}")
-    print("📖 For more information on how to use Phoenix, check out https://arize.com/docs/phoenix")
+        print(
+            no_emojis_on_windows("💽 Your data is being persisted to"),
+            get_printable_db_url(database_url),
+        )
+    print(
+        no_emojis_on_windows(
+            "📖 For more information on how to use Phoenix, check out https://arize.com/docs/phoenix"
+        )
+    )
     return _session
 
 

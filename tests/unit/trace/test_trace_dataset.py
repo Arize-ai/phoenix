@@ -1,5 +1,7 @@
+import io
 import json
 import os
+from contextlib import redirect_stdout
 from datetime import datetime
 from pathlib import Path
 from secrets import token_hex
@@ -327,6 +329,37 @@ def test_trace_dataset_save_handles_documents_with_empty_metadata(
     assert read_ds.dataframe["attributes.retrieval.documents"].tolist() == [
         [{"document.id": "doc-1", "document.content": "hello"}]
     ]
+
+
+def test_trace_dataset_save_prints_to_a_windows_stdout_that_cannot_encode_emoji(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    directory = tmp_path / "données"
+    directory.mkdir()
+    traces_df = pd.DataFrame(
+        {
+            "name": ["llm"],
+            "span_kind": ["LLM"],
+            "parent_id": [None],
+            "start_time": [datetime.now()],
+            "end_time": [datetime.now()],
+            "status_code": ["OK"],
+            "status_message": [""],
+            "context.trace_id": ["trace-1"],
+            "context.span_id": ["span-1"],
+        }
+    )
+    ds = TraceDataset(traces_df)
+    # A Windows script whose output goes to a file or a pipe writes stdout as cp1252.
+    stdout = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    with monkeypatch.context() as windows, redirect_stdout(stdout):
+        windows.setattr("phoenix.utilities.sys.platform", "win32")
+        dataset_id = ds.save(directory)
+
+    stdout.seek(0)
+    printed = stdout.read()
+    assert f"Trace dataset saved to under ID: {dataset_id}" in printed
+    assert f"Trace dataset path: {directory}" in printed
 
 
 def test_trace_dataset_load_logs_warning_when_an_evaluation_cannot_be_loaded(
