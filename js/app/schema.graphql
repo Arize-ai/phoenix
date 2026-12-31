@@ -7943,6 +7943,9 @@ type UserGroup implements Node {
   """How many users belong to the group."""
   memberCount: Int!
 
+  """The group's members, in the order they were created."""
+  members(first: Int!, after: String): UserConnection!
+
   """How many access policies name the group as their subject."""
   accessPolicyCount: Int!
 }

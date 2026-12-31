@@ -178,7 +178,12 @@ async def test_create_access_policy_for_role_and_everyone(db: DbSessionFactory) 
 LIST_USER_GROUPS = """
 query {
   userGroups(first: 100) {
-    edges { node { id groupKey displayName provider memberCount accessPolicyCount } }
+    edges {
+      node {
+        id groupKey displayName provider memberCount accessPolicyCount
+        members(first: 1) { edges { node { id } } }
+      }
+    }
   }
 }
 """
@@ -216,6 +221,7 @@ async def test_create_access_policy_for_user_group(db: DbSessionFactory) -> None
                 "provider": "local",
                 "memberCount": 2,
                 "accessPolicyCount": 0,
+                "members": {"edges": [{"node": {"id": str(GlobalID("User", str(member.id)))}}]},
             },
             {
                 "id": str(GlobalID("UserGroup", str(empty_group.id))),
@@ -224,6 +230,7 @@ async def test_create_access_policy_for_user_group(db: DbSessionFactory) -> None
                 "provider": "ldap",
                 "memberCount": 0,
                 "accessPolicyCount": 0,
+                "members": {"edges": []},
             },
         ]
         member_listed = await _execute(client, member_headers, LIST_USER_GROUPS)

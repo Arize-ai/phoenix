@@ -1,11 +1,19 @@
 from typing import Optional
 
 import strawberry
-from strawberry.relay import Node, NodeID
+from strawberry import UNSET
+from strawberry.relay import Connection, Node, NodeID
 from strawberry.types import Info
 
 from phoenix.db import models
 from phoenix.server.api.context import Context
+from phoenix.server.api.extensions import RequireForwardPaginationExtension
+from phoenix.server.api.types.pagination import (
+    ConnectionArgs,
+    CursorString,
+    connection_from_list,
+)
+from phoenix.server.api.types.User import User
 
 
 @strawberry.type
@@ -49,6 +57,23 @@ class UserGroup(Node):
     @strawberry.field(description="How many users belong to the group.")  # type: ignore[untyped-decorator]
     async def member_count(self, info: Info[Context, None]) -> int:
         return await info.context.data_loaders.user_group_member_counts.load(self.id)
+
+    @strawberry.field(
+        description="The group's members, in the order they were created.",
+        extensions=[RequireForwardPaginationExtension()],
+    )  # type: ignore[untyped-decorator]
+    async def members(
+        self,
+        info: Info[Context, None],
+        first: int,
+        after: Optional[CursorString] = UNSET,
+    ) -> Connection[User]:
+        args = ConnectionArgs(
+            first=first,
+            after=after if isinstance(after, CursorString) else None,
+        )
+        member_ids = await info.context.data_loaders.user_group_member_ids.load(self.id)
+        return connection_from_list(data=[User(id=user_id) for user_id in member_ids], args=args)
 
     @strawberry.field(description="How many access policies name the group as their subject.")  # type: ignore[untyped-decorator]
     async def access_policy_count(self, info: Info[Context, None]) -> int:

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<1d6971ab08f03066761f569d11fe216c>>
+ * @generated SignedSource<<1b91896880aae8e3b16bce3a20c98c4e>>
  * @lightSyntaxTransform
  */
 
@@ -18,6 +18,15 @@ export type SettingsAccessGroupsPageQuery$data = {
         readonly groupKey: string;
         readonly id: string;
         readonly memberCount: number;
+        readonly members: {
+          readonly edges: ReadonlyArray<{
+            readonly node: {
+              readonly id: string;
+              readonly profilePictureUrl: string | null;
+              readonly username: string;
+            };
+          }>;
+        };
         readonly provider: string;
       };
     }>;
@@ -29,7 +38,14 @@ export type SettingsAccessGroupsPageQuery = {
 };
 
 const node: ConcreteRequest = (function(){
-var v0 = [
+var v0 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "id",
+  "storageKey": null
+},
+v1 = [
   {
     "alias": null,
     "args": [
@@ -60,13 +76,7 @@ var v0 = [
             "name": "node",
             "plural": false,
             "selections": [
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "id",
-                "storageKey": null
-              },
+              (v0/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -101,6 +111,60 @@ var v0 = [
                 "kind": "ScalarField",
                 "name": "accessPolicyCount",
                 "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": [
+                  {
+                    "kind": "Literal",
+                    "name": "first",
+                    "value": 5
+                  }
+                ],
+                "concreteType": "UserConnection",
+                "kind": "LinkedField",
+                "name": "members",
+                "plural": false,
+                "selections": [
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "UserEdge",
+                    "kind": "LinkedField",
+                    "name": "edges",
+                    "plural": true,
+                    "selections": [
+                      {
+                        "alias": null,
+                        "args": null,
+                        "concreteType": "User",
+                        "kind": "LinkedField",
+                        "name": "node",
+                        "plural": false,
+                        "selections": [
+                          (v0/*:: as any*/),
+                          {
+                            "alias": null,
+                            "args": null,
+                            "kind": "ScalarField",
+                            "name": "username",
+                            "storageKey": null
+                          },
+                          {
+                            "alias": null,
+                            "args": null,
+                            "kind": "ScalarField",
+                            "name": "profilePictureUrl",
+                            "storageKey": null
+                          }
+                        ],
+                        "storageKey": null
+                      }
+                    ],
+                    "storageKey": null
+                  }
+                ],
+                "storageKey": "members(first:5)"
               }
             ],
             "storageKey": null
@@ -118,7 +182,7 @@ return {
     "kind": "Fragment",
     "metadata": null,
     "name": "SettingsAccessGroupsPageQuery",
-    "selections": (v0/*:: as any*/),
+    "selections": (v1/*:: as any*/),
     "type": "Query",
     "abstractKey": null
   },
@@ -127,19 +191,19 @@ return {
     "argumentDefinitions": [],
     "kind": "Operation",
     "name": "SettingsAccessGroupsPageQuery",
-    "selections": (v0/*:: as any*/)
+    "selections": (v1/*:: as any*/)
   },
   "params": {
-    "cacheID": "084468c645c0673b7b5bd66e770ead85",
+    "cacheID": "760c0c3b284dbbf0c9cf6d1b23695f9e",
     "id": null,
     "metadata": {},
     "name": "SettingsAccessGroupsPageQuery",
     "operationKind": "query",
-    "text": "query SettingsAccessGroupsPageQuery {\n  userGroups(first: 1000) {\n    edges {\n      node {\n        id\n        groupKey\n        displayName\n        provider\n        memberCount\n        accessPolicyCount\n      }\n    }\n  }\n}\n"
+    "text": "query SettingsAccessGroupsPageQuery {\n  userGroups(first: 1000) {\n    edges {\n      node {\n        id\n        groupKey\n        displayName\n        provider\n        memberCount\n        accessPolicyCount\n        members(first: 5) {\n          edges {\n            node {\n              id\n              username\n              profilePictureUrl\n            }\n          }\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "24f3d3315eb9285e08d131369cb00c44";
+(node as any).hash = "20391288c3e0085a4746492d85629a33";
 
 export default node;

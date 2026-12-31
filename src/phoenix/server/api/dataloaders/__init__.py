@@ -142,6 +142,7 @@ from .trace_span_counts_by_kind import TraceSpanCountsByKindDataLoader
 from .user_credential_counts import UserCredentialCountsDataLoader
 from .user_group_access_policy_counts import UserGroupAccessPolicyCountsDataLoader
 from .user_group_member_counts import UserGroupMemberCountsDataLoader
+from .user_group_member_ids import UserGroupMemberIdsDataLoader
 from .user_ids import UserIdsDataLoader
 from .user_roles import UserRolesDataLoader
 from .users import UsersDataLoader
@@ -364,6 +365,7 @@ class DataLoaders:
     user_group_fields: TableFieldsDataLoader
     user_group_access_policy_counts: UserGroupAccessPolicyCountsDataLoader
     user_group_member_counts: UserGroupMemberCountsDataLoader
+    user_group_member_ids: UserGroupMemberIdsDataLoader
     users: UsersDataLoader
 
 
@@ -599,5 +601,6 @@ def build_data_loaders(
         user_group_fields=TableFieldsDataLoader(db, models.UserGroup),
         user_group_access_policy_counts=UserGroupAccessPolicyCountsDataLoader(db),
         user_group_member_counts=UserGroupMemberCountsDataLoader(db),
+        user_group_member_ids=UserGroupMemberIdsDataLoader(db),
         user_roles=UserRolesDataLoader(db),
     )

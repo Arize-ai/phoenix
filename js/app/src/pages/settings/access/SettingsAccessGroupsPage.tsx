@@ -10,12 +10,88 @@ import {
   appTableFeatures,
   type ColumnDef,
 } from "@phoenix/components/table/tableFeatures";
+import { UserPicture } from "@phoenix/components/user/UserPicture";
 
 import type { SettingsAccessGroupsPageQuery } from "./__generated__/SettingsAccessGroupsPageQuery.graphql";
 import { accessSentencePartsCSS, SubjectChip } from "./AccessPolicySentence";
 import { formatCount, formatGroupProvider } from "./accessPolicyUtils";
 
 const GROUP_ROW_HEIGHT = 55;
+
+const MEMBER_AVATAR_SIZE = 22;
+
+const memberStackCSS = css`
+  display: inline-flex;
+  align-items: center;
+
+  .member-stack__avatar {
+    display: inline-flex;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--global-background-color-default);
+  }
+
+  .member-stack__avatar + .member-stack__avatar {
+    margin-left: -6px;
+  }
+
+  .member-stack__more {
+    margin-left: var(--global-dimension-size-75);
+    font-size: var(--global-font-size-xs);
+    color: var(--global-text-color-700);
+    font-variant-numeric: tabular-nums;
+  }
+`;
+
+type GroupMember = {
+  id: string;
+  username: string;
+  profilePictureUrl: string | null;
+};
+
+function MemberStack({
+  members,
+  memberCount,
+}: {
+  members: readonly GroupMember[];
+  memberCount: number;
+}) {
+  if (memberCount === 0) {
+    return (
+      <Text size="S" color="text-500">
+        No members
+      </Text>
+    );
+  }
+  const numHiddenMembers = memberCount - members.length;
+  return (
+    <span
+      css={memberStackCSS}
+      role="group"
+      aria-label={formatCount({
+        count: memberCount,
+        singular: "member",
+        plural: "members",
+      })}
+    >
+      {members.map((member) => (
+        <span
+          key={member.id}
+          className="member-stack__avatar"
+          title={member.username}
+        >
+          <UserPicture
+            name={member.username}
+            profilePictureUrl={member.profilePictureUrl}
+            size={MEMBER_AVATAR_SIZE}
+          />
+        </span>
+      ))}
+      {numHiddenMembers > 0 && (
+        <span className="member-stack__more">{`+${numHiddenMembers}`}</span>
+      )}
+    </span>
+  );
+}
 
 const groupRowCSS = css`
   height: ${GROUP_ROW_HEIGHT}px;
@@ -26,6 +102,7 @@ type UserGroupRow = {
   displayName: string;
   provider: string;
   memberCount: number;
+  members: GroupMember[];
   accessPolicyCount: number;
 };
 
@@ -42,6 +119,15 @@ export function SettingsAccessGroupsPage() {
               provider
               memberCount
               accessPolicyCount
+              members(first: 5) {
+                edges {
+                  node {
+                    id
+                    username
+                    profilePictureUrl
+                  }
+                }
+              }
             }
           }
         }
@@ -57,6 +143,11 @@ export function SettingsAccessGroupsPage() {
         displayName: node.displayName ?? node.groupKey,
         provider: node.provider,
         memberCount: node.memberCount,
+        members: node.members.edges.map(({ node: member }) => ({
+          id: member.id,
+          username: member.username,
+          profilePictureUrl: member.profilePictureUrl ?? null,
+        })),
         accessPolicyCount: node.accessPolicyCount,
       })),
     [data.userGroups]
@@ -85,13 +176,10 @@ export function SettingsAccessGroupsPage() {
         header: "Members",
         id: "members",
         cell: ({ row }) => (
-          <Text size="S">
-            {formatCount({
-              count: row.original.memberCount,
-              singular: "user",
-              plural: "users",
-            })}
-          </Text>
+          <MemberStack
+            members={row.original.members}
+            memberCount={row.original.memberCount}
+          />
         ),
       },
       {
