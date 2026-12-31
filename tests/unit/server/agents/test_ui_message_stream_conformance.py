@@ -23,6 +23,9 @@ UNSUPPORTED_BY_PYDANTIC_AI = {
     "processUIMessageStream > file parts with providerMetadata": (
         "pydantic-ai FileChunk does not model providerMetadata"
     ),
+    "processUIMessageStream > preserves the original filename on a streamed file": (
+        "pydantic-ai FileChunk does not model filename"
+    ),
     (
         "processUIMessageStream > provider-executed static tools > "
         "should preserve separate call and result provider metadata for static tools"
@@ -161,7 +164,7 @@ def test_unsupported_case_list_is_explicit_and_current() -> None:
     fixture_names = {fixture["name"] for fixture in _FIXTURES}
     unsupported_names = set(UNSUPPORTED_BY_PYDANTIC_AI) | set(UNSUPPORTED_APPROVAL_CHUNKS)
 
-    assert len(UNSUPPORTED_BY_PYDANTIC_AI) == 13
+    assert len(UNSUPPORTED_BY_PYDANTIC_AI) == 14
     assert len(UNSUPPORTED_APPROVAL_CHUNKS) == 6
     assert unsupported_names <= fixture_names
 

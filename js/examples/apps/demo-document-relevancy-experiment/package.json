@@ -8,12 +8,12 @@
     "start": "tsx experiment.ts"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^4.0.136",
+    "@ai-sdk/openai": "^4.0.144",
     "@arizeai/openinference-instrumentation-openai": "^4.7.3",
     "@arizeai/phoenix-client": "workspace:*",
     "@arizeai/phoenix-evals": "workspace:*",
     "dotenv": "^17.4.2",
-    "openai": "^7.74.1"
+    "openai": "^7.82.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
