@@ -18,20 +18,23 @@ import { formatCount, formatGroupProvider } from "./accessPolicyUtils";
 
 const GROUP_ROW_HEIGHT = 55;
 
-const MEMBER_AVATAR_SIZE = 22;
+const MEMBER_AVATAR_SIZE = 20;
 
 const memberStackCSS = css`
   display: inline-flex;
   align-items: center;
 
+  /* Avatars are translucent, so a solid backing keeps the one underneath
+     from showing through where they overlap. */
   .member-stack__avatar {
     display: inline-flex;
     border-radius: 50%;
+    background-color: var(--global-background-color-default);
     box-shadow: 0 0 0 2px var(--global-background-color-default);
   }
 
   .member-stack__avatar + .member-stack__avatar {
-    margin-left: -6px;
+    margin-left: -4px;
   }
 
   .member-stack__more {
