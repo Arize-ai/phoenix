@@ -1,10 +1,22 @@
 import random
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 import pytest
 
-from phoenix.trace.attributes import get_attribute_value, load_json_strings, unflatten
+from phoenix.trace.attributes import flatten, get_attribute_value, load_json_strings, unflatten
+
+
+def test_flatten_preserves_strings_without_iterating_over_characters() -> None:
+    class ScalarString(str):
+        def __iter__(self) -> Iterator[str]:
+            raise AssertionError("Flattening a string should not visit its characters")
+
+    attributes = {"messages": [{"content": ScalarString("hello")}], "tags": ["a", "b"]}
+    assert dict(flatten(attributes, recurse_on_sequence=True)) == {
+        "messages.0.content": "hello",
+        "tags": ["a", "b"],
+    }
 
 
 @pytest.mark.parametrize(
