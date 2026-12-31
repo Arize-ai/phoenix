@@ -206,7 +206,7 @@ wheels = [
 
 [[package]]
 name = "arize-phoenix-otel"
-version = "0.17.5"
+version = "0.17.6"
 source = { editable = "../../../../packages/phoenix-otel" }
 dependencies = [
     { name = "openinference-instrumentation" },
