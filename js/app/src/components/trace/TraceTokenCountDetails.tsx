@@ -1,11 +1,49 @@
 import { useMemo } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 
-import type { TraceTokenCountDetailsQuery } from "./__generated__/TraceTokenCountDetailsQuery.graphql";
+import type {
+  TraceTokenCountDetailsQuery,
+  TraceTokenCountDetailsQuery$data,
+} from "./__generated__/TraceTokenCountDetailsQuery.graphql";
 import {
   getTokenCountDetailsFromCostDetails,
   TokenCountDetails,
+  type TokenCountDetailsProps,
 } from "./TokenCountDetails";
+
+type TraceNode = Extract<
+  TraceTokenCountDetailsQuery$data["node"],
+  { __typename: "Trace" }
+>;
+
+/**
+ * Token totals and per-token-type details for a trace, both read from the
+ * root span's cumulative counts so that the headline and the breakdown share
+ * one scope. The trace's own `costDetailSummaryEntries` skip a wrapping LLM
+ * span that an LLM child repeats, so mixing them with the cumulative totals
+ * would attribute the skipped tokens to plain input.
+ */
+export function getTraceTokenCountDetails(
+  node: TraceNode
+): TokenCountDetailsProps {
+  const { rootSpan } = node;
+  if (rootSpan == null) {
+    return { total: null, prompt: null, completion: null };
+  }
+  const prompt = rootSpan.cumulativeTokenCountPrompt ?? 0;
+  const completion = rootSpan.cumulativeTokenCountCompletion ?? 0;
+  const { promptDetails, completionDetails } =
+    getTokenCountDetailsFromCostDetails(
+      rootSpan.cumulativeCostDetailSummaryEntries
+    );
+  return {
+    total: prompt + completion,
+    prompt,
+    completion,
+    promptDetails,
+    completionDetails,
+  };
+}
 
 export function TraceTokenCountDetails(props: { traceNodeId: string }) {
   const data = useLazyLoadQuery<TraceTokenCountDetailsQuery>(
@@ -17,12 +55,12 @@ export function TraceTokenCountDetails(props: { traceNodeId: string }) {
             rootSpan {
               cumulativeTokenCountPrompt
               cumulativeTokenCountCompletion
-            }
-            costDetailSummaryEntries {
-              tokenType
-              isPrompt
-              value {
-                tokens
+              cumulativeCostDetailSummaryEntries {
+                tokenType
+                isPrompt
+                value {
+                  tokens
+                }
               }
             }
           }
@@ -34,20 +72,7 @@ export function TraceTokenCountDetails(props: { traceNodeId: string }) {
 
   const tokenData = useMemo(() => {
     if (data.node.__typename === "Trace") {
-      const tracePrompt = data.node.rootSpan?.cumulativeTokenCountPrompt ?? 0;
-      const traceCompletion =
-        data.node.rootSpan?.cumulativeTokenCountCompletion ?? 0;
-
-      const { promptDetails, completionDetails } =
-        getTokenCountDetailsFromCostDetails(data.node.costDetailSummaryEntries);
-
-      return {
-        total: tracePrompt + traceCompletion,
-        prompt: tracePrompt,
-        completion: traceCompletion,
-        promptDetails,
-        completionDetails,
-      };
+      return getTraceTokenCountDetails(data.node);
     }
 
     return {

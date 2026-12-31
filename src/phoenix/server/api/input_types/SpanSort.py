@@ -3,14 +3,14 @@ from enum import Enum, auto
 from typing import Any, Optional
 
 import strawberry
-from sqlalchemy import and_, desc, func, nulls_last, select
+from sqlalchemy import and_, case, desc, func, nulls_last, select
 from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.sql.expression import Select
 from strawberry import UNSET
 from typing_extensions import assert_never
 
 from phoenix.db import models
-from phoenix.db.helpers import truncate_name
+from phoenix.db.helpers import is_wrapping_llm_span, truncate_name
 from phoenix.server.api.types.pagination import CursorSortColumnDataType
 from phoenix.server.api.types.SortDir import SortDir
 
@@ -97,12 +97,17 @@ class SpanColumn(Enum):
                 onclause=models.SpanCost.span_rowid == models.Span.id,
             ), models.SpanCost
         if self is SpanColumn.cumulativeTokenCostTotal:
+            # Same sum as the trace costSummary, so the Traces table sorts by the
+            # cost it shows (#17856).
             trace_costs = (
                 select(
-                    func.sum(models.SpanCost.total_cost).label("cumulative_total_cost"),
+                    func.sum(
+                        case((~is_wrapping_llm_span(), models.SpanCost.total_cost), else_=0)
+                    ).label("cumulative_total_cost"),
                     models.SpanCost.trace_rowid,
                 )
                 .select_from(models.SpanCost)
+                .join(models.Span, models.Span.id == models.SpanCost.span_rowid)
                 .group_by(models.SpanCost.trace_rowid)
                 .subquery()
             )

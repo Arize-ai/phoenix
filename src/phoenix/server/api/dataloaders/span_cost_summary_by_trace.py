@@ -6,6 +6,7 @@ from strawberry.dataloader import DataLoader
 from typing_extensions import TypeAlias
 
 from phoenix.db import models
+from phoenix.db.helpers import is_wrapping_llm_span
 from phoenix.server.api.dataloaders.types import CostBreakdown, SpanCostSummary
 from phoenix.server.types import DbSessionFactory
 
@@ -31,7 +32,10 @@ class SpanCostSummaryByTraceDataLoader(DataLoader[Key, Result]):
                 coalesce(func.sum(models.SpanCost.completion_tokens), 0).label("completion_tokens"),
                 coalesce(func.sum(models.SpanCost.total_tokens), 0).label("total_tokens"),
             )
+            .join(models.Span, models.Span.id == models.SpanCost.span_rowid)
             .where(pk.in_(keys))
+            # A wrapping LLM span repeats its LLM child's cost (#17856).
+            .where(~is_wrapping_llm_span())
             .group_by(pk)
         )
         results: defaultdict[Key, Result] = defaultdict(SpanCostSummary)
