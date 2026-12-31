@@ -16,6 +16,7 @@ updates:
       - "/examples/docs/cleanlab/python"
       - "/examples/docs/crewai/python"
       - "/examples/docs/guardrails-ai/python"
+      - "/examples/docs/importing-atif-trajectories/python"
       - "/examples/docs/openlit/python"
       - "/examples/docs/prompt-flow/python"
       - "/examples/docs/semantic-kernel/python"

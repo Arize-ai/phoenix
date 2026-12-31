@@ -27,6 +27,8 @@ _CONTINUATION_INDEX_KEY = "_phoenix_continuation_index"
 _CONTINUATION_OF_KEY = "_phoenix_continuation_of"
 _LLM_LATENCY_MS_KEY = "_phoenix_llm_latency_ms"
 _LLM_LATENCY_SOURCE_KEY = "_phoenix_llm_latency_source"
+_TOOL_ERROR_KEY = "_phoenix_tool_error"
+"""On a tool call: the error message of a call that failed, which marks its span ERROR."""
 
 _SpanContext = tuple[str, str]
 """``(parent_span_id, trace_id)`` for a child trajectory's parent."""
@@ -750,10 +752,12 @@ def _io_attributes(
 def _producer_token_count(metrics: Mapping[str, Any], *paths: str) -> Optional[int]:
     """Return the first token count found under ``metrics.extra`` at the dotted paths.
 
-    ATIF has no fields for cache-write or reasoning tokens, so producers put
+    ATIF v1 has no fields for cache-write or reasoning tokens, so producers put
     them in ``extra`` under their own names: Claude Code writes
     ``cache_creation_input_tokens`` and ``output_tokens_details.thinking_tokens``;
     Codex writes ``cache_write_input_tokens`` and ``reasoning_output_tokens``.
+    Trajectories read from ATIF v2 use its ``cache_write_tokens`` and
+    ``reasoning_tokens``.
     """
     extra = metrics.get("extra")
     if not isinstance(extra, Mapping):
@@ -787,12 +791,15 @@ def _build_llm_attributes(step: Mapping[str, Any], agent: Mapping[str, Any]) -> 
     if metrics.get("cached_tokens") is not None:
         attrs["llm.token_count.prompt_details.cache_read"] = metrics["cached_tokens"]
     cache_write = _producer_token_count(
-        metrics, "cache_creation_input_tokens", "cache_write_input_tokens"
+        metrics, "cache_creation_input_tokens", "cache_write_input_tokens", "cache_write_tokens"
     )
     if cache_write is not None:
         attrs["llm.token_count.prompt_details.cache_write"] = cache_write
     reasoning = _producer_token_count(
-        metrics, "reasoning_output_tokens", "output_tokens_details.thinking_tokens"
+        metrics,
+        "reasoning_output_tokens",
+        "output_tokens_details.thinking_tokens",
+        "reasoning_tokens",
     )
     if reasoning is not None:
         attrs["llm.token_count.completion_details.reasoning"] = reasoning
@@ -964,6 +971,7 @@ class _Document:
         start: datetime,
         end: datetime,
         attributes: Mapping[str, Any],
+        error_message: Optional[str] = None,
     ) -> v1.Span:
         span_attributes: Dict[str, Any] = {
             "openinference.span.kind": kind,
@@ -977,9 +985,11 @@ class _Document:
             "span_kind": kind,
             "start_time": _format_timestamp(start),
             "end_time": _format_timestamp(end),
-            "status_code": "OK",
+            "status_code": "OK" if error_message is None else "ERROR",
             "attributes": span_attributes,
         }
+        if error_message is not None:
+            span["status_message"] = error_message
         if parent_id is not None:
             span["parent_id"] = parent_id
         return span
@@ -1182,6 +1192,7 @@ def _tool_span(
     )
     _update_metadata(attrs, metadata)
     event_time = doc.timings[step_index][1]
+    error = tool_call.get(_TOOL_ERROR_KEY)
     return doc.span(
         name=str(attrs["tool.name"]),
         span_id=_tool_span_id(doc.ids.span_seed, step_id, call_id),
@@ -1190,6 +1201,7 @@ def _tool_span(
         start=event_time,
         end=event_time,
         attributes=attrs,
+        error_message=str(error) if error else None,
     )
 
 

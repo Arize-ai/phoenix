@@ -223,12 +223,14 @@ def trial_result(
     trial_name: str = "task-a__1",
     error: Any = None,
     steps: list[Any] | None = None,
+    trials_dir: Path | None = None,
 ) -> TrialResult:
     now = datetime.now(timezone.utc)
     return cast(
         TrialResult,
         SimpleNamespace(
             id="trial-id",
+            config=SimpleNamespace(trials_dir=trials_dir),
             trial_name=trial_name,
             trial_uri="file:///trial",
             task_name="task-a",
@@ -607,6 +609,46 @@ class TestRecordExperimentRun:
             trial_result=result,
             expected_output=None,
         )
+
+    @pytest.mark.parametrize(
+        ("trajectory_filename", "reusable"),
+        [("trajectory.atif.jsonl", True), ("trajectory.json", False)],
+    )
+    def test_answerless_untraced_run_is_reused_only_for_a_v2_trajectory(
+        self, tmp_path: Path, trajectory_filename: str, reusable: bool
+    ) -> None:
+        agent_dir = tmp_path / "task-a__1" / "agent"
+        agent_dir.mkdir(parents=True)
+        (agent_dir / trajectory_filename).write_text("")
+        result = trial_result(trials_dir=tmp_path)
+        existing_run = {"id": "run-existing", "output": {}}
+        answer = {"messages": [{"role": "assistant", "content": "Done"}]}
+
+        if reusable:
+            assert PhoenixRecorder.can_reuse_run(
+                cast(Any, existing_run), trial_result=result, expected_output=answer
+            )
+        else:
+            with pytest.raises(HarborPluginError, match="output does not match"):
+                PhoenixRecorder.can_reuse_run(
+                    cast(Any, existing_run), trial_result=result, expected_output=answer
+                )
+
+    def test_conflicting_answer_is_rejected_for_a_v2_trajectory(self, tmp_path: Path) -> None:
+        agent_dir = tmp_path / "task-a__1" / "agent"
+        agent_dir.mkdir(parents=True)
+        (agent_dir / "trajectory.atif.jsonl").write_text("")
+        existing_run = {
+            "id": "run-existing",
+            "output": {"messages": [{"role": "assistant", "content": "Other"}]},
+        }
+
+        with pytest.raises(HarborPluginError, match="output does not match"):
+            PhoenixRecorder.can_reuse_run(
+                cast(Any, existing_run),
+                trial_result=trial_result(trials_dir=tmp_path),
+                expected_output={"messages": [{"role": "assistant", "content": "Done"}]},
+            )
 
     async def test_records_the_planned_repetition_without_rewards(self) -> None:
         experiments = FakeExperiments()
