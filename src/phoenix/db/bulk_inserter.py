@@ -189,8 +189,9 @@ class BulkInserter:
         :param span_retry_max_delay_sec: The maximum delay between span batch replays.
         :param span_retry_allowance: The number of replays after a deadlock, serialization
         failure, or connection lost mid-batch, any of which the batch itself may cause.
-        Failures to connect precede all writes, so they are retried without limit and
-        hold the batch until the database is reachable.
+        Failures to connect, including a SQLite write lock at BEGIN, precede all writes,
+        so they are retried without limit and hold the batch until the database is
+        reachable.
         :param shutdown_drain_sec: How long shutdown keeps writing queued spans and
         operations before cancelling and dropping what remains.
         """
@@ -458,8 +459,8 @@ class BulkInserter:
                 else:
                     # Connection failures never exhaust into the ERROR branch, so warn here.
                     logger.warning(
-                        "Database connection failed during span ingestion; retaining "
-                        "%s spans for retry %s in %.2fs: error_type=%s sqlstate=%s "
+                        "Database connection or write lock failed during span ingestion; "
+                        "retaining %s spans for retry %s in %.2fs: error_type=%s sqlstate=%s "
                         "phase=%s locations=%s",
                         len(self._span_batch),
                         self._span_retry_attempts,

@@ -1193,7 +1193,10 @@ async def test_nested_suppressed_query_does_not_corrupt_enclosing_sql_span(
             for span in exporter.get_finished_spans()
             if span.kind is SpanKind.CLIENT
             and span.attributes
-            and span.attributes.get("db.query.text") != "BEGIN"
+            and not str(span.attributes.get("db.query.text", ""))
+            .upper()
+            .lstrip()
+            .startswith("BEGIN")
         ]
         assert len(sql_spans) == 1
         assert sql_spans[0].attributes is not None
