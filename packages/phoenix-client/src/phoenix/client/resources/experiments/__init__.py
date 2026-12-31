@@ -934,8 +934,7 @@ class Experiments:
                 sample_size = 1
             else:
                 sample_size = min(len(examples_list), dry_run if dry_run > 1 else 1)
-            random.seed(42)  # Set seed for reproducible sampling
-            sampled_examples = random.sample(examples_list, sample_size)
+            sampled_examples = random.Random(42).sample(examples_list, sample_size)
             example_ids = [ex["id"] for ex in sampled_examples]
             print(
                 f"{_emoji_guard('🌵️ ')}This is a dry-run for these example IDs:\n"
@@ -2791,8 +2790,7 @@ class AsyncExperiments:
                 sample_size = 1
             else:
                 sample_size = min(len(examples_list), dry_run if dry_run > 1 else 1)
-            random.seed(42)  # Set seed for reproducible sampling
-            sampled_examples = random.sample(examples_list, sample_size)
+            sampled_examples = random.Random(42).sample(examples_list, sample_size)
             example_ids = [ex["id"] for ex in sampled_examples]
             print(
                 f"{_emoji_guard('🌵️ ')}This is a dry-run for these example IDs:\n"
