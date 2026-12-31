@@ -9745,3 +9745,72 @@ class TestEvaluatorComparison:
         assert response.data["evaluatorA"]["distribution"]["evaluatedCount"] == 6
         assert response.data["evaluatorB"]["distribution"]["evaluatedCount"] == 1
         assert response.data["evaluatorB"]["distribution"]["meanScore"] == pytest.approx(0.7)
+
+
+async def test_traces_table_lists_a_trace_with_a_large_root_span_input_value(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    """A root span with a ~1.5 MB ``input.value`` must not hide its trace.
+
+    The traces table lists root spans and asks only for ``input { value: truncatedValue }``,
+    so the trace row must still be returned and the preview must stay at 100 characters
+    rather than the megabyte-scale payload reaching the browser.
+    """
+    large_value = "a" * 1_500_000
+    start_time = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(
+            session,
+            project,
+            start_time=start_time,
+            end_time=start_time + timedelta(seconds=5),
+        )
+        await _add_span(
+            session,
+            trace=trace,
+            attributes={"input": {"value": large_value, "mime_type": "text/plain"}},
+            start_time=start_time,
+            end_time=start_time + timedelta(seconds=5),
+        )
+        project_gid = str(GlobalID(type_name="Project", node_id=str(project.id)))
+
+    query = """
+        query ($projectId: ID!, $timeRange: TimeRange) {
+            node(id: $projectId) {
+                ... on Project {
+                    rootSpans: spans(
+                        first: 30
+                        sort: {col: startTime, dir: desc}
+                        filterCondition: "parent_span is None"
+                        timeRange: $timeRange
+                    ) {
+                        edges {
+                            rootSpan: node {
+                                input { value: truncatedValue }
+                            }
+                        }
+                        pageInfo { hasNextPage }
+                    }
+                }
+            }
+        }
+    """
+    response = await gql_client.execute(
+        query=query,
+        variables={
+            "projectId": project_gid,
+            "timeRange": {
+                "start": (start_time - timedelta(days=1)).isoformat(),
+                "end": (start_time + timedelta(days=1)).isoformat(),
+            },
+        },
+    )
+    assert not response.errors
+    assert (data := response.data) is not None
+    edges = data["node"]["rootSpans"]["edges"]
+    assert len(edges) == 1
+    preview = edges[0]["rootSpan"]["input"]["value"]
+    assert preview == "a" * 97 + "..."
+    assert len(preview) == 100
