@@ -281,18 +281,19 @@ def create_evaluator(
         elif isinstance(obj, Evaluator):
             return obj
 
-        nonlocal name
-        if not name:
-            name = get_func_name(obj)
-        assert name is not None
+        evaluator_name = name or get_func_name(obj)
 
         wrapped_signature = inspect.signature(obj)
         validate_evaluator_signature(wrapped_signature)
 
         if inspect.iscoroutinefunction(obj):
-            return _wrap_coroutine_evaluation_function(name, kind, wrapped_signature, scorer)(obj)
+            return _wrap_coroutine_evaluation_function(
+                evaluator_name, kind, wrapped_signature, scorer
+            )(obj)
         else:
-            return _wrap_sync_evaluation_function(name, kind, wrapped_signature, scorer)(obj)
+            return _wrap_sync_evaluation_function(evaluator_name, kind, wrapped_signature, scorer)(
+                obj
+            )
 
     return wrapper
 
