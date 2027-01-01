@@ -225,18 +225,21 @@ def load_json_strings(key_values: Iterable[tuple[str, Any]]) -> Iterator[tuple[s
 def _partition_with_prefix_exclusion(
     key: str,
     separator: str = ".",
-    prefix_exclusions: Sequence[str] = (),
+    prefix_exclusions: frozenset[str] = frozenset(),
 ) -> tuple[str, str, str]:
     """
     Partition `key` by `separator`, but exclude prefixes in `prefix_exclusions`,
-    which is usually the list of semantic conventions. `prefix_exclusions` should
-    be sorted by length from the longest to the shortest
+    which is usually the set of semantic conventions. The longest excluded prefix
+    that is the whole key or is followed by `separator` wins.
     """
-    for prefix in prefix_exclusions:
-        if key.startswith(prefix) and (
-            len(key) == len(prefix) or key[len(prefix) :].startswith(separator)
-        ):
-            return prefix, separator, key[len(prefix) + len(separator) :]
+    if prefix_exclusions:
+        end = len(key)
+        while end >= 0:
+            if key[:end] in prefix_exclusions:
+                return key[:end], separator, key[end + len(separator) :]
+            # Next candidate: the last separator that starts before `end`. Separators can overlap
+            # (e.g. "$$" in "a$$$b"); the empty prefix is the last candidate, even for "".
+            end = key.rfind(separator, 0, end + len(separator) - 1) if end else -1
     return key.partition(separator)
 
 
@@ -288,6 +291,7 @@ def _build_trie(
     as indices.
     """
     trie = _Trie()
+    prefix_exclusion_set = frozenset(prefix_exclusions)
     for key, value in key_value_pairs:
         if value is None:
             continue
@@ -296,7 +300,7 @@ def _build_trie(
             prefix, _, suffix = _partition_with_prefix_exclusion(
                 key,
                 separator,
-                prefix_exclusions,
+                prefix_exclusion_set,
             )
             # Strip whitespace from key segments for cleaner attribute keys
             prefix = prefix.strip()
