@@ -2386,6 +2386,7 @@ _COMMON_RESOURCE_ENDPOINTS = (
     (200, "GET", "v1/annotation_configs"),
     (404, "GET", "v1/annotation_configs/fake-id-{}"),
     # Project annotation config assignments (project-scoped)
+    (404, "GET", "v1/projects/fake-id-{}/cost"),
     (404, "GET", "v1/projects/fake-id-{}/annotation_configs"),
     # Spans (project-scoped)
     (404, "GET", "v1/projects/fake-id-{}/spans"),

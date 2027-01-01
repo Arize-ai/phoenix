@@ -5,8 +5,22 @@ import string
 from secrets import token_hex
 
 import pytest
+from openinference.semconv.trace import SpanAttributes
+from opentelemetry.sdk.trace.export import SpanExportResult
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import format_span_id
 
-from .._helpers import _AppInfo, _await_or_return
+from .._helpers import (
+    _admin_auth,
+    _admin_bearer,
+    _AppInfo,
+    _await_or_return,
+    _get,
+    _get_existing_spans,
+    _grpc_span_exporter,
+    _httpx_client,
+    _start_span,
+)
 
 
 class TestClientForProjectsAPI:
@@ -168,3 +182,98 @@ class TestClientForProjectsAPI:
                     project_id=another_project["id"],
                 )
             )
+
+
+async def test_get_project_cost(_app: _AppInfo) -> None:
+    prefix = f"cost-{token_hex(8)}"
+    priced_project = f"{prefix}-priced"
+    empty_project = f"{prefix}-empty"
+    other_project = f"{prefix}-other"
+    exporter = InMemorySpanExporter()
+    for project_name, token_count in (
+        (priced_project, 100),
+        (priced_project, 200),
+        (other_project, 900),
+    ):
+        _start_span(
+            exporter=exporter,
+            project_name=project_name,
+            attributes={
+                SpanAttributes.OPENINFERENCE_SPAN_KIND: "LLM",
+                SpanAttributes.LLM_MODEL_NAME: "gpt-4o",
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT: token_count,
+                SpanAttributes.LLM_TOKEN_COUNT_COMPLETION: token_count,
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_READ: token_count // 5,
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_AUDIO: token_count // 10,
+                SpanAttributes.LLM_TOKEN_COUNT_COMPLETION_DETAILS_AUDIO: token_count // 10,
+            },
+        ).end()
+    spans = exporter.get_finished_spans()
+    span_ids = set()
+    for span in spans:
+        assert (context := span.get_span_context())
+        span_ids.add(format_span_id(context.span_id))
+    span_exporter = _grpc_span_exporter(
+        _app, headers={"authorization": f"Bearer {_admin_bearer(_app)}"}
+    )
+    try:
+        assert span_exporter.export(spans) is SpanExportResult.SUCCESS
+    finally:
+        span_exporter.shutdown()
+    await _get(
+        lambda: True if len(_get_existing_spans(_app, span_ids)) == len(spans) else None,
+        error_msg="Project spans were not ingested",
+    )
+
+    with _httpx_client(_app, auth=_admin_auth(_app)) as client:
+        client.post("v1/projects", json={"name": empty_project}).raise_for_status()
+        try:
+            project_path = f"v1/projects/{priced_project}"
+            baseline = client.get(project_path).raise_for_status().json()["data"]
+            assert set(baseline) == {"id", "name", "description"}
+            cost = client.get(f"{project_path}/cost").raise_for_status().json()["data"]
+            assert set(cost) == {"prompt", "completion", "total", "details"}
+            assert client.get(f"v1/projects/{baseline['id']}/cost").raise_for_status().json() == {
+                "data": cost
+            }
+            assert cost["prompt"]["tokens"] == 300
+            assert cost["completion"]["tokens"] == 300
+            assert cost["total"]["tokens"] == 600
+            assert cost["prompt"]["cost"] > 0
+            assert cost["completion"]["cost"] > 0
+            assert cost["total"]["cost"] == pytest.approx(
+                cost["prompt"]["cost"] + cost["completion"]["cost"]
+            )
+
+            details = cost["details"]
+            assert len(details) == 5
+            assert all(
+                set(detail) == {"token_type", "is_prompt", "tokens", "cost"} for detail in details
+            )
+            tokens_by_type = {
+                (detail["token_type"], detail["is_prompt"]): detail["tokens"] for detail in details
+            }
+            assert tokens_by_type == {
+                ("input", True): 210,
+                ("cache_read", True): 60,
+                ("audio", True): 30,
+                ("output", False): 270,
+                ("audio", False): 30,
+            }
+            assert sum(detail["cost"] for detail in details if detail["is_prompt"]) == (
+                pytest.approx(cost["prompt"]["cost"])
+            )
+            assert sum(detail["cost"] for detail in details if not detail["is_prompt"]) == (
+                pytest.approx(cost["completion"]["cost"])
+            )
+
+            empty = client.get(f"v1/projects/{empty_project}/cost").raise_for_status().json()
+            assert empty["data"] == {
+                "prompt": {"tokens": None, "cost": None},
+                "completion": {"tokens": None, "cost": None},
+                "total": {"tokens": None, "cost": None},
+                "details": [],
+            }
+        finally:
+            for project_name in (empty_project, priced_project, other_project):
+                client.delete(f"v1/projects/{project_name}").raise_for_status()
