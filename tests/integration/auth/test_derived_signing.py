@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
 from joserfc import jwt
 from joserfc.jwk import OctKey
 from pydantic import SecretStr
@@ -29,24 +28,45 @@ def test_issued_token_verifies_with_the_expected_key(
     _assert_issued_token_verifies_with_secret_configuration(_app, _secret_configuration)
 
 
-@pytest.mark.parametrize(
-    "app_fixture",
-    [
-        "_app_ldap_no_sign_up",
-        "_app_ldap_posix",
-        "_app_ldap_posix_memberuid",
-        "_app_ldap_unique_id",
-        "_app_ldap_no_email",
-    ],
-)
-def test_ldap_app_verifies_with_the_expected_key(
-    request: pytest.FixtureRequest,
-    app_fixture: str,
-    _secret_configuration: str,
+# Each test takes its LDAP app as an argument so that a rerun after a failed server
+# start starts a new server: pytest-rerunfailures clears a cached fixture error only
+# for fixtures in a test's static closure, which excludes request.getfixturevalue().
+def test_ldap_no_sign_up_app_verifies_with_the_expected_key(
+    _app_ldap_no_sign_up: _AppInfo, _secret_configuration: str
 ) -> None:
-    app = request.getfixturevalue(app_fixture)
-    assert isinstance(app, _AppInfo)
-    _assert_issued_token_verifies_with_secret_configuration(app, _secret_configuration)
+    _assert_issued_token_verifies_with_secret_configuration(
+        _app_ldap_no_sign_up, _secret_configuration
+    )
+
+
+def test_ldap_posix_app_verifies_with_the_expected_key(
+    _app_ldap_posix: _AppInfo, _secret_configuration: str
+) -> None:
+    _assert_issued_token_verifies_with_secret_configuration(_app_ldap_posix, _secret_configuration)
+
+
+def test_ldap_posix_memberuid_app_verifies_with_the_expected_key(
+    _app_ldap_posix_memberuid: _AppInfo, _secret_configuration: str
+) -> None:
+    _assert_issued_token_verifies_with_secret_configuration(
+        _app_ldap_posix_memberuid, _secret_configuration
+    )
+
+
+def test_ldap_unique_id_app_verifies_with_the_expected_key(
+    _app_ldap_unique_id: _AppInfo, _secret_configuration: str
+) -> None:
+    _assert_issued_token_verifies_with_secret_configuration(
+        _app_ldap_unique_id, _secret_configuration
+    )
+
+
+def test_ldap_no_email_app_verifies_with_the_expected_key(
+    _app_ldap_no_email: _AppInfo, _secret_configuration: str
+) -> None:
+    _assert_issued_token_verifies_with_secret_configuration(
+        _app_ldap_no_email, _secret_configuration
+    )
 
 
 def test_forged_token_for_existing_jti_is_rejected(
