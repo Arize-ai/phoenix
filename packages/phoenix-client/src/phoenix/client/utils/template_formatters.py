@@ -325,13 +325,104 @@ class FStringBaseTemplateFormatter(BaseTemplateFormatter):
         return _render_f_string(template=template, variables=variables, nesting_depth=0)
 
 
+# pystache's node classes are private and untyped.
+_SECTION_NODE_TYPE: type[Any] = pystache_parser._SectionNode  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+_INVERTED_NODE_TYPE: type[Any] = pystache_parser._InvertedNode  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+_PARTIAL_NODE_TYPE: type[Any] = pystache_parser._PartialNode  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+
 # Partial, comment, and set-delimiter nodes read no variable.
 _MUSTACHE_VARIABLE_NODE_TYPES: tuple[type[Any], ...] = (
-    pystache_parser._SectionNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
-    pystache_parser._InvertedNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+    _SECTION_NODE_TYPE,
+    _INVERTED_NODE_TYPE,
     pystache_parser._EscapeNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
     pystache_parser._LiteralNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
 )
+
+
+# The limits below match the server's in `phoenix.utilities.template_formatters`.
+_MAX_RENDERED_MUSTACHE_LENGTH = 10_000_000
+_MAX_MUSTACHE_SECTION_DEPTH = 100
+# A lookup costs time for each context it searches, even when it renders nothing.
+_CHARGE_PER_CONTEXT_SEARCHED = 20
+
+
+class _MustacheRenderBudget:
+    """Counts the characters one render produces and stops the render at the limit."""
+
+    def __init__(self) -> None:
+        self._remaining_length = _MAX_RENDERED_MUSTACHE_LENGTH
+
+    def charge(self, length: int) -> None:
+        self._remaining_length -= length
+        if self._remaining_length < 0:
+            raise TemplateFormatterError(
+                "Rendered template exceeds the maximum length of "
+                f"{_MAX_RENDERED_MUSTACHE_LENGTH:,} characters"
+            )
+
+
+class _ChargedMustacheNode:
+    """A parsed node that charges the budget each time it renders."""
+
+    def __init__(
+        self,
+        *,
+        node: Any,
+        charge: int,
+        budget: _MustacheRenderBudget,
+        charges_output: bool = False,
+    ) -> None:
+        self._node = node
+        self._charge = charge
+        self._budget = budget
+        self._charges_output = charges_output
+
+    def render(self, engine: Any, context: Any) -> str:
+        self._budget.charge(self._charge)
+        text = cast(str, self._node.render(engine, context))
+        if self._charges_output:
+            self._budget.charge(max(0, len(text) - self._charge))
+        return text
+
+
+def _charge_mustache_nodes(
+    *, nodes: list[Any], budget: _MustacheRenderBudget, section_depth: int = 0
+) -> None:
+    """Wraps parsed nodes so that they charge the budget as they render.
+
+    This edits pystache's private parse tree, as the server does.
+
+    Raises:
+        TemplateFormatterError: If sections are nested too deeply.
+    """
+    charge = _CHARGE_PER_CONTEXT_SEARCHED * (section_depth + 1)
+    for index, node in enumerate(nodes):
+        is_section = isinstance(node, _SECTION_NODE_TYPE)
+        is_inverted = isinstance(node, _INVERTED_NODE_TYPE)
+        if is_section or is_inverted:
+            if section_depth >= _MAX_MUSTACHE_SECTION_DEPTH:
+                raise TemplateFormatterError(
+                    "Template sections are nested too deeply: at most "
+                    f"{_MAX_MUSTACHE_SECTION_DEPTH} levels are allowed"
+                )
+            body = node.parsed if is_section else node.parsed_section
+            _charge_mustache_nodes(
+                nodes=body._parse_tree, budget=budget, section_depth=section_depth + 1
+            )
+            if is_section:
+                # The body renders once for each item, so it charges its text every time.
+                node.parsed = _ChargedMustacheNode(
+                    node=body,
+                    charge=max(charge, node.index_end - node.index_begin),
+                    budget=budget,
+                )
+            nodes[index] = _ChargedMustacheNode(node=node, charge=charge, budget=budget)
+        elif isinstance(node, _MUSTACHE_VARIABLE_NODE_TYPES):
+            nodes[index] = _ChargedMustacheNode(
+                node=node, charge=charge, budget=budget, charges_output=True
+            )
+        elif isinstance(node, _PARTIAL_NODE_TYPE):
+            nodes[index] = _ChargedMustacheNode(node=node, charge=charge, budget=budget)
 
 
 def _to_mustache_data(value: Any) -> Any:
@@ -398,6 +489,9 @@ class MustacheBaseTemplateFormatter(BaseTemplateFormatter):
     Each variable that a top-level tag reads must be supplied. A missing key inside
     one, such as `query` in `{{ input.query }}`, renders as an empty string.
 
+    As on the server, a render stops with a `TemplateFormatterError` at 10,000,000
+    characters, and sections can nest at most 100 levels deep.
+
     Example::
 
         formatter = MustacheBaseTemplateFormatter()
@@ -427,10 +521,15 @@ class MustacheBaseTemplateFormatter(BaseTemplateFormatter):
         variable_names: Iterable[str],
         variables: Mapping[str, Any] = MappingProxyType({}),
     ) -> str:
-        return cast(
-            str,
-            self._renderer.render(_parse_mustache(template), _to_mustache_data(variables)),
-        )
+        budget = _MustacheRenderBudget()
+        budget.charge(len(template))
+        data = _to_mustache_data(variables)
+        try:
+            parsed_template = _parse_mustache(template)
+            _charge_mustache_nodes(nodes=parsed_template._parse_tree, budget=budget)
+            return cast(str, self._renderer.render(parsed_template, data))
+        except RecursionError as error:
+            raise TemplateFormatterError("Template sections are nested too deeply") from error
 
 
 class TemplateFormatterError(Exception):
