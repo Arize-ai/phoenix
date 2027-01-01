@@ -1,0 +1,11 @@
+{
+  "id": "phoenix-mcp",
+  "title": "Phoenix MCP server",
+  "extractor": "mcp-server",
+  "comparator": "api-compatibility",
+  "renderer": "api",
+  "tokens": { "estimator": "1" },
+  "inputs": {
+    "command": [".venv/bin/python", ".github/projections/phoenix-mcp/serve.py"]
+  }
+}
