@@ -3,6 +3,7 @@ import copy
 import inspect
 import itertools
 import json
+import numbers
 import warnings
 from abc import ABC, abstractmethod
 from collections import defaultdict
@@ -320,6 +321,16 @@ def _validate_criterion(criterion: Criterion) -> None:
         raise ValueError(f"Criterion '{name}' labels must be strings.")
     score_map = criterion.get("score_map")
     if score_map is not None:
+        if not isinstance(score_map, dict):
+            raise ValueError(
+                f"Criterion '{name}' score_map must be a label->score dict, "
+                f"got {type(score_map).__name__}."
+            )
+        for label, score in score_map.items():
+            if not isinstance(score, numbers.Real):
+                raise ValueError(
+                    f"Criterion '{name}' score_map[{label!r}] has a non-numeric score {score!r}."
+                )
         unknown = set(score_map) - set(labels)
         if unknown:
             raise ValueError(
