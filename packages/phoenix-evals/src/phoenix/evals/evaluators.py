@@ -3,6 +3,7 @@ import copy
 import inspect
 import itertools
 import json
+import numbers
 import warnings
 from abc import ABC, abstractmethod
 from collections import defaultdict
@@ -368,9 +369,16 @@ def _choices_to_labels_and_score_map(
     score_map: Dict[Label, Union[float, int]] = {}
     for label, value in choices.items():
         if isinstance(value, tuple):
+            if len(value) != 2 or not isinstance(value[1], str):
+                raise ValueError(
+                    f"choices[{label!r}] must be a (score, description) tuple with a string "
+                    f"description, got {value!r}."
+                )
             score_map[label], labels[label] = value[0], value[1]
         else:
             score_map[label], labels[label] = value, None
+        if not isinstance(score_map[label], numbers.Real):
+            raise ValueError(f"choices[{label!r}] has a non-numeric score {score_map[label]!r}.")
     return labels, score_map
 
 
