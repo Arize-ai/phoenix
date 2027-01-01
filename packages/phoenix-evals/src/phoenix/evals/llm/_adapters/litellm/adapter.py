@@ -1,7 +1,7 @@
 import base64
 import json
 import logging
-from typing import Any, Dict, List, Type, cast
+from typing import Any, Dict, List, Mapping, Optional, Type, cast
 from urllib.parse import urlparse
 
 from ...prompts import (
@@ -349,7 +349,7 @@ class LiteLLMAdapter(BaseLLMAdapter):
     ) -> Dict[str, Any]:
         """Generate object using tool calling."""
         tool_definition = self._schema_to_tool(schema)
-        messages, tool_choice = self._tool_calling_messages_and_choice(prompt)
+        messages, tool_choice = self._tool_calling_messages_and_choice(prompt, kwargs)
 
         response = self._litellm.completion(
             **self._completion_kwargs(
@@ -409,7 +409,7 @@ class LiteLLMAdapter(BaseLLMAdapter):
     ) -> Dict[str, Any]:
         """Async generate object using tool calling."""
         tool_definition = self._schema_to_tool(schema)
-        messages, tool_choice = self._tool_calling_messages_and_choice(prompt)
+        messages, tool_choice = self._tool_calling_messages_and_choice(prompt, kwargs)
 
         response = await self._litellm.acompletion(
             **self._completion_kwargs(
@@ -436,11 +436,26 @@ class LiteLLMAdapter(BaseLLMAdapter):
         """Return the LiteLLM model name."""
         return cast(str, self.client.model_string)
 
+    def _targets_anthropic(self, request_kwargs: Optional[Mapping[str, Any]] = None) -> bool:
+        custom_provider = (
+            request_kwargs.get("custom_llm_provider", self.client.config.get("custom_llm_provider"))
+            if request_kwargs is not None
+            else self.client.config.get("custom_llm_provider")
+        )
+        try:
+            _, resolved_provider, _, _ = self._litellm.get_llm_provider(
+                model=self.client.model_string,
+                custom_llm_provider=custom_provider,
+            )
+        except self._litellm.BadRequestError:
+            return False
+        return bool(resolved_provider == "anthropic")
+
     def _tool_calling_messages_and_choice(
-        self, prompt: PromptLike
+        self, prompt: PromptLike, request_kwargs: Optional[Mapping[str, Any]] = None
     ) -> tuple[list[dict[str, Any]], Any]:
         messages = self._build_messages(prompt)
-        if self.client.provider != "anthropic":
+        if not self._targets_anthropic(request_kwargs):
             return messages, {"type": "function", "function": {"name": TOOL_NAME}}
         # Some Claude models reject a forced tool_choice (see TOOL_INSTRUCTION), so ask for the
         # call in the system prompt instead. LiteLLM only hoists the leading run of system
