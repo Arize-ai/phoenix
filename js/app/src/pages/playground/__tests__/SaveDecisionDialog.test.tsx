@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
 import { installTestStorage } from "@phoenix/__tests__/installTestStorage";
+import { IDENTIFIER_ERROR_MESSAGES } from "@phoenix/constants";
 import {
   createToastQueue,
   ThemeProvider,
@@ -98,5 +99,41 @@ describe("SaveDecisionDialog", () => {
     expect(getDecisionInput().value).toBe("abc_v2");
     expect(getSubmitButton().textContent).toBe("Create decision");
     expect(getSubmitButton().disabled).toBe(false);
+  });
+
+  it("formats a new decision name as it is typed", async () => {
+    await renderSaveDecisionDialog();
+    const user = userEvent.setup();
+
+    await act(async () => user.type(getDecisionInput(), "My New Decision!"));
+    expect(getDecisionInput().value).toBe("my-new-decision");
+    expect(getSubmitButton().textContent).toBe("Create decision");
+    expect(getSubmitButton().disabled).toBe(false);
+  });
+
+  it("selects the existing decision when trimming on blur leaves its name", async () => {
+    await renderSaveDecisionDialog();
+    const user = userEvent.setup();
+
+    await act(async () => user.type(getDecisionInput(), "Abc "));
+    expect(getDecisionInput().value).toBe("abc-");
+    expect(getSubmitButton().textContent).toBe("Create decision");
+
+    await act(async () => user.tab());
+    expect(getDecisionInput().value).toBe("abc");
+    expect(getSubmitButton().textContent).toBe("Save new version");
+  });
+
+  it("waits until the name field loses focus to show an error", async () => {
+    await renderSaveDecisionDialog();
+    const user = userEvent.setup();
+
+    await act(async () => user.type(getDecisionInput(), "a{Backspace}"));
+    expect(container.textContent).not.toContain(
+      IDENTIFIER_ERROR_MESSAGES.empty
+    );
+
+    await act(async () => user.tab());
+    expect(container.textContent).toContain(IDENTIFIER_ERROR_MESSAGES.empty);
   });
 });

@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { graphql, useMutation } from "react-relay";
 import { useNavigate } from "react-router";
@@ -24,10 +24,16 @@ import {
   DialogTitle,
   DialogTitleExtra,
 } from "@phoenix/components/core/dialog";
+import { IDENTIFIER_DESCRIPTION } from "@phoenix/constants";
 import { useNotifySuccess } from "@phoenix/contexts/NotificationContext";
+import { TransformingInputController } from "@phoenix/hooks/useTransformingInput";
 import type { CloneDecisionDialogMutation } from "@phoenix/pages/decisions/__generated__/CloneDecisionDialogMutation.graphql";
 import { getErrorMessagesFromRelayMutationError } from "@phoenix/utils/errorUtils";
-import { validateIdentifier } from "@phoenix/utils/identifierUtils";
+import {
+  transformIdentifierInput,
+  trimIdentifierSeparators,
+  validateIdentifier,
+} from "@phoenix/utils/identifierUtils";
 import { isJSONObjectString } from "@phoenix/utils/jsonUtils";
 
 export const CloneDecisionDialog = ({
@@ -43,6 +49,7 @@ export const CloneDecisionDialog = ({
 }) => {
   const notifySuccess = useNotifySuccess();
   const navigate = useNavigate();
+  const [isNameFocused, setIsNameFocused] = useState(false);
   const [cloneDecision, isClonePending] =
     useMutation<CloneDecisionDialogMutation>(
       graphql`
@@ -67,7 +74,7 @@ export const CloneDecisionDialog = ({
   const {
     control,
     handleSubmit,
-    formState: { isValid, errors },
+    formState: { errors, isSubmitted },
     setError,
   } = form;
   const onSubmit = (close: () => void) =>
@@ -155,26 +162,54 @@ export const CloneDecisionDialog = ({
                     }}
                     render={({
                       field: { onChange, onBlur, value, disabled },
-                      fieldState: { error },
-                    }) => (
-                      <TextField isInvalid={!!error?.message}>
-                        <Label>Name</Label>
-                        <Input
-                          name="name"
-                          type="text"
-                          onChange={onChange}
-                          onBlur={onBlur}
+                      fieldState: { error, isTouched },
+                    }) => {
+                      const displayedError =
+                        (isTouched && !isNameFocused) || isSubmitted
+                          ? error
+                          : undefined;
+                      return (
+                        <TransformingInputController
                           value={value}
-                          disabled={disabled}
-                        />
-                        {!error && (
-                          <Text slot="description">
-                            A name for the cloned decision.
-                          </Text>
-                        )}
-                        <FieldError>{error?.message}</FieldError>
-                      </TextField>
-                    )}
+                          onValueChange={onChange}
+                          transformValue={transformIdentifierInput}
+                          finalizeValue={trimIdentifierSeparators}
+                        >
+                          {(transformingInput) => {
+                            const handleNameBlur = () => {
+                              setIsNameFocused(false);
+                              transformingInput.handleBlur();
+                              onBlur();
+                            };
+                            return (
+                              <TextField
+                                isInvalid={!!displayedError?.message}
+                                name="name"
+                                value={transformingInput.displayValue}
+                                onChange={transformingInput.handleValueChange}
+                                onFocus={() => setIsNameFocused(true)}
+                                onBlur={handleNameBlur}
+                                isDisabled={disabled}
+                              >
+                                <Label>Name</Label>
+                                <Input
+                                  {...transformingInput.inputProps}
+                                  type="text"
+                                />
+                                {!displayedError && (
+                                  <Text slot="description">
+                                    {IDENTIFIER_DESCRIPTION}
+                                  </Text>
+                                )}
+                                <FieldError>
+                                  {displayedError?.message}
+                                </FieldError>
+                              </TextField>
+                            );
+                          }}
+                        </TransformingInputController>
+                      );
+                    }}
                   />
                   <Controller
                     control={control}
@@ -248,7 +283,6 @@ export const CloneDecisionDialog = ({
                   <Button
                     type="submit"
                     variant="primary"
-                    isDisabled={!isValid}
                     isPending={isClonePending}
                   >
                     Clone
