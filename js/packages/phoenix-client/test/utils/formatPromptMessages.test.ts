@@ -360,6 +360,24 @@ describe("formatPromptMessages", () => {
       });
     });
 
+    it("should keep placeholders inside variable values as text", () => {
+      const formatted = formatPromptMessages(
+        "F_STRING",
+        [{ role: "user", content: "Q: {question} A: {answer}" }],
+        { question: "Is {answer} right?", answer: "42" }
+      );
+      expect(formatted?.[0]?.content).toEqual("Q: Is {answer} right? A: 42");
+    });
+
+    it("should match variable names with RegExp characters literally", () => {
+      const formatted = formatPromptMessages(
+        "F_STRING",
+        [{ role: "user", content: "{a.b} {aXb} {c(}" }],
+        { "a.b": "dot", "c(": "paren" }
+      );
+      expect(formatted?.[0]?.content).toEqual("dot {aXb} paren");
+    });
+
     it("should ignore whitespace in variable names", () => {
       const messages: PromptChatMessage[] = [
         {
