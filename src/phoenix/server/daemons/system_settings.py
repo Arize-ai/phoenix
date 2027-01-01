@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from asyncio import sleep
 from datetime import datetime, timedelta, timezone
-from typing import Literal, Mapping, Optional, overload
+from typing import Literal, Mapping, Optional, cast, overload
 
 import sqlalchemy as sa
 from pydantic import BaseModel, ValidationError
@@ -183,12 +183,12 @@ class SystemSettings(DaemonTask):
             rows = (await session.scalars(stmt)).all()
 
         for row in rows:
-            model_cls = self._registry.get(row.key)
-            if model_cls is None:
+            if row.key not in self._registry:
                 logger.warning("Unknown setting key in DB: %s — ignoring", row.key)
                 continue
+            key = cast(SystemSettingKey, row.key)
             try:
-                self._cache[row.key] = model_cls.model_validate(row.value)
+                self._cache[key] = self._registry[key].model_validate(row.value)
             except ValidationError as e:
                 logger.error(
                     "Invalid value for setting %s: %s — keeping last-known-good",

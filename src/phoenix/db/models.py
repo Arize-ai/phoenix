@@ -2644,7 +2644,9 @@ class SystemSetting(Base):
 
     __tablename__ = "system_settings"
 
-    key: Mapped[SystemSettingKey] = mapped_column(primary_key=True)
+    # Not SystemSettingKey: rows can hold keys from other versions, and a Literal annotation
+    # would map the column as an Enum that raises LookupError when loading them.
+    key: Mapped[str] = mapped_column(String, primary_key=True)
     value: Mapped[dict[str, Any]] = mapped_column(JsonDict, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         UtcTimeStamp,
