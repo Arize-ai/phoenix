@@ -60,8 +60,9 @@ def run_experiment(
       "True" or "False"
     - a `float`, which will be interpreted as a score
     - a `str`, which will be interpreted as a label
-    - a 2-`tuple` of (`float`, `str`), which will be interpreted as (score,
-      explanation)
+    - a 2-`tuple` of (`float`, `str`), which will be interpreted as (score, label)
+    - a 3-`tuple` of (`float`, `str`, `str`), which will be interpreted as
+      (score, label, explanation)
 
     If the `evaluator` is a function of one argument then that argument will be
     bound to the `output` of the task. Alternatively, the `evaluator` can be a
@@ -251,8 +252,9 @@ async def async_run_experiment(
       "True" or "False"
     - a `float`, which will be interpreted as a score
     - a `str`, which will be interpreted as a label
-    - a 2-`tuple` of (`float`, `str`), which will be interpreted as (score,
-      explanation)
+    - a 2-`tuple` of (`float`, `str`), which will be interpreted as (score, label)
+    - a 3-`tuple` of (`float`, `str`, `str`), which will be interpreted as
+      (score, label, explanation)
 
     If the `evaluator` is a function of one argument then that argument will be
     bound to the `output` of the task. Alternatively, the `evaluator` can be a
@@ -704,8 +706,9 @@ def evaluate_experiment(
       "True" or "False"
     - a `float`, which will be interpreted as a score
     - a `str`, which will be interpreted as a label
-    - a 2-`tuple` of (`float`, `str`), which will be interpreted as (score,
-      explanation)
+    - a 2-`tuple` of (`float`, `str`), which will be interpreted as (score, label)
+    - a 3-`tuple` of (`float`, `str`, `str`), which will be interpreted as
+      (score, label, explanation)
 
     If the `evaluator` is a function of one argument then that argument will be
     bound to the `output` of the task. Alternatively, the `evaluator` can be a
@@ -895,7 +898,9 @@ async def async_evaluate_experiment(
     - a `bool`, which will be interpreted as a score of 0 or 1 plus a label of "True" or "False"
     - a `float`, which will be interpreted as a score
     - a `str`, which will be interpreted as a label
-    - a 2-`tuple` of (`float`, `str`), which will be interpreted as (score, explanation)
+    - a 2-`tuple` of (`float`, `str`), which will be interpreted as (score, label)
+    - a 3-`tuple` of (`float`, `str`, `str`), which will be interpreted as
+      (score, label, explanation)
 
     Args:
         experiment (RanExperiment): The experiment to evaluate, returned from `run_experiment`.

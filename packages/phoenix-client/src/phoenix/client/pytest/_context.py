@@ -311,9 +311,9 @@ def _iter_scores(result: Any, *, default_name: str) -> list[dict[str, Any]]:
     ``_default_eval_scorer`` so a pytest evaluator accepts exactly the same shapes as one
     passed to ``run_experiment``: a ``phoenix.evals`` Score (or sequence of them), an
     ``EvaluationResult`` dict (or sequence), or a bare ``bool`` / ``float`` / ``str`` /
-    ``(score, explanation)`` tuple. The only pytest-specific concern kept here is naming —
-    a result that carries no name of its own is keyed by the evaluator's ``default_name``
-    (suffixed ``-N`` when one evaluator yields several scores).
+    ``(score, label)`` / ``(score, label, explanation)`` tuple. The only pytest-specific
+    concern kept here is naming — a result that carries no name of its own is keyed by the
+    evaluator's ``default_name`` (suffixed ``-N`` when one evaluator yields several scores).
     """
     if result is None:
         return []
