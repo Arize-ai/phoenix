@@ -143,10 +143,11 @@ class ReferenceSession:
         return self._root_span_io(-1, _OUTPUT_VALUE_PATH)
 
     def _root_span_io(self, index: int, path: Sequence[str]) -> Any:
-        """One end of the root-span window. The path is read literally, not by wire key: the
-        compiler's window subquery indexes the stored JSON directly."""
-        roots = self.root_spans
-        return _traverse(roots[index].attributes or {}, path) if roots else MISSING
+        """One end of the window over root spans that have a value at `path`. The path is read
+        literally, not by wire key: the compiler's window subquery indexes the stored JSON
+        directly."""
+        values = [value for value in self.any_root_span_io(path) if value is not MISSING]
+        return values[index] if values else MISSING
 
     def any_root_span_io(self, path: Sequence[str]) -> tuple[Any, ...]:
         """Every root span's value at `path` — the universe `any_input` / `any_output` search."""
@@ -1073,9 +1074,9 @@ DIFFERENTIAL_CONDITIONS: tuple[str, ...] = (
     'any(a.label == "CORRECT" for a in span_annotations)',
     'any(a.name in ["Quality", "Coverage"] for a in session_annotations)',
     'any(a.name in ["QUALITY"] for a in session_annotations)',
-    # Root-span IO names. `first_input` / `last_output` read the two ends of the root-span window
-    # and are SQL null when that end records nothing, so `not in` and `==` exclude those
-    # sessions; `any_input` / `any_output` are EXISTS over every root span, so `not in` matches a
+    # Root-span IO names. `first_input` / `last_output` read the two ends of the window over root
+    # spans that record that value and are SQL null when none does, so `not in` and `==` exclude
+    # those sessions; `any_input` / `any_output` are EXISTS over every root span, so `not in` matches a
     # session with no input at all. A child span's IO belongs to neither.
     "'hello' in first_input",
     "'HELLO' in first_input",
