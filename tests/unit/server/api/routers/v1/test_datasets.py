@@ -4582,6 +4582,91 @@ async def test_update_preserves_split_assignments_when_splits_not_provided(
         assert by_ext["e4"].dataset_splits_dataset_examples == []
 
 
+@pytest.mark.parametrize("file_format", ["csv", "jsonl", "pyarrow"])
+@pytest.mark.parametrize(
+    "action, second_upload_split_form, expected_splits",
+    [
+        pytest.param("update", {}, {"e1": {"train"}, "e2": {"test"}}, id="update-omitted"),
+        pytest.param("append", {}, {"e1": {"train"}, "e2": {"test"}}, id="append-omitted"),
+        pytest.param(
+            "update", {"split_key": "split"}, {"e1": set(), "e2": set()}, id="update-empty-column"
+        ),
+        pytest.param(
+            "update",
+            {"split_keys[]": ["split"]},
+            {"e1": set(), "e2": set()},
+            id="update-empty-deprecated-column",
+        ),
+    ],
+)
+async def test_file_upload_clears_split_assignments_only_when_split_column_named(
+    httpx_client: httpx2.AsyncClient,
+    db: DbSessionFactory,
+    file_format: str,
+    action: str,
+    second_upload_split_form: dict[str, Any],
+    expected_splits: dict[str, set[str]],
+) -> None:
+    name = "ds"
+
+    async def _upload(*, action: str, splits: list[str], split_form: dict[str, Any]) -> None:
+        rows = [
+            {"id": "e1", "q": "Q1", "a": "A1", "split": splits[0]},
+            {"id": "e2", "q": "Q2", "a": "A2", "split": splits[1]},
+        ]
+        if file_format == "csv":
+            lines = [",".join(rows[0]), *(",".join(row.values()) for row in rows)]
+            file = ("ds.csv", "\n".join(lines).encode(), "text/csv")
+        elif file_format == "jsonl":
+            file = (
+                "ds.jsonl",
+                "\n".join(json.dumps(row) for row in rows).encode(),
+                "application/jsonl",
+            )
+        else:
+            table = pa.Table.from_pylist(rows)
+            sink = pa.BufferOutputStream()
+            with pa.ipc.new_stream(sink, table.schema) as writer:
+                writer.write_table(table)
+            file = ("ds.arrow", sink.getvalue().to_pybytes(), "application/x-pandas-pyarrow")
+        response = await httpx_client.post(
+            "v1/datasets/upload?sync=true",
+            data={
+                "action": action,
+                "name": name,
+                "input_keys[]": ["q"],
+                "output_keys[]": ["a"],
+                "example_id_key": "id",
+                **split_form,
+            },
+            files={"file": file},
+        )
+        response.raise_for_status()
+
+    await _upload(action="update", splits=["train", "test"], split_form={"split_key": "split"})
+    await _upload(action=action, splits=["", ""], split_form=second_upload_split_form)
+
+    async with db() as session:
+        result = await session.scalars(
+            select(models.DatasetExample)
+            .join(models.Dataset)
+            .where(models.Dataset.name == name)
+            .options(
+                joinedload(models.DatasetExample.dataset_splits_dataset_examples).joinedload(
+                    models.DatasetSplitDatasetExample.dataset_split
+                )
+            )
+        )
+        actual_splits = {
+            example.external_id: {
+                assignment.dataset_split.name
+                for assignment in example.dataset_splits_dataset_examples
+            }
+            for example in result.unique()
+        }
+    assert actual_splits == expected_splits
+
+
 def _examples_to_body(*, action: str, name: str, examples: list[ExampleContent]) -> dict[str, Any]:
     body: dict[str, Any] = {"action": action, "name": name, "inputs": [e.input for e in examples]}
     if any(e.output for e in examples):
