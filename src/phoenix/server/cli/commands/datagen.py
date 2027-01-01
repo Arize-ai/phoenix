@@ -35,9 +35,9 @@ class _Config:
 
 
 def register(subparsers: _SubParsersAction[ArgumentParser]) -> None:
+    # No `help=`, so argparse leaves this internal command out of `phoenix --help`.
     parser = subparsers.add_parser(
         "datagen",
-        help=SUPPRESS,
         description=(
             "Internal Phoenix development tool. Not a supported feature: "
             "these flags, the project names, and the corpus format "
