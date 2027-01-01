@@ -10,7 +10,7 @@ schema moves, convert the assertion, do not re-pin it.
 from __future__ import annotations
 
 import re
-import time
+from collections.abc import Sequence
 from typing import Optional
 
 import pytest
@@ -32,10 +32,12 @@ from graphql.language import ValueNode, parse_const_value, parse_value, print_as
 from graphql.pyutils import Undefined
 from graphql.utilities import ast_from_value, value_from_ast_untyped
 
+from phoenix.server.api import schema_search
 from phoenix.server.api.schema import build_graphql_schema
 from phoenix.server.api.schema_search import (
     READ_ROOTS,
     Index,
+    Unit,
     _first_sentence,
     _stem,
     _stem_cached,
@@ -2420,7 +2422,7 @@ def test_a_native_subclass_default_keeps_its_value() -> None:
     )
 
 
-def test_a_large_default_is_rendered_once_and_quickly() -> None:
+def test_a_large_default_is_rendered_once(monkeypatch: pytest.MonkeyPatch) -> None:
     from graphql import (
         GraphQLArgument,
         GraphQLField,
@@ -2429,6 +2431,16 @@ def test_a_large_default_is_rendered_once_and_quickly() -> None:
         GraphQLString,
     )
 
+    from phoenix.server.api.schema_search import _ValueDef
+
+    num_renders = [0]
+    original_render_default = schema_search._render_default
+
+    def counting_render_default(value_def: _ValueDef) -> str:
+        num_renders[0] += 1
+        return original_render_default(value_def)
+
+    monkeypatch.setattr(schema_search, "_render_default", counting_render_default)
     big = {f"k{i}": i for i in range(800)}
     query = GraphQLObjectType(
         "Query",
@@ -2439,10 +2451,9 @@ def test_a_large_default_is_rendered_once_and_quickly() -> None:
         },
     )
     index = build_index(GraphQLSchema(query=query))
-    started = time.perf_counter()
     for _ in range(3):
         lookup(index, "Query", budget=100)
-    assert time.perf_counter() - started < 1.0
+    assert num_renders[0] == 1
 
 
 def test_a_rendered_default_is_cached_per_definition() -> None:
@@ -3124,11 +3135,27 @@ def test_every_connection_has_edges_node(graphql_schema: GraphQLSchema) -> None:
             assert isinstance(edge, GraphQLObjectType) and "node" in edge.fields, t.name
 
 
-def test_oversized_queries_are_bounded(index: Index) -> None:
+def test_oversized_queries_are_bounded(index: Index, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Scoring is linear in query terms times units, so the bound is on the terms scored."""
+    from phoenix.server.api.schema_search import _MAX_QUERY_TERMS
+
+    num_terms_ranked: list[int] = []
+    original_rank = schema_search._rank
+
+    def counting_rank(
+        index: Index,
+        terms: Sequence[str],
+        wants_mutation: bool,
+        only_mutations: bool = False,
+        owner: Optional[str] = None,
+    ) -> list[tuple[float, Unit]]:
+        num_terms_ranked.append(len(terms))
+        return original_rank(index, terms, wants_mutation, only_mutations, owner)
+
+    monkeypatch.setattr(schema_search, "_rank", counting_rank)
     query = " ".join(u.name for u in index.units[:1000])
-    started = time.perf_counter()
     text = search(index, query)
-    assert time.perf_counter() - started < 2.0
+    assert num_terms_ranked == [_MAX_QUERY_TERMS]
     assert any("more; narrow the search (" in line for line in text.splitlines())
 
 
