@@ -551,6 +551,71 @@ async def test_get_dataset_jsonl_specific_version(
     assert len(json_lines) == 4
 
 
+@pytest.mark.parametrize(
+    "dataset_name, encoded_name",
+    [
+        pytest.param("org/my-dataset", "org%2Fmy-dataset", id="slash"),
+        pytest.param("評価 dataset", "%E8%A9%95%E4%BE%A1%20dataset", id="non-latin-1"),
+        pytest.param('say "hi"', "say%20%22hi%22", id="double-quote"),
+    ],
+)
+async def test_get_dataset_download_encodes_dataset_name(
+    httpx_client: httpx2.AsyncClient,
+    db: DbSessionFactory,
+    dataset_name: str,
+    encoded_name: str,
+) -> None:
+    async with db() as session:
+        dataset_id = await session.scalar(
+            insert(models.Dataset).returning(models.Dataset.id),
+            [{"name": dataset_name, "metadata_": {}}],
+        )
+        dataset_version_id = await session.scalar(
+            insert(models.DatasetVersion).returning(models.DatasetVersion.id),
+            [{"dataset_id": dataset_id, "metadata_": {}}],
+        )
+        dataset_example_id = await session.scalar(
+            insert(models.DatasetExample).returning(models.DatasetExample.id),
+            [{"dataset_id": dataset_id}],
+        )
+        await session.execute(
+            insert(models.DatasetExampleRevision),
+            [
+                {
+                    "revision_kind": "CREATE",
+                    "dataset_example_id": dataset_example_id,
+                    "dataset_version_id": dataset_version_id,
+                    "input": {
+                        "messages": [
+                            {"role": "system", "content": "x"},
+                            {"role": "user", "content": "y"},
+                        ]
+                    },
+                    "output": {
+                        "messages": [
+                            {"role": "assistant", "content": "z"},
+                        ]
+                    },
+                    "metadata_": {},
+                }
+            ],
+        )
+
+    dataset_global_id = GlobalID(Dataset.__name__, str(dataset_id))
+    for route, extension in (
+        ("csv", "csv"),
+        ("jsonl", "jsonl"),
+        ("jsonl/openai_ft", "jsonl"),
+        ("jsonl/openai_evals", "jsonl"),
+    ):
+        response = await httpx_client.get(f"/v1/datasets/{dataset_global_id}/{route}")
+        assert response.status_code == 200
+        assert (
+            response.headers.get("content-disposition")
+            == f"attachment; filename*=UTF-8''{encoded_name}.{extension}"
+        )
+
+
 async def test_get_dataset_jsonl_with_splits(
     httpx_client: httpx2.AsyncClient,
     dataset_with_splits: tuple[int, int],
