@@ -6,6 +6,7 @@ import {
 } from "./classificationMetrics";
 import type {
   ClassificationExample,
+  ClassificationLabel,
   PrecisionRecallFScoreOptions,
   PrecisionRecallFScoreResult,
 } from "./classificationMetrics";
@@ -22,18 +23,29 @@ export interface PrecisionRecallFScoreEvaluators<
 
 /**
  * Wraps `computePrecisionRecallFScore` so repeated calls with the same
- * `example` object (by reference) reuse the first computed result, instead
- * of recomputing the full confusion matrix once per evaluator.
+ * `expected` and `output` arrays (by reference) reuse the first computed
+ * result, instead of recomputing the full confusion matrix once per evaluator.
+ * The cache is keyed on the arrays rather than the example object because a
+ * bound input mapping gives each evaluator its own remapped example.
  */
 function createCachedComputer(): ClassificationMetricComputer {
-  const cache = new WeakMap<object, PrecisionRecallFScoreResult>();
+  const cache = new WeakMap<
+    ClassificationLabel[],
+    WeakMap<ClassificationLabel[], PrecisionRecallFScoreResult>
+  >();
   return (example, options) => {
-    const cached = cache.get(example);
+    const { expected, output } = example;
+    const cachedByOutput = cache.get(expected);
+    const cached = cachedByOutput?.get(output);
     if (cached) {
       return cached;
     }
     const result = computePrecisionRecallFScore(example, options);
-    cache.set(example, result);
+    if (cachedByOutput) {
+      cachedByOutput.set(output, result);
+    } else {
+      cache.set(expected, new WeakMap([[output, result]]));
+    }
     return result;
   };
 }
@@ -41,8 +53,9 @@ function createCachedComputer(): ClassificationMetricComputer {
 /**
  * Creates matching precision, recall, and F-beta evaluators from a single set
  * of options, so all three are computed with the same `average`, `beta`,
- * `positiveLabel`, and `zeroDivision` settings. When the same `expected`/
- * `output` example object is passed to all three evaluators, the underlying
+ * `positiveLabel`, and `zeroDivision` settings. When all three evaluators
+ * receive the same `expected` and `output` arrays, whether passed directly or
+ * picked from the same record by a bound input mapping, the underlying
  * confusion matrix is only computed once and shared across them.
  *
  * @example

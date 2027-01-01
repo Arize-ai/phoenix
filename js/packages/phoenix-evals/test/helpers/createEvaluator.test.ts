@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createEvaluator } from "../../src/helpers/createEvaluator";
 import type { EvaluationResult } from "../../src/types";
+import { bindEvaluator } from "../../src/utils/bindEvaluator";
 
 type TestRecord = {
   input: string;
@@ -622,6 +623,63 @@ describe("CreateEvaluator", () => {
       expect(boundEvaluator.name).toBe("test");
       expect(boundEvaluator.kind).toBe("LLM");
       expect(boundEvaluator.optimizationDirection).toBe("MINIMIZE");
+    });
+
+    it("should evaluate the remapped record after bindInputMapping", async () => {
+      const receivedArgs: Record<string, unknown>[] = [];
+      const exactMatch = ({
+        output,
+        expected,
+      }: {
+        output: string;
+        expected: string;
+      }) => {
+        receivedArgs.push({ output, expected });
+        return output === expected ? 1 : 0;
+      };
+      const evaluator = createEvaluator(exactMatch, { name: "exact_match" });
+
+      const boundEvaluator = evaluator.bindInputMapping({
+        output: "answer",
+        expected: "reference",
+      });
+      const result = await boundEvaluator.evaluate({
+        answer: "Paris",
+        reference: "London",
+      });
+
+      expect(result).toEqual({ score: 0 });
+      expect(receivedArgs).toEqual([{ output: "Paris", expected: "London" }]);
+    });
+
+    it("should evaluate the remapped record when bound with bindEvaluator", async () => {
+      type NestedRecord = {
+        response: { text: string };
+        labels: string[];
+      };
+      const evaluator = createEvaluator<NestedRecord>(
+        ({ output, expected }: { output: string; expected: string }) =>
+          output === expected ? 1 : 0,
+        { name: "exact_match" }
+      );
+
+      const boundEvaluator = bindEvaluator<NestedRecord>(evaluator, {
+        inputMapping: {
+          output: "response.text",
+          expected: (data) => data.labels[0],
+        },
+      });
+      const matchingResult = await boundEvaluator.evaluate({
+        response: { text: "positive" },
+        labels: ["positive"],
+      });
+      const differingResult = await boundEvaluator.evaluate({
+        response: { text: "positive" },
+        labels: ["negative"],
+      });
+
+      expect(matchingResult).toEqual({ score: 1 });
+      expect(differingResult).toEqual({ score: 0 });
     });
   });
 });

@@ -32,10 +32,6 @@ export function createClassificationMetricEvaluator<
   compute: ClassificationMetricComputer = computePrecisionRecallFScore
 ): EvaluatorBase<RecordType> {
   return createEvaluator<RecordType>(
-    // Pass `example` through by reference (rather than destructuring and
-    // rebuilding a new object) so callers that share one computed result by
-    // caching on object identity (e.g. `createPrecisionRecallFScoreEvaluators`)
-    // actually get a cache hit.
     (example) => {
       const result = compute(example, options);
       return { score: result[field] };

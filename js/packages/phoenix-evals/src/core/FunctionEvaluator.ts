@@ -3,6 +3,7 @@ import type {
   EvaluationResult,
   ObjectMapping,
 } from "../types";
+import { remapObject } from "../utils/objectMappingUtils";
 import { EvaluatorBase } from "./EvaluatorBase";
 
 type FunctionEvaluatorArgs<RecordType extends Record<string, unknown>> =
@@ -21,7 +22,11 @@ export class FunctionEvaluator<
     this.evaluateFn = evaluateFn;
   }
   async evaluate(args: RecordType): Promise<EvaluationResult> {
-    return this.evaluateFn(args);
+    return this.evaluateFn(
+      this.inputMapping
+        ? remapObject<RecordType>(args, this.inputMapping)
+        : args
+    );
   }
   bindInputMapping(
     inputMapping: ObjectMapping<RecordType>

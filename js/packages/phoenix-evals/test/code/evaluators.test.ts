@@ -6,6 +6,7 @@ import { createFBetaEvaluator } from "../../src/code/createFBetaEvaluator";
 import { createPrecisionEvaluator } from "../../src/code/createPrecisionEvaluator";
 import { createPrecisionRecallFScoreEvaluators } from "../../src/code/createPrecisionRecallFScoreEvaluators";
 import { createRecallEvaluator } from "../../src/code/createRecallEvaluator";
+import { bindEvaluator } from "../../src/utils/bindEvaluator";
 
 vi.mock(
   "../../src/code/classificationMetrics",
@@ -127,6 +128,37 @@ describe("createPrecisionRecallFScoreEvaluators", () => {
     await recall.evaluate(multiClassExample);
     await fScore.evaluate(multiClassExample);
 
+    expect(computePrecisionRecallFScore).toHaveBeenCalledTimes(1);
+  });
+
+  it("computes the confusion matrix once across all three evaluators bound to the same input mapping", async () => {
+    const { computePrecisionRecallFScore } =
+      await import("../../src/code/classificationMetrics");
+    type LabeledRecord = ClassificationMetricsModule.ClassificationExample & {
+      labels: string[];
+      predictions: string[];
+    };
+    const record: LabeledRecord = {
+      expected: ["cat"],
+      output: ["dog"],
+      labels: multiClassExample.expected,
+      predictions: multiClassExample.output,
+    };
+    const inputMapping = { expected: "labels", output: "predictions" };
+    const { precision, recall, fScore } =
+      createPrecisionRecallFScoreEvaluators<LabeledRecord>({
+        average: "micro",
+      });
+
+    const [precisionResult, recallResult, fScoreResult] = await Promise.all(
+      [precision, recall, fScore].map((evaluator) =>
+        bindEvaluator(evaluator, { inputMapping }).evaluate(record)
+      )
+    );
+
+    expect(precisionResult.score).toBeCloseTo(0.75, 10);
+    expect(recallResult.score).toBeCloseTo(0.75, 10);
+    expect(fScoreResult.score).toBeCloseTo(0.75, 10);
     expect(computePrecisionRecallFScore).toHaveBeenCalledTimes(1);
   });
 
