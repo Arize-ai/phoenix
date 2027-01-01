@@ -21,6 +21,7 @@ VERDICT_WORDS = {
     "not_supported": "unsupported",
 }
 BOOLEAN_KEY = re.compile(r"support|ground")
+NEGATED_BOOLEAN_KEY = re.compile(r"(?:un|not|non)(?:supported|grounded)")
 LEAKED_WORD = re.compile(r"\b(?:un)?supported\b|needs[\s_-]?review", re.IGNORECASE)
 LEAKED_KEY = re.compile(
     r"label|verdict|review|annotation|explanation|expected|supported|grounded", re.IGNORECASE
@@ -51,10 +52,12 @@ def verdict(output: Any) -> str | None:
             if word in VERDICT_WORDS:
                 found.add(VERDICT_WORDS[word])
             elif BOOLEAN_KEY.search(key) and word in ("true", "false"):
-                found.add("supported" if word == "true" else "unsupported")
+                is_supported = (word == "true") != bool(NEGATED_BOOLEAN_KEY.search(key))
+                found.add("supported" if is_supported else "unsupported")
         elif isinstance(value, (bool, int, float)) and BOOLEAN_KEY.search(key):
             if value in (0, 1):
-                found.add("supported" if value else "unsupported")
+                is_supported = bool(value) != bool(NEGATED_BOOLEAN_KEY.search(key))
+                found.add("supported" if is_supported else "unsupported")
     return found.pop() if len(found) == 1 else None
 
 
