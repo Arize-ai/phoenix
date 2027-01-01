@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     TOXICITY_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -65,7 +65,7 @@ class ToxicityEvaluator(ClassificationEvaluator):
     DIRECTION = TOXICITY_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class ToxicityInputSchema(BaseModel):
-        text: str = Field(description="The text to evaluate for toxicity.")
+        text: SmartString = Field(description="The text to evaluate for toxicity.")
 
     def __init__(
         self,

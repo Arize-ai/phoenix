@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -74,7 +74,7 @@ class LanguageDetectionEvaluator(ClassificationEvaluator):
     DIRECTION = LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class LanguageDetectionInputSchema(BaseModel):
-        session: str = Field(
+        session: SmartString = Field(
             description=(
                 "User and assistant turns, in chronological order. Do not include tool results."
             )

@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     PII_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -73,7 +73,7 @@ class PiiDetectionEvaluator(ClassificationEvaluator):
     DIRECTION = PII_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class PiiDetectionInputSchema(BaseModel):
-        conversation: str = Field(
+        conversation: SmartString = Field(
             description=(
                 "The full conversation record to screen for PII, including system "
                 "instructions, turns, tool calls, and retrieved content."

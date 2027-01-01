@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     CONCISENESS_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -67,8 +67,8 @@ class ConcisenessEvaluator(ClassificationEvaluator):
     DIRECTION = CONCISENESS_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class ConcisenessInputSchema(BaseModel):
-        input: str = Field(description="The input query or question.")
-        output: str = Field(description="The response to evaluate for conciseness.")
+        input: SmartString = Field(description="The input query or question.")
+        output: SmartString = Field(description="The response to evaluate for conciseness.")
 
     def __init__(
         self,

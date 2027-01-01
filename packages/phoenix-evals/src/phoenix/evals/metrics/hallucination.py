@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     HALLUCINATION_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -85,12 +85,12 @@ class HallucinationEvaluator(ClassificationEvaluator):
     DIRECTION = HALLUCINATION_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class HallucinationInputSchema(BaseModel):
-        input: str = Field(
+        input: SmartString = Field(
             description="The full conversation history the assistant had access to "
             "(prior turns, tool calls, and tool results); its last message is the "
             "user turn being answered."
         )
-        output: str = Field(description="The assistant's latest response to classify.")
+        output: SmartString = Field(description="The assistant's latest response to classify.")
 
     def __init__(
         self,

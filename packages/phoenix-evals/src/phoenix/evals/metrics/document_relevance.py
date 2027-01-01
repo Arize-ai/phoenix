@@ -7,7 +7,7 @@ from ..__generated__.classification_evaluator_configs import (
     DOCUMENT_RELEVANCE_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -69,8 +69,10 @@ class DocumentRelevanceEvaluator(ClassificationEvaluator):
     DIRECTION = DOCUMENT_RELEVANCE_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class DocumentRelevanceInputSchema(BaseModel):
-        input: str = Field(description="The input query.")
-        document_text: str = Field(description="The document being evaluated for relevance.")
+        input: SmartString = Field(description="The input query.")
+        document_text: SmartString = Field(
+            description="The document being evaluated for relevance."
+        )
 
     def __init__(
         self,

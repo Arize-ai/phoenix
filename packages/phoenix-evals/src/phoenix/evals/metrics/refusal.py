@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     REFUSAL_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -69,8 +69,8 @@ class RefusalEvaluator(ClassificationEvaluator):
     DIRECTION = REFUSAL_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class RefusalInputSchema(BaseModel):
-        input: str = Field(description="The user's query or question.")
-        output: str = Field(description="The LLM response to evaluate for refusal.")
+        input: SmartString = Field(description="The user's query or question.")
+        output: SmartString = Field(description="The LLM response to evaluate for refusal.")
 
     def __init__(
         self,

@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     FAITHFULNESS_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -70,9 +70,9 @@ class FaithfulnessEvaluator(ClassificationEvaluator):
     DIRECTION = FAITHFULNESS_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class FaithfulnessInputSchema(BaseModel):
-        input: str = Field(description="The input query.")
-        output: str = Field(description="The response to the query.")
-        context: str = Field(description="The context or reference text.")
+        input: SmartString = Field(description="The input query.")
+        output: SmartString = Field(description="The response to the query.")
+        context: SmartString = Field(description="The context or reference text.")
 
     def __init__(
         self,

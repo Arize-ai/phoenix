@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     TOOL_SELECTION_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -73,11 +73,11 @@ class ToolSelectionEvaluator(ClassificationEvaluator):
     DIRECTION = TOOL_SELECTION_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class ToolSelectionInputSchema(BaseModel):
-        input: str = Field(description="The input query or conversation.")
-        available_tools: str = Field(
+        input: SmartString = Field(description="The input query or conversation.")
+        available_tools: SmartString = Field(
             description="A list of available tools that the LLM could use."
         )
-        tool_selection: str = Field(description="The tool or tools selected by the LLM.")
+        tool_selection: SmartString = Field(description="The tool or tools selected by the LLM.")
 
     def __init__(
         self,

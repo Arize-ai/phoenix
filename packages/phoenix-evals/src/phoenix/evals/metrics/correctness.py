@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     CORRECTNESS_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -67,8 +67,8 @@ class CorrectnessEvaluator(ClassificationEvaluator):
     DIRECTION = CORRECTNESS_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class CorrectnessInputSchema(BaseModel):
-        input: str = Field(description="The input query or question.")
-        output: str = Field(description="The response to evaluate for correctness.")
+        input: SmartString = Field(description="The input query or question.")
+        output: SmartString = Field(description="The response to evaluate for correctness.")
 
     def __init__(
         self,

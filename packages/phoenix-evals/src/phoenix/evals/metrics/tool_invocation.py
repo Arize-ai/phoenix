@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     TOOL_INVOCATION_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -116,12 +116,12 @@ class ToolInvocationEvaluator(ClassificationEvaluator):
     DIRECTION = TOOL_INVOCATION_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class ToolInvocationInputSchema(BaseModel):
-        input: str = Field(description="The input query or conversation context.")
-        available_tools: str = Field(
+        input: SmartString = Field(description="The input query or conversation context.")
+        available_tools: SmartString = Field(
             description="The available tool schemas, either as JSON schema or human-readable \
             format."
         )
-        tool_selection: str = Field(
+        tool_selection: SmartString = Field(
             description="The tool invocation(s) made by the LLM, including arguments."
         )
 
