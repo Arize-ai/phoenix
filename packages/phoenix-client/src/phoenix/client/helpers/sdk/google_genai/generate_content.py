@@ -246,8 +246,8 @@ def _to_model_kwargs(
     /,
 ) -> GoogleGenAIModelKwargs:
     invocation_parameters: v1.PromptGoogleInvocationParametersContent = (
-        obj["invocation_parameters"]["google"]
-        if "invocation_parameters" in obj and obj["invocation_parameters"]["type"] == "google"
+        _InvocationParametersConversion.to_google(obj["invocation_parameters"])
+        if "invocation_parameters" in obj
         else {}
     )
     from google.genai import types as genai_types
@@ -325,6 +325,47 @@ class _ThinkingConfigConversion:
 
 
 class _InvocationParametersConversion:
+    @staticmethod
+    def to_google(
+        obj: Union[
+            v1.PromptOpenAIInvocationParameters,
+            v1.PromptAzureOpenAIInvocationParameters,
+            v1.PromptAnthropicInvocationParameters,
+            v1.PromptGoogleInvocationParameters,
+            v1.PromptDeepSeekInvocationParameters,
+            v1.PromptXAIInvocationParameters,
+            v1.PromptOllamaInvocationParameters,
+            v1.PromptAwsInvocationParameters,
+            v1.PromptCerebrasInvocationParameters,
+            v1.PromptFireworksInvocationParameters,
+            v1.PromptGroqInvocationParameters,
+            v1.PromptMoonshotInvocationParameters,
+            v1.PromptPerplexityInvocationParameters,
+            v1.PromptTogetherInvocationParameters,
+            v1.PromptZAIInvocationParameters,
+            v1.PromptMetaInvocationParameters,
+        ],
+    ) -> v1.PromptGoogleInvocationParametersContent:
+        if obj["type"] == "google":
+            return obj["google"]
+        # Every other provider stores its parameters under its own type, using either
+        # the OpenAI names or the Anthropic ones.
+        parameters = cast("Mapping[str, Any]", obj).get(obj["type"]) or {}
+        ans: dict[str, Any] = {}
+        for source, target in (
+            ("temperature", "temperature"),
+            ("top_p", "top_p"),
+            ("frequency_penalty", "frequency_penalty"),
+            ("presence_penalty", "presence_penalty"),
+            ("max_tokens", "max_output_tokens"),
+            ("max_completion_tokens", "max_output_tokens"),
+            ("stop", "stop_sequences"),
+            ("stop_sequences", "stop_sequences"),
+        ):
+            if source in parameters:
+                ans[target] = parameters[source]
+        return cast(v1.PromptGoogleInvocationParametersContent, ans)
+
     @staticmethod
     def from_google(
         obj: genai_types.GenerateContentConfig,
