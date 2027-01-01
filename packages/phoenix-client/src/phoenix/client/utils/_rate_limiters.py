@@ -107,7 +107,7 @@ class AdaptiveTokenBucket:
 
     def available_requests(self) -> float:
         now = time.time()
-        time_since_last_checked = time.time() - self.last_checked
+        time_since_last_checked = now - self.last_checked
         self.tokens = min(self.max_tokens(), self.rate * time_since_last_checked + self.tokens)
         self.last_checked = now
         return self.tokens
@@ -205,8 +205,8 @@ class RateLimiter:
                 self._throttler.on_rate_limit_error(request_start_time, verbose=self._verbose)
                 for _attempt in range(self._max_rate_limit_retries):
                     try:
-                        request_start_time = time.time()
                         self._throttler.wait_until_ready()
+                        request_start_time = time.time()
                         return fn(*args, **kwargs)
                     except self._rate_limit_error:
                         self._throttler.on_rate_limit_error(
