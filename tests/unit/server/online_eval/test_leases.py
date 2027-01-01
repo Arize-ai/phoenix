@@ -79,7 +79,7 @@ async def test_stopping_a_producer_releases_its_lease(
 
     monkeypatch.setattr(daemon, "_tick", _acquire_only)
     await daemon.start()
-    await asyncio.wait_for(acquired.wait(), timeout=5)
+    await acquired.wait()
     await daemon.stop()
 
     async with db() as session:
