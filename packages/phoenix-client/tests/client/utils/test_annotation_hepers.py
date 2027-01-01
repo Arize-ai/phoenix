@@ -925,3 +925,18 @@ class TestPublicWrapperFunctions:
         annotation = chunks[0][0]
         # span_id: NOW stripped (removes whitespace from DataFrame)
         assert annotation["span_id"] == "span_from_df"
+
+    def test_validate_rejects_bool_for_int(self) -> None:
+        from phoenix.client.utils._annotation_helpers import (
+            _validate_column_values,
+            _validate_index_level_values,
+        )
+
+        df = pd.DataFrame(
+            {"document_position": [True]},
+            index=pd.Index([False], name="document_position"),
+        )
+        with pytest.raises(ValueError, match="must be of type int"):
+            _validate_column_values(df, "document_position", int, "document_position")
+        with pytest.raises(ValueError, match="must be of type int"):
+            _validate_index_level_values(df, "document_position", int)

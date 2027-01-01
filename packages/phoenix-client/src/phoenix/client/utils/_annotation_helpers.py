@@ -165,7 +165,10 @@ def _validate_column_values(
         if (dataframe.loc[:, column].str.strip() == "").any():  # pyright: ignore[reportUnknownMemberType]
             raise ValueError(f"{value_description} values must be non-empty strings")
     else:
-        if not all(isinstance(x, expected_type) for x in dataframe.loc[:, column]):  # pyright: ignore[reportUnknownVariableType,reportUnknownMemberType]
+        if not all(
+            isinstance(x, expected_type) and not (expected_type is int and isinstance(x, bool))
+            for x in dataframe.loc[:, column]  # pyright: ignore[reportUnknownVariableType,reportUnknownMemberType]
+        ):
             raise ValueError(f"{value_description} values must be of type {expected_type.__name__}")
 
 
@@ -198,7 +201,10 @@ def _validate_index_level_values(
         if (pd.Series(level_values).str.strip() == "").any():  # pyright: ignore[reportUnknownMemberType,reportUnknownArgumentType]
             raise ValueError(f"Index level '{index_name}' values must be non-empty strings")
     else:
-        if not all(isinstance(x, expected_type) for x in level_values):  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType]
+        if not all(
+            isinstance(x, expected_type) and not (expected_type is int and isinstance(x, bool))
+            for x in level_values  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType]
+        ):
             raise ValueError(
                 f"Index level '{index_name}' values must be of type {expected_type.__name__}"
             )
