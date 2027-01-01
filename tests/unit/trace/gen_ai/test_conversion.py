@@ -141,6 +141,45 @@ def test_chat_span_output_message_without_finish_reason_keeps_output_messages() 
     assert out[SpanAttributes.LLM_FINISH_REASON] == "end_turn"
 
 
+def test_structured_input_messages_match_json_string() -> None:
+    """The OTLP decoder can pass a nested list of dicts instead of a JSON string;
+    structured input must convert identically to the JSON-string attribute."""
+    messages = [{"role": "user", "parts": [{"type": "text", "content": "Hi"}]}]
+    structured = get_openinference_message_attributes({gen_ai.GEN_AI_INPUT_MESSAGES: messages})
+    encoded = get_openinference_message_attributes(
+        {gen_ai.GEN_AI_INPUT_MESSAGES: json.dumps(messages)}
+    )
+    assert structured == encoded
+    assert (
+        structured[f"{SpanAttributes.LLM_INPUT_MESSAGES}.0.{MessageAttributes.MESSAGE_CONTENT}"]
+        == "Hi"
+    )
+
+
+def test_structured_output_messages_match_json_string_and_do_not_mutate_input() -> None:
+    messages = [{"role": "assistant", "parts": [{"type": "text", "content": "hello"}]}]
+    structured = get_openinference_message_attributes({gen_ai.GEN_AI_OUTPUT_MESSAGES: messages})
+    encoded = get_openinference_message_attributes(
+        {gen_ai.GEN_AI_OUTPUT_MESSAGES: json.dumps(messages)}
+    )
+    assert structured == encoded
+    # The missing finish_reason forgiveness must not write into the decoded attrs.
+    assert "finish_reason" not in messages[0]
+
+
+def test_structured_system_instructions_match_json_string() -> None:
+    parts = [{"type": "text", "content": "Be helpful."}]
+    structured = get_openinference_message_attributes({gen_ai.GEN_AI_SYSTEM_INSTRUCTIONS: parts})
+    encoded = get_openinference_message_attributes(
+        {gen_ai.GEN_AI_SYSTEM_INSTRUCTIONS: json.dumps(parts)}
+    )
+    assert structured == encoded
+    assert (
+        structured[f"{SpanAttributes.LLM_INPUT_MESSAGES}.0.{MessageAttributes.MESSAGE_CONTENT}"]
+        == "Be helpful."
+    )
+
+
 # ---------------------------------------------------------------------------
 # span kind inference (exercised through the public entry point)
 # ---------------------------------------------------------------------------
@@ -951,6 +990,23 @@ def test_tool_definition_missing_type_defaults_to_function() -> None:
     }
 
 
+def test_structured_tool_definitions_match_json_string_and_do_not_mutate_input() -> None:
+    defs = [
+        {
+            "name": "get_weather",
+            "description": "Look up the weather.",
+            "parameters": {"type": "object", "properties": {"city": {"type": "string"}}},
+        }
+    ]
+    structured = get_openinference_tool_attributes({gen_ai.GEN_AI_TOOL_DEFINITIONS: defs})
+    encoded = get_openinference_tool_attributes({gen_ai.GEN_AI_TOOL_DEFINITIONS: json.dumps(defs)})
+    assert structured == encoded
+    schema = _as_json(structured[f"{SpanAttributes.LLM_TOOLS}.0.{ToolAttributes.TOOL_JSON_SCHEMA}"])
+    assert schema["function"]["name"] == "get_weather"
+    # The missing-type forgiveness must not mutate the decoded attribute.
+    assert "type" not in defs[0]
+
+
 def test_tool_definition_with_only_name_defaults_to_function() -> None:
     """Anthropic's web_search server-side tool comes through as ``[{"name": "web_search"}]``
     — a sparse definition with no description or parameters. Default-to-function still
@@ -1078,6 +1134,26 @@ def test_retrieval_documents_with_extras() -> None:
     assert out[f"{base0}.{DocumentAttributes.DOCUMENT_METADATA}"] == '{"source": "wiki"}'
     assert out[f"{base1}.{DocumentAttributes.DOCUMENT_ID}"] == "doc-2"
     assert f"{base1}.{DocumentAttributes.DOCUMENT_METADATA}" not in out
+
+
+def test_structured_retrieval_documents_match_json_string() -> None:
+    docs = [
+        {"id": "doc-1", "score": 0.9, "content": "first"},
+        {"id": "doc-2", "score": 0.5, "content": "second"},
+    ]
+    structured = get_openinference_retrieval_attributes(
+        {gen_ai.GEN_AI_RETRIEVAL_DOCUMENTS: docs},
+        span_kind=OpenInferenceSpanKindValues.RETRIEVER.value,
+    )
+    encoded = get_openinference_retrieval_attributes(
+        {gen_ai.GEN_AI_RETRIEVAL_DOCUMENTS: json.dumps(docs)},
+        span_kind=OpenInferenceSpanKindValues.RETRIEVER.value,
+    )
+    assert structured == encoded
+    assert (
+        structured[f"{SpanAttributes.RETRIEVAL_DOCUMENTS}.0.{DocumentAttributes.DOCUMENT_ID}"]
+        == "doc-1"
+    )
 
 
 def test_one_malformed_document_drops_the_whole_payload() -> None:

@@ -608,19 +608,42 @@ def _definition_to_oi_schema(
 _R = TypeVar("_R")
 
 
+def _coerce_list_value(value: Any) -> Optional[list[Any]]:
+    """Return the list behind a list attribute.
+
+    OTel attributes are usually JSON strings, but the OTLP decoder can also
+    hand over an already-decoded list/tuple of nested dicts. Return ``None``
+    when the value is neither a JSON list nor a sequence."""
+    if isinstance(value, (str, bytes, bytearray)):
+        try:
+            decoded = json.loads(value)
+        except (TypeError, ValueError):
+            return None
+        return decoded if isinstance(decoded, list) else None
+    if isinstance(value, Sequence):
+        return list(value)
+    return None
+
+
 def _validate_root_list(
     value: Any,
     model_cls: type[RootModel[list[_R]]],
 ) -> list[_R]:
-    """Validate a JSON-list attribute end-to-end with pydantic-core's JSON parser.
+    """Validate a list attribute end-to-end with pydantic-core's JSON parser.
 
     A single malformed item drops the whole payload (MVP tradeoff for using the
-    fast ``model_validate_json`` path). The OTel-emitted attribute is always a JSON
-    string; non-string values yield an empty list."""
-    if not isinstance(value, (str, bytes, bytearray)):
+    fast ``model_validate_json`` path). The OTel-emitted attribute is usually a
+    JSON string; an already-decoded list/tuple is validated directly. Other
+    values yield an empty list."""
+    if isinstance(value, (str, bytes, bytearray)):
+        try:
+            return model_cls.model_validate_json(value).root
+        except ValidationError:
+            return []
+    if not isinstance(value, Sequence):
         return []
     try:
-        return model_cls.model_validate_json(value).root
+        return model_cls.model_validate(list(value)).root
     except ValidationError:
         return []
 
@@ -633,14 +656,11 @@ def _validate_output_messages(value: Any) -> list[OutputMessage]:
     and producers such as the Anthropic SDK omit it. Without this the whole list
     fails validation and silently drops. A missing value is filled with ``""``,
     which ``_flatten_message`` already skips."""
-    if not isinstance(value, (str, bytes, bytearray)):
+    items = _coerce_list_value(value)
+    if items is None:
         return []
-    try:
-        items = json.loads(value)
-    except (TypeError, ValueError):
-        return []
-    if not isinstance(items, list):
-        return []
+    # Copy dict items so the forgiveness step never mutates the decoded OTLP attrs.
+    items = [dict(item) if isinstance(item, dict) else item for item in items]
     for item in items:
         if isinstance(item, dict) and "finish_reason" not in item:
             item["finish_reason"] = ""
@@ -661,14 +681,11 @@ def _validate_tool_definitions(
     fails validation and silently drops. We default missing ``type`` to ``"function"``
     (matching how Anthropic models the tools internally) so these definitions still
     surface as ``llm.tools`` instead of vanishing."""
-    if not isinstance(value, (str, bytes, bytearray)):
+    items = _coerce_list_value(value)
+    if items is None:
         return []
-    try:
-        items = json.loads(value)
-    except (TypeError, ValueError):
-        return []
-    if not isinstance(items, list):
-        return []
+    # Copy dict items so the default does not mutate the decoded OTLP attrs.
+    items = [dict(item) if isinstance(item, dict) else item for item in items]
     for item in items:
         if isinstance(item, dict) and "type" not in item:
             item["type"] = "function"
