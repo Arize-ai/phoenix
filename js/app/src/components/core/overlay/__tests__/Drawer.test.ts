@@ -1,5 +1,11 @@
 import { act, createElement, type ReactNode } from "react";
-import { Dialog } from "react-aria-components";
+import {
+  Dialog,
+  ListBox,
+  ListBoxItem,
+  ToggleButton,
+  ToggleButtonGroup,
+} from "react-aria-components";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -231,6 +237,78 @@ describe("Drawer", () => {
     });
 
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  describe("Escape", () => {
+    function renderDrawerAround(content: ReactNode) {
+      const onClose = vi.fn();
+      act(() => {
+        root.render(createElement(Drawer, { isOpen: true, onClose }, content));
+      });
+      return onClose;
+    }
+
+    function pressEscapeOn(element: Element | null) {
+      expect(element).not.toBeNull();
+      act(() => {
+        (element as HTMLElement).focus();
+        element?.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            bubbles: true,
+            code: "Escape",
+            key: "Escape",
+          })
+        );
+      });
+    }
+
+    it("closes from a focused list option, such as a session turn", () => {
+      const onClose = renderDrawerAround(
+        createElement(
+          ListBox,
+          {
+            "aria-label": "Session turns",
+            disallowEmptySelection: true,
+            selectedKeys: ["turn-1"],
+            selectionMode: "single",
+          },
+          createElement(ListBoxItem, { id: "turn-1" }, "Turn 1"),
+          createElement(ListBoxItem, { id: "turn-2" }, "Turn 2")
+        )
+      );
+
+      pressEscapeOn(container.querySelector('[role="option"]'));
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes from a focused toggle button radio", () => {
+      const onClose = renderDrawerAround(
+        createElement(
+          ToggleButtonGroup,
+          {
+            "aria-label": "View",
+            defaultSelectedKeys: ["details"],
+            selectionMode: "single",
+          },
+          createElement(ToggleButton, { id: "details" }, "Details")
+        )
+      );
+
+      pressEscapeOn(container.querySelector('[role="radio"]'));
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves Escape to a focused text field", () => {
+      const onClose = renderDrawerAround(
+        createElement("input", { "aria-label": "Name", type: "text" })
+      );
+
+      pressEscapeOn(container.querySelector("input"));
+
+      expect(onClose).not.toHaveBeenCalled();
+    });
   });
 
   it("clamps the hard minimum when an isolated host is narrower", () => {

@@ -424,8 +424,12 @@ export function Drawer({
   // drawer can be dismissed while interacting with the content behind it.
   // Guarded on the frame's blocked state because this listener sits outside
   // React Aria's overlay stack: an open viewport modal owns Escape.
+  // react-hotkeys-hook skips form fields by default; list options (session
+  // turns) and toggle-button radios aren't typing targets, so let them through.
+  // Popovers holding options stop Escape before it reaches this listener.
   useHotkeys("Escape", () => onClose?.(), {
     enabled: isOpen && !(frame?.isViewportBlocked ?? false),
+    enableOnFormTags: ["option", "radio"],
   });
 
   if (!isOpen || (frame && !drawerHostElement)) return null;
