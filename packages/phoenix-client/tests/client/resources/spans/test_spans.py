@@ -1,5 +1,6 @@
 import json
 import warnings
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -652,3 +653,216 @@ class TestGetSpansSort:
         client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
         spans = Spans(client).get_spans(project_identifier="my-project")
         assert len(spans) == 1
+
+
+_SPAN_TIME_RANGE_CASES = [
+    pytest.param(
+        "Asia/Kolkata",
+        datetime(2026, 12, 7, 11, 0),
+        datetime(2026, 12, 7, 12, 0),
+        "2026-12-07T05:30:00+00:00",
+        "2026-12-07T06:30:00+00:00",
+        id="naive-half-hour-offset",
+    ),
+    pytest.param(
+        "America/Los_Angeles",
+        datetime(2026, 1, 15, 12, 0),
+        datetime(2026, 1, 15, 13, 0),
+        "2026-01-15T20:00:00+00:00",
+        "2026-01-15T21:00:00+00:00",
+        id="naive-standard-time",
+    ),
+    pytest.param(
+        "America/Los_Angeles",
+        datetime(2026, 7, 15, 12, 0),
+        datetime(2026, 7, 15, 13, 0),
+        "2026-07-15T19:00:00+00:00",
+        "2026-07-15T20:00:00+00:00",
+        id="naive-daylight-time",
+    ),
+    pytest.param(
+        "America/Los_Angeles",
+        pd.Timestamp("2026-07-15 12:00"),
+        pd.Timestamp("2026-07-15 13:00"),
+        "2026-07-15T19:00:00+00:00",
+        "2026-07-15T20:00:00+00:00",
+        id="naive-pandas-timestamp",
+    ),
+    pytest.param(
+        "UTC",
+        datetime.min,
+        datetime(2026, 1, 1, 0, 0),
+        "0001-01-01T00:00:00+00:00",
+        "2026-01-01T00:00:00+00:00",
+        id="naive-datetime-min",
+    ),
+    pytest.param(
+        "Asia/Kolkata",
+        datetime.min,
+        datetime(2026, 12, 7, 12, 0),
+        "0001-01-01T00:00:00+00:00",
+        "2026-12-07T06:30:00+00:00",
+        id="naive-datetime-min-east-of-utc",
+    ),
+    pytest.param(
+        "America/Los_Angeles",
+        datetime(2026, 1, 15, 12, 0),
+        datetime.max,
+        "2026-01-15T20:00:00+00:00",
+        "9999-12-31T23:59:59.999999+00:00",
+        id="naive-datetime-max-west-of-utc",
+    ),
+    pytest.param(
+        "America/Los_Angeles",
+        datetime(2026, 12, 7, 11, 0, tzinfo=timezone(timedelta(hours=5, minutes=30))),
+        datetime(2026, 12, 7, 6, 30, tzinfo=timezone.utc),
+        "2026-12-07T05:30:00+00:00",
+        "2026-12-07T06:30:00+00:00",
+        id="aware-datetimes-normalized-to-utc",
+    ),
+]
+
+
+class TestGetSpansTimeRange:
+    @pytest.mark.parametrize(
+        ("local_time_zone", "start_time", "end_time", "expected_start", "expected_end"),
+        _SPAN_TIME_RANGE_CASES,
+        indirect=["local_time_zone"],
+    )
+    @pytest.mark.usefixtures("local_time_zone")
+    def test_get_spans_normalizes_time_bounds_to_utc(
+        self,
+        start_time: datetime,
+        end_time: datetime,
+        expected_start: str,
+        expected_end: str,
+    ) -> None:
+        transport = _make_handler(
+            expected_params={
+                "start_time": [expected_start],
+                "end_time": [expected_end],
+            }
+        )
+        with httpx.Client(transport=transport, base_url="http://test") as client:
+            spans = Spans(client).get_spans(
+                project_identifier="my-project",
+                start_time=start_time,
+                end_time=end_time,
+            )
+        assert len(spans) == 1
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ("local_time_zone", "start_time", "end_time", "expected_start", "expected_end"),
+        _SPAN_TIME_RANGE_CASES,
+        indirect=["local_time_zone"],
+    )
+    @pytest.mark.usefixtures("local_time_zone")
+    async def test_async_get_spans_normalizes_time_bounds_to_utc(
+        self,
+        start_time: datetime,
+        end_time: datetime,
+        expected_start: str,
+        expected_end: str,
+    ) -> None:
+        transport = _make_handler(
+            expected_params={
+                "start_time": [expected_start],
+                "end_time": [expected_end],
+            }
+        )
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            spans = await AsyncSpans(client).get_spans(
+                project_identifier="my-project",
+                start_time=start_time,
+                end_time=end_time,
+            )
+        assert len(spans) == 1
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("local_time_zone", ["Asia/Kolkata"], indirect=True)
+    @pytest.mark.usefixtures("local_time_zone")
+    async def test_get_spans_matches_get_spans_dataframe_for_naive_bounds(self) -> None:
+        dataframe_bounds: list[tuple[object, object]] = []
+        list_bounds: list[tuple[str, str]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path.endswith("/v1/spans"):
+                body = json.loads(request.content)
+                dataframe_bounds.append((body["start_time"], body["end_time"]))
+                return httpx.Response(200, json={"data": []})
+            query_params = parse_qs(urlparse(str(request.url)).query)
+            list_bounds.append((query_params["start_time"][0], query_params["end_time"][0]))
+            return httpx.Response(200, json={"data": [_make_span()], "next_cursor": None})
+
+        naive_start = datetime(2026, 12, 7, 11, 0)
+        naive_end = datetime(2026, 12, 7, 12, 0)
+        expected = ("2026-12-07T05:30:00+00:00", "2026-12-07T06:30:00+00:00")
+
+        transport = httpx.MockTransport(handler)
+        with httpx.Client(transport=transport, base_url="http://test") as sync_client:
+            Spans(sync_client).get_spans_dataframe(
+                project_identifier="my-project",
+                start_time=naive_start,
+                end_time=naive_end,
+            )
+            Spans(sync_client).get_spans(
+                project_identifier="my-project",
+                start_time=naive_start,
+                end_time=naive_end,
+            )
+
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as async_client:
+            await AsyncSpans(async_client).get_spans_dataframe(
+                project_identifier="my-project",
+                start_time=naive_start,
+                end_time=naive_end,
+            )
+            await AsyncSpans(async_client).get_spans(
+                project_identifier="my-project",
+                start_time=naive_start,
+                end_time=naive_end,
+            )
+
+        assert dataframe_bounds == [expected, expected]
+        assert list_bounds == [expected, expected]
+
+    @pytest.mark.anyio
+    async def test_naive_bounds_are_converted_to_utc_across_pages(self) -> None:
+        naive_start = datetime(2026, 12, 7, 11, 0)
+        naive_end = datetime(2026, 12, 7, 12, 0)
+        expected_start = naive_start.astimezone(timezone.utc).isoformat()
+        expected_end = naive_end.astimezone(timezone.utc).isoformat()
+        call_count = 0
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal call_count
+            query_params = parse_qs(urlparse(str(request.url)).query)
+            assert query_params["start_time"] == [expected_start]
+            assert query_params["end_time"] == [expected_end]
+            call_count += 1
+            next_cursor = "U3Bhbjoy" if call_count % 2 == 1 else None
+            return httpx.Response(
+                200,
+                json={"data": [_make_span()], "next_cursor": next_cursor},
+            )
+
+        transport = httpx.MockTransport(handler)
+        with httpx.Client(transport=transport, base_url="http://test") as sync_client:
+            sync_spans = Spans(sync_client).get_spans(
+                project_identifier="my-project",
+                start_time=naive_start,
+                end_time=naive_end,
+                limit=150,
+            )
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as async_client:
+            async_spans = await AsyncSpans(async_client).get_spans(
+                project_identifier="my-project",
+                start_time=naive_start,
+                end_time=naive_end,
+                limit=150,
+            )
+
+        assert len(sync_spans) == 2
+        assert len(async_spans) == 2
+        assert call_count == 4
