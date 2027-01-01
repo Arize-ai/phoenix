@@ -12,7 +12,7 @@ import React, {
 } from "react";
 import { graphql, usePaginationFragment } from "react-relay";
 import { Group, Panel } from "react-resizable-panels";
-import { useNavigate, useResolvedPath, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import type { GraphQLResponse, Observable } from "relay-runtime";
 
 import {
@@ -20,7 +20,6 @@ import {
   Heading,
   Icon,
   Icons,
-  Link,
   OverflowRow,
   Text,
   View,
@@ -54,12 +53,12 @@ import {
 } from "@phoenix/components/table/constants";
 import {
   expandableSelectableTableCSS,
-  TABLE_DATA_CELL_CLASS,
   getCommonPinningStyles,
 } from "@phoenix/components/table/styles";
 import type {
   CellContext,
   ColumnDef,
+  Row,
   Table,
 } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
@@ -85,7 +84,6 @@ import {
   getTraceSelectionSlots,
   isSpanRowSelected,
 } from "@phoenix/utils/traceSelectionUtils";
-import { getTraceDetailsPath } from "@phoenix/utils/urlUtils";
 
 import type {
   SpansTable_spans$key,
@@ -99,6 +97,7 @@ import {
   SpanOutputValueTooltipCell,
 } from "./IOValueTooltipCell";
 import { ProjectTableEmpty } from "./ProjectTableEmpty";
+import { ProjectTableRow } from "./ProjectTableRow";
 import { RetrievalEvaluationLabel } from "./RetrievalEvaluationLabel";
 import { getVisibleSpanAnnotationColumnNames } from "./spanAnnotationUtils";
 import { SpanColumnSelector } from "./SpanColumnSelector";
@@ -122,9 +121,11 @@ import {
   normalizeAnnotationColumnOrder,
   TRACE_ANNOTATIONS_COLUMN_ID,
 } from "./tableUtils";
+import { TraceDetailsLink } from "./TraceDetailsLink";
 import { TraceNotesTableCell } from "./TraceNotesTableCell";
 import { useDeferredPayloadStatus } from "./useDeferredPayloadStatus";
 import { useLoadNextPage } from "./useLoadNextPage";
+import { useNavigateToTraceDetails } from "./useNavigateToTraceDetails";
 import { useSpanAnnotationNames } from "./useSpanAnnotationNames";
 
 type SpansTableProps = {
@@ -179,57 +180,36 @@ const TableBody = <T extends { trace: { traceId: string }; id: string }>({
   isLoadingNext: boolean;
   selectedRowId?: string;
 }) => {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const basePath = useResolvedPath(".").pathname;
+  const navigateToTraceDetails = useNavigateToTraceDetails();
+  const onRowClick = useCallback(
+    (row: Row<T>) =>
+      navigateToTraceDetails({
+        traceId: row.original.trace.traceId,
+        spanNodeId: row.original.id,
+      }),
+    [navigateToTraceDetails]
+  );
   // the caller passes the viewed trace, since its route param name varies
   const selectedTraceSlots = getTraceSelectionSlots({
     routeTraceId: selectedRowId,
     searchParams,
   });
+  const visibleColumns = table.getVisibleLeafColumns();
   return (
     <tbody>
-      {table.getRowModel().rows.map((row) => {
-        const isSelected = isSpanRowSelected(selectedTraceSlots, row.original);
-        return (
-          <tr
-            key={row.id}
-            data-selected={isSelected}
-            onClick={() =>
-              navigate(
-                getTraceDetailsPath({
-                  basePath,
-                  traceId: row.original.trace.traceId,
-                  spanNodeId: row.original.id,
-                  searchParams,
-                })
-              )
-            }
-          >
-            {row.getVisibleCells().map((cell) => {
-              const colSizeVar = `--col-${cell.column.id}-size`;
-              return (
-                <td
-                  key={cell.id}
-                  className={TABLE_DATA_CELL_CLASS}
-                  align={cell.column.columnDef.meta?.textAlign}
-                  style={{
-                    ...getCommonPinningStyles(cell.column),
-                    width: `calc(var(${colSizeVar}) * 1px)`,
-                    maxWidth: `calc(var(${colSizeVar}) * 1px)`,
-                    userSelect:
-                      cell.column.id === CHECKBOX_COLUMN_ID
-                        ? "none"
-                        : undefined,
-                  }}
-                >
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </td>
-              );
-            })}
-          </tr>
-        );
-      })}
+      {table.getRowModel().rows.map((row) => (
+        <ProjectTableRow
+          key={row.id}
+          row={row}
+          visibleColumns={visibleColumns}
+          isSelected={isSpanRowSelected(selectedTraceSlots, row.original)}
+          isChecked={row.getIsSelected()}
+          isSomeChecked={row.getIsSomeSelected()}
+          isExpanded={row.getIsExpanded()}
+          onRowClick={onRowClick}
+        />
+      ))}
       {hasNext ? (
         <LoadMoreRow
           onLoadMore={onLoadNext}
@@ -272,8 +252,7 @@ const MetadataCell = <TData extends { metadata: unknown }, TValue>({
 export function SpansTable(props: SpansTableProps) {
   const { projectEvaluatorId } = props;
   const { persistToUrl } = useSpanFilterActions();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const basePath = useResolvedPath(".").pathname;
+  const [, setSearchParams] = useSearchParams();
   const { fetchKey } = useStreamState();
   //we need a reference to the scrolling element for logic down below
   const isFirstRender = useRef<boolean>(true);
@@ -672,18 +651,10 @@ export function SpansTable(props: SpansTableProps) {
       enableSorting: false,
       cell: ({ getValue, row }) => {
         const span = row.original;
-        const { traceId } = span.trace;
         return (
-          <Link
-            to={getTraceDetailsPath({
-              basePath,
-              traceId,
-              spanNodeId: span.id,
-              searchParams,
-            })}
-          >
+          <TraceDetailsLink traceId={span.trace.traceId} spanNodeId={span.id}>
             <Truncate maxWidth="100%">{getValue() as string}</Truncate>
-          </Link>
+          </TraceDetailsLink>
         );
       },
     },
