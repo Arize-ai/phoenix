@@ -399,7 +399,7 @@ def get_env_grpc_port() -> int:
     """
     if not (port := _resolve_env_tier(_SERVER_LOCATION_ENV_KEYS).get(ENV_PHOENIX_GRPC_PORT)):
         return GRPC_PORT
-    if port.isnumeric():
+    if port.isascii() and port.isdigit():
         return int(port)
     _reject_invalid_env_value(ENV_PHOENIX_GRPC_PORT, port, "Value must be an integer.")
     return GRPC_PORT
