@@ -1184,7 +1184,12 @@ class Datasets:
 
         # Auto-infer keys if none provided
         if not any([input_keys_set, output_keys_set, metadata_keys_set]):
-            input_keys_tuple, output_keys_tuple, metadata_keys_tuple = _infer_keys(table)
+            reserved_keys = split_keys_set | {
+                key for key in (split_key, span_id_key, example_id_key) if key
+            }
+            input_keys_tuple, output_keys_tuple, metadata_keys_tuple = _infer_keys(
+                table, reserved_keys
+            )
             input_keys_set = frozenset(input_keys_tuple)
             output_keys_set = frozenset(output_keys_tuple)
             metadata_keys_set = frozenset(metadata_keys_tuple)
@@ -2063,7 +2068,12 @@ class AsyncDatasets:
 
         # Auto-infer keys if none provided
         if not any([input_keys_set, output_keys_set, metadata_keys_set]):
-            input_keys_tuple, output_keys_tuple, metadata_keys_tuple = _infer_keys(table)
+            reserved_keys = split_keys_set | {
+                key for key in (split_key, span_id_key, example_id_key) if key
+            }
+            input_keys_tuple, output_keys_tuple, metadata_keys_tuple = _infer_keys(
+                table, reserved_keys
+            )
             input_keys_set = frozenset(input_keys_tuple)
             output_keys_set = frozenset(output_keys_tuple)
             metadata_keys_set = frozenset(metadata_keys_tuple)
@@ -2346,11 +2356,13 @@ def _prepare_dataframe_as_csv(
 
 def _infer_keys(
     table: Union[str, Path, "pd.DataFrame"],
+    reserved_keys: frozenset[str] = frozenset(),
 ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
     """
     Infer input/output/metadata keys from table structure.
 
-    Uses pattern matching to detect response/output columns automatically.
+    Uses pattern matching to detect response/output columns automatically. Columns in
+    ``reserved_keys`` hold splits, span IDs or example IDs, so they are left out.
     """
     try:
         import pandas as pd
@@ -2363,6 +2375,10 @@ def _infer_keys(
         if not isinstance(table, (str, Path)):
             raise ValueError("Pandas not available, table must be a CSV file path") from e
         column_headers = _get_csv_column_headers(Path(table))
+
+    column_headers = tuple(header for header in column_headers if header not in reserved_keys)
+    if not column_headers:
+        raise ValueError("No columns left to infer keys from")
 
     # Pattern to match output/response columns
     output_pattern = re.compile(r"(?i)(response|answer|output)s?$")

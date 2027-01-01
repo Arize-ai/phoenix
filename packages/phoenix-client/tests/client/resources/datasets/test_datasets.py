@@ -10,6 +10,7 @@ import httpx
 import pandas as pd
 import pytest
 
+from phoenix.client import AsyncClient, Client
 from phoenix.client.__generated__ import v1
 from phoenix.client.resources.datasets import (
     Dataset,
@@ -625,3 +626,162 @@ class TestUpdateActionFallback:
                 action="append",
             )
         assert mock_client.post.call_count == 1
+
+
+class TestInferredKeysSkipReservedColumns:
+    """Columns named by split/span/example ID keys are not inferred as data keys."""
+
+    _DATA: dict[str, list[str]] = {
+        "row_id": ["r1"],
+        "question": ["q"],
+        "answer": ["a"],
+        "topic": ["t"],
+        "span": ["abc123"],
+        "fold": ["train"],
+    }
+
+    _CASES = [
+        pytest.param(
+            {"span_id_key": "span"},
+            ["question", "row_id"],
+            ["fold", "topic"],
+            id="span_id_key",
+        ),
+        pytest.param(
+            {"split_key": "fold"},
+            ["question", "row_id"],
+            ["span", "topic"],
+            id="split_key",
+        ),
+        pytest.param(
+            {"example_id_key": "row_id"},
+            ["question"],
+            ["fold", "span", "topic"],
+            id="example_id_key",
+        ),
+        pytest.param(
+            {"split_keys": ["topic", "fold"]},
+            ["question", "row_id"],
+            ["span"],
+            id="split_keys",
+            marks=pytest.mark.filterwarnings("ignore:split_keys is deprecated"),
+        ),
+        pytest.param(
+            {"span_id_key": "span", "split_key": "fold", "example_id_key": "row_id"},
+            ["question"],
+            ["topic"],
+            id="all",
+        ),
+    ]
+
+    _TARGETS: dict[str, dict[str, Any]] = {
+        "create_dataset": {"name": "demo"},
+        "add_examples_to_dataset": {"dataset": {"id": "RGF0YXNldDox", "name": "demo"}},
+    }
+
+    @staticmethod
+    def _handler(uploads: list[bytes]) -> Any:
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/arize_phoenix_version":
+                return httpx.Response(200, text="999.0.0")
+            if request.method == "POST":
+                uploads.append(request.read())
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "dataset_id": "RGF0YXNldDox",
+                        "version_id": "v1",
+                        "id": "RGF0YXNldDox",
+                        "name": "demo",
+                        "examples": [],
+                    }
+                },
+            )
+
+        return handler
+
+    @staticmethod
+    def _form_values(body: bytes, field: str) -> list[str]:
+        marker = f'name="{field}"\r\n\r\n'.encode()
+        return [part.split(b"\r\n", 1)[0].decode() for part in body.split(marker)[1:]]
+
+    def _check(
+        self, uploads: list[bytes], keys: dict[str, Any], inputs: list[str], metadata: list[str]
+    ) -> None:
+        assert len(uploads) == 1
+        assert self._form_values(uploads[0], "input_keys[]") == inputs
+        assert self._form_values(uploads[0], "output_keys[]") == ["answer"]
+        assert self._form_values(uploads[0], "metadata_keys[]") == metadata
+        for field, value in keys.items():
+            if field == "split_keys":
+                assert self._form_values(uploads[0], "split_keys[]") == sorted(value)
+            else:
+                assert self._form_values(uploads[0], field) == [value]
+
+    @pytest.mark.parametrize("method", ["create_dataset", "add_examples_to_dataset"])
+    @pytest.mark.parametrize("source", ["dataframe", "csv"])
+    @pytest.mark.parametrize("keys,inputs,metadata", _CASES)
+    def test_sync(
+        self,
+        tmp_path: Path,
+        method: str,
+        source: str,
+        keys: dict[str, Any],
+        inputs: list[str],
+        metadata: list[str],
+    ) -> None:
+        uploads: list[bytes] = []
+        transport = httpx.MockTransport(self._handler(uploads))
+        client = Client(http_client=httpx.Client(base_url="http://test", transport=transport))
+        upload = getattr(client.datasets, method)
+        upload(**self._TARGETS[method], **self._table(tmp_path, source), **keys)
+        self._check(uploads, keys, inputs, metadata)
+
+    @pytest.mark.parametrize("method", ["create_dataset", "add_examples_to_dataset"])
+    @pytest.mark.parametrize("source", ["dataframe", "csv"])
+    @pytest.mark.parametrize("keys,inputs,metadata", _CASES)
+    async def test_async(
+        self,
+        tmp_path: Path,
+        method: str,
+        source: str,
+        keys: dict[str, Any],
+        inputs: list[str],
+        metadata: list[str],
+    ) -> None:
+        uploads: list[bytes] = []
+        transport = httpx.MockTransport(self._handler(uploads))
+        client = AsyncClient(
+            http_client=httpx.AsyncClient(base_url="http://test", transport=transport)
+        )
+        upload = getattr(client.datasets, method)
+        await upload(**self._TARGETS[method], **self._table(tmp_path, source), **keys)
+        self._check(uploads, keys, inputs, metadata)
+
+    def _table(self, tmp_path: Path, source: str) -> dict[str, Any]:
+        df = pd.DataFrame(self._DATA)
+        if source == "dataframe":
+            return {"dataframe": df}
+        path = tmp_path / "data.csv"
+        df.to_csv(path, index=False)  # pyright: ignore[reportUnknownMemberType]
+        return {"csv_file_path": path}
+
+    def test_explicit_overlap_is_still_rejected(self) -> None:
+        client = Client(
+            http_client=httpx.Client(
+                base_url="http://test", transport=httpx.MockTransport(self._handler([]))
+            )
+        )
+        with pytest.raises(ValueError, match="overlaps with metadata keys"):
+            client.datasets.create_dataset(
+                name="demo",
+                dataframe=pd.DataFrame(self._DATA),
+                input_keys=["question"],
+                metadata_keys=["span"],
+                span_id_key="span",
+            )
+
+    def test_only_reserved_columns_raises(self) -> None:
+        with pytest.raises(ValueError, match="No columns left to infer keys from"):
+            _infer_keys(pd.DataFrame({"span": ["abc123"]}), frozenset(["span"]))
