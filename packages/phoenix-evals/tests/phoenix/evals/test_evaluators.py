@@ -1196,7 +1196,8 @@ class TestCreateEvaluatorDecorator:
             ((False, 0.25), 0.25, "False"),
             ((1, False), 1, "False"),
             ((True,), 1.0, "True"),
-            ((True, False), 0.0, "True"),
+            ((True, False), 1.0, "True"),
+            ((False, True), 0.0, "False"),
             ((0.8,), 0.8, None),
         ],
     )
