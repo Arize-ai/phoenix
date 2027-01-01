@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T13:04:01Z",
-  "models_sha256": "1bb113169aed85526999e0c446a743c6bb34f10a8f01cd59e36d9f7de1d45cf3",
+  "generated_at": "2027-01-01T13:03:55Z",
+  "models_sha256": "88867a7e085cd956f6f8312d7d59d0ca8eb33c89e0bede1eb874bcad8d7ae184",
   "models": [
     {
       "name": "anthropic.claude-3-5-haiku-20241022-v1:0",
@@ -4064,22 +4064,22 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 7.5e-7,
+          "base_rate": 1.5e-6,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 3.75e-6,
+          "base_rate": 7.5e-6,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 7.5e-8,
+          "base_rate": 1.5e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         },
         {
-          "base_rate": 3.75e-6,
+          "base_rate": 7.5e-6,
           "is_prompt": false,
           "token_type": "reasoning"
         }
@@ -4091,22 +4091,22 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 7.5e-7,
+          "base_rate": 1.5e-6,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 3.75e-6,
+          "base_rate": 7.5e-6,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 7.5e-8,
+          "base_rate": 1.5e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         },
         {
-          "base_rate": 3.75e-6,
+          "base_rate": 7.5e-6,
           "is_prompt": false,
           "token_type": "reasoning"
         }
@@ -4118,22 +4118,22 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 7.5e-7,
+          "base_rate": 1.5e-6,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 3.75e-6,
+          "base_rate": 7.5e-6,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 7.5e-8,
+          "base_rate": 1.5e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         },
         {
-          "base_rate": 3.75e-6,
+          "base_rate": 7.5e-6,
           "is_prompt": false,
           "token_type": "reasoning"
         }
@@ -4268,22 +4268,22 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 7.5e-7,
+          "base_rate": 1.5e-6,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 3.75e-6,
+          "base_rate": 7.5e-6,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 7.5e-8,
+          "base_rate": 1.5e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         },
         {
-          "base_rate": 3.75e-6,
+          "base_rate": 7.5e-6,
           "is_prompt": false,
           "token_type": "reasoning"
         }
@@ -4499,27 +4499,27 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 1e-6,
+          "base_rate": 2e-6,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 5e-6,
+          "base_rate": 0.00001,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 1e-7,
+          "base_rate": 2e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         },
         {
-          "base_rate": 1e-6,
+          "base_rate": 2e-6,
           "is_prompt": true,
           "token_type": "audio"
         },
         {
-          "base_rate": 5e-6,
+          "base_rate": 0.00001,
           "is_prompt": false,
           "token_type": "reasoning"
         }
@@ -13941,17 +13941,17 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 5e-7,
+          "base_rate": 1e-6,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 6e-6,
+          "base_rate": 0.000012,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 6e-6,
+          "base_rate": 0.000012,
           "is_prompt": false,
           "token_type": "audio"
         }
@@ -13963,17 +13963,17 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 5e-7,
+          "base_rate": 1e-6,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 9e-6,
+          "base_rate": 0.000018,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 9e-6,
+          "base_rate": 0.000018,
           "is_prompt": false,
           "token_type": "audio"
         }
@@ -14316,17 +14316,17 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 1e-6,
+          "base_rate": 2e-6,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 5e-6,
+          "base_rate": 0.00001,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 1e-6,
+          "base_rate": 2e-6,
           "is_prompt": true,
           "token_type": "audio"
         }
@@ -17582,12 +17582,12 @@
       "provider": "together",
       "token_prices": [
         {
-          "base_rate": 7.5e-8,
+          "base_rate": 9e-8,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 3e-7,
+          "base_rate": 3.6e-7,
           "is_prompt": false,
           "token_type": "output"
         },
@@ -18042,6 +18042,29 @@
         },
         {
           "base_rate": 2e-7,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        }
+      ]
+    },
+    {
+      "name": "together_ai/moonshotai/Kimi-K3.1-Pro-spot",
+      "name_pattern": "moonshotai/Kimi-K3\\.1-Pro-spot",
+      "source": "litellm",
+      "provider": "together",
+      "token_prices": [
+        {
+          "base_rate": 1e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 5e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         }
@@ -19210,7 +19233,7 @@
       "type": "DECISION",
       "token_prices": [
         {
-          "base_rate": 2.1e-8,
+          "base_rate": 4.2e-8,
           "is_prompt": true,
           "token_type": "input"
         },
@@ -19248,7 +19271,7 @@
       "type": "DECISION",
       "token_prices": [
         {
-          "base_rate": 2.1e-8,
+          "base_rate": 4.2e-8,
           "is_prompt": true,
           "token_type": "input"
         },
