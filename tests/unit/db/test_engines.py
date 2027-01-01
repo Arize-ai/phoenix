@@ -70,6 +70,62 @@ async def test_memory_sqlite_init_failure_propagates_to_caller() -> None:
             aio_sqlite_engine(get_async_db_url("sqlite:///:memory:"), migrate=True)
 
 
+# sqlite_connection_factory opens this URI for aio_sqlite_engine's default
+# in-memory target (`:memory:?cache=shared`, mode=rwc).
+_SHARED_MEMORY_SQLITE_URI = "file::memory:?cache=shared&mode=rwc"
+
+
+def _shared_memory_table_names() -> set[str]:
+    connection = sqlean.connect(_SHARED_MEMORY_SQLITE_URI, uri=True)
+    try:
+        rows = connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+        return {str(row[0]) for row in rows}
+    finally:
+        connection.close()
+
+
+async def test_memory_sqlite_keeps_tables_after_pooled_connection_invalidation() -> None:
+    engine = aio_sqlite_engine(get_async_db_url("sqlite:///:memory:"), migrate=True)
+    try:
+        async with engine.begin() as connection:
+            await connection.execute(text("CREATE TABLE anchor_probe (value TEXT)"))
+            await connection.execute(text("INSERT INTO anchor_probe VALUES ('kept')"))
+        async with engine.connect() as connection:
+            # Cancelled statements and timeouts invalidate the sole pooled
+            # connection; the next checkout must still see the same database.
+            await connection.invalidate()
+        async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+            assert await session.scalar(text("SELECT name FROM projects")) == "default"
+            assert await session.scalar(text("SELECT value FROM anchor_probe")) == "kept"
+    finally:
+        await engine.dispose()
+
+
+async def test_memory_sqlite_dispose_releases_in_memory_database() -> None:
+    engine = aio_sqlite_engine(get_async_db_url("sqlite:///:memory:"), migrate=True)
+    async with engine.begin() as connection:
+        await connection.execute(text("CREATE TABLE anchor_probe (value TEXT)"))
+        await connection.execute(text("INSERT INTO anchor_probe VALUES ('kept')"))
+    await engine.dispose()
+
+    assert "anchor_probe" not in _shared_memory_table_names()
+    assert "projects" not in _shared_memory_table_names()
+
+    successor = aio_sqlite_engine(get_async_db_url("sqlite:///:memory:"), migrate=True)
+    try:
+        async with successor.connect() as connection:
+            assert await connection.scalar(text("SELECT name FROM projects")) == "default"
+            leftover = await connection.scalar(
+                text(
+                    "SELECT COUNT(*) FROM sqlite_master "
+                    "WHERE type = 'table' AND name = 'anchor_probe'"
+                )
+            )
+        assert leftover == 0
+    finally:
+        await successor.dispose()
+
+
 def test_migration_pragma_leaves_foreign_keys_off() -> None:
     # Alembic rewrites a table by dropping the original, which cascades to child
     # rows while enforcement is on. Completing the pragma set here would delete
