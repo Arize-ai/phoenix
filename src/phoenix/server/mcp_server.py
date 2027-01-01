@@ -161,6 +161,38 @@ def _agent_facing_description(route: Any, component: Any) -> Optional[str]:
     return collapsed or None
 
 
+_SCHEMA_MAP_KEYWORDS = frozenset(
+    {"properties", "patternProperties", "$defs", "definitions", "dependentSchemas"}
+)
+_SCHEMA_ARRAY_KEYWORDS = frozenset({"allOf", "anyOf", "oneOf", "prefixItems"})
+_SINGLE_SCHEMA_KEYWORDS = frozenset(
+    {
+        "items",
+        "additionalProperties",
+        "contains",
+        "contentSchema",
+        "propertyNames",
+        "unevaluatedItems",
+        "unevaluatedProperties",
+        "if",
+        "then",
+        "else",
+        "not",
+    }
+)
+
+
+def _iter_subschemas(schema: dict[str, Any]) -> Iterator[dict[str, Any] | bool]:
+    """Skip property names, defaults and examples that may contain ``title``."""
+    for keyword, value in schema.items():
+        if keyword in _SCHEMA_MAP_KEYWORDS:
+            yield from value.values()
+        elif keyword in _SCHEMA_ARRAY_KEYWORDS:
+            yield from value
+        elif keyword in _SINGLE_SCHEMA_KEYWORDS:
+            yield value
+
+
 def _strip_schema_titles(node: Any) -> None:
     """Recursively remove auto-generated ``title`` keys from a JSON schema.
 
@@ -170,13 +202,11 @@ def _strip_schema_titles(node: Any) -> None:
     schema it must read. Types, enums, descriptions, and required markers are
     preserved.
     """
-    if isinstance(node, dict):
-        node.pop("title", None)
-        for value in node.values():
-            _strip_schema_titles(value)
-    elif isinstance(node, list):
-        for item in node:
-            _strip_schema_titles(item)
+    if not isinstance(node, dict):
+        return
+    node.pop("title", None)
+    for subschema in _iter_subschemas(node):
+        _strip_schema_titles(subschema)
 
 
 def _annotate_from_rest_method(route: Any, component: Any) -> None:
