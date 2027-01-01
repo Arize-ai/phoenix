@@ -44,6 +44,14 @@ def _get_batch_attr(span_processor: _BatchSpanProcessor, attr_name: str) -> Any:
     return getattr(target, f"_{attr_name}", getattr(target, attr_name, None))
 
 
+def _normalized_exporter_headers(exporter: Optional[SpanExporter]) -> dict[str, str]:
+    assert exporter is not None
+    return {
+        header_name.lower(): header_value
+        for header_name, header_value in _exporter_headers(exporter).items()
+    }
+
+
 @pytest.fixture(autouse=True)
 def reset_tracer_provider() -> Generator[None, None, None]:
     """Reset OpenTelemetry tracer provider for test isolation."""
@@ -231,6 +239,134 @@ class TestRegister:
                 "authorization": "Bearer test-key",
             }
             assert headers == {"X-Explicit": "yes", "Authorization": "Bearer old-token"}
+        finally:
+            tracer_provider.shutdown()
+
+    @pytest.mark.parametrize(
+        "endpoint,protocol",
+        [
+            ("http://localhost:6006/v1/traces", "http/protobuf"),
+            ("http://localhost:4317", "grpc"),
+            (None, None),
+        ],
+    )
+    @pytest.mark.parametrize("headers", [None, {}])
+    @pytest.mark.parametrize(
+        "env_var",
+        ["OTEL_EXPORTER_OTLP_HEADERS", "OTEL_EXPORTER_OTLP_TRACES_HEADERS"],
+    )
+    def test_register_with_api_key_preserves_otlp_env_headers(
+        self,
+        endpoint: Optional[str],
+        protocol: Optional[Literal["http/protobuf", "grpc"]],
+        headers: Optional[dict[str, str]],
+        env_var: str,
+    ) -> None:
+        with patch.dict(os.environ, {env_var: "x-custom-tenant=acme"}):
+            tracer_provider = register(
+                endpoint=endpoint,
+                protocol=protocol,
+                headers=headers,
+                api_key="test-key",
+                verbose=False,
+                set_global_tracer_provider=False,
+            )
+        try:
+            (processor,) = tracer_provider._active_span_processor._span_processors
+            assert _normalized_exporter_headers(_get_exporter_from_processor(processor)) == {
+                "x-custom-tenant": "acme",
+                "authorization": "Bearer test-key",
+            }
+        finally:
+            tracer_provider.shutdown()
+
+    @pytest.mark.parametrize(
+        "endpoint,protocol",
+        [
+            ("http://localhost:6006/v1/traces", "http/protobuf"),
+            ("http://localhost:4317", "grpc"),
+        ],
+    )
+    def test_register_with_api_key_overrides_otlp_env_authorization_header(
+        self,
+        endpoint: str,
+        protocol: Literal["http/protobuf", "grpc"],
+    ) -> None:
+        env_headers = "Authorization=Bearer%20env-token,x-custom-tenant=acme"
+        with patch.dict(os.environ, {"OTEL_EXPORTER_OTLP_HEADERS": env_headers}):
+            tracer_provider = register(
+                endpoint=endpoint,
+                protocol=protocol,
+                api_key="test-key",
+                verbose=False,
+                set_global_tracer_provider=False,
+            )
+        try:
+            (processor,) = tracer_provider._active_span_processor._span_processors
+            assert _normalized_exporter_headers(_get_exporter_from_processor(processor)) == {
+                "x-custom-tenant": "acme",
+                "authorization": "Bearer test-key",
+            }
+        finally:
+            tracer_provider.shutdown()
+
+    def test_register_with_explicit_headers_and_api_key_ignores_otlp_env_headers_on_grpc(
+        self,
+    ) -> None:
+        explicit_headers = {"X-Explicit": "yes", "Authorization": "Bearer old-token"}
+        with patch.dict(os.environ, {"OTEL_EXPORTER_OTLP_HEADERS": "x-custom-tenant=acme"}):
+            tracer_provider = register(
+                endpoint="http://localhost:4317",
+                protocol="grpc",
+                headers=explicit_headers,
+                api_key="test-key",
+                verbose=False,
+                set_global_tracer_provider=False,
+            )
+        try:
+            (processor,) = tracer_provider._active_span_processor._span_processors
+            assert _normalized_exporter_headers(_get_exporter_from_processor(processor)) == {
+                "x-explicit": "yes",
+                "authorization": "Bearer test-key",
+            }
+            assert explicit_headers == {"X-Explicit": "yes", "Authorization": "Bearer old-token"}
+        finally:
+            tracer_provider.shutdown()
+
+    @pytest.mark.parametrize(
+        "endpoint,protocol",
+        [
+            ("http://localhost:6006/v1/traces", "http/protobuf"),
+            ("http://localhost:4317", "grpc"),
+        ],
+    )
+    @pytest.mark.parametrize("batch", [False, True], ids=["simple", "batch"])
+    def test_register_with_env_api_key_preserves_otlp_env_headers(
+        self,
+        endpoint: str,
+        protocol: Literal["http/protobuf", "grpc"],
+        batch: bool,
+    ) -> None:
+        with patch.dict(
+            os.environ,
+            {
+                "OTEL_EXPORTER_OTLP_HEADERS": "x-custom-tenant=acme",
+                "PHOENIX_API_KEY": "env-key",
+            },
+        ):
+            tracer_provider = register(
+                endpoint=endpoint,
+                protocol=protocol,
+                batch=batch,
+                verbose=False,
+                set_global_tracer_provider=False,
+            )
+        try:
+            (processor,) = tracer_provider._active_span_processor._span_processors
+            assert _normalized_exporter_headers(_get_exporter_from_processor(processor)) == {
+                "x-custom-tenant": "acme",
+                "authorization": "Bearer env-key",
+            }
         finally:
             tracer_provider.shutdown()
 
@@ -677,6 +813,72 @@ class TestSpanExporters:
         if exporter._headers:
             headers_dict = {h[0].lower(): h[1] for h in exporter._headers}
             assert headers_dict.get("custom-header") == "custom-value"
+
+    @pytest.mark.parametrize(
+        "env,expected_headers",
+        [
+            pytest.param(
+                {
+                    "OTEL_EXPORTER_OTLP_HEADERS": "x-custom-tenant=acme",
+                    "PHOENIX_API_KEY": "env-key",
+                },
+                {"x-custom-tenant": "acme", "authorization": "Bearer env-key"},
+                id="otlp-headers-with-api-key",
+            ),
+            pytest.param(
+                {
+                    "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "x-trace=acme",
+                    "OTEL_EXPORTER_OTLP_HEADERS": "x-general=ignored",
+                    "PHOENIX_API_KEY": "env-key",
+                },
+                {"x-trace": "acme", "authorization": "Bearer env-key"},
+                id="traces-headers-precedence-with-api-key",
+            ),
+            pytest.param(
+                {
+                    "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "",
+                    "OTEL_EXPORTER_OTLP_HEADERS": "x-general=acme",
+                    "PHOENIX_API_KEY": "env-key",
+                },
+                {"x-general": "acme", "authorization": "Bearer env-key"},
+                id="empty-traces-headers-falls-back-to-otlp-headers",
+            ),
+            pytest.param(
+                {
+                    "OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Bearer%20old,x-custom-tenant=acme",
+                    "PHOENIX_API_KEY": "env-key",
+                },
+                {"x-custom-tenant": "acme", "authorization": "Bearer env-key"},
+                id="api-key-overrides-otlp-authorization",
+            ),
+            pytest.param(
+                {
+                    "OTEL_EXPORTER_OTLP_HEADERS": "x-otel=1,x-shared=otel",
+                    "PHOENIX_CLIENT_HEADERS": "x-phoenix=2,x-shared=phoenix",
+                },
+                {"x-otel": "1", "x-shared": "phoenix", "x-phoenix": "2"},
+                id="client-headers-overlay-otlp-headers",
+            ),
+        ],
+    )
+    @pytest.mark.parametrize("headers", [None, {}], ids=["headers-none", "headers-empty"])
+    def test_grpc_span_exporter_preserves_otlp_env_headers_matching_http(
+        self,
+        env: dict[str, str],
+        expected_headers: dict[str, str],
+        headers: Optional[dict[str, str]],
+    ) -> None:
+        with patch.dict(os.environ, env):
+            grpc_exporter = GRPCSpanExporter(headers=headers)
+            http_exporter = HTTPSpanExporter(headers=headers)
+        try:
+            grpc_headers = _normalized_exporter_headers(grpc_exporter)
+            http_headers = _normalized_exporter_headers(http_exporter)
+            assert grpc_headers == expected_headers
+            assert grpc_headers == http_headers
+        finally:
+            grpc_exporter.shutdown()
+            http_exporter.shutdown()
 
     def test_grpc_span_exporter_targets_ipv6_collector_host_with_brackets(self) -> None:
         with patch.dict(os.environ, {"PHOENIX_COLLECTOR_ENDPOINT": "http://[::1]:6006"}):

@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 
 ENV_OTEL_EXPORTER_OTLP_ENDPOINT = "OTEL_EXPORTER_OTLP_ENDPOINT"
 ENV_OTEL_EXPORTER_OTLP_HEADERS = "OTEL_EXPORTER_OTLP_HEADERS"
+ENV_OTEL_EXPORTER_OTLP_TRACES_HEADERS = "OTEL_EXPORTER_OTLP_TRACES_HEADERS"
 
 # Phoenix environment variables
 ENV_PHOENIX_COLLECTOR_ENDPOINT = "PHOENIX_COLLECTOR_ENDPOINT"
@@ -360,6 +361,22 @@ def get_env_client_headers() -> Optional[Dict[str, str]]:
     """
     values = _resolve_env_tier(_CREDENTIAL_ENV_KEYS)
     if headers_str := values.get(ENV_PHOENIX_CLIENT_HEADERS):
+        return parse_env_headers(headers_str)
+    return None
+
+
+def _get_env_otlp_headers() -> Optional[Dict[str, str]]:
+    """
+    Get OTLP headers from standard OpenTelemetry environment variables.
+
+    Checks ``OTEL_EXPORTER_OTLP_TRACES_HEADERS`` first, then falls back to
+    ``OTEL_EXPORTER_OTLP_HEADERS``, matching OpenTelemetry's OTLP span exporter
+    precedence. Read from the process environment only.
+    """
+    headers_str = (os.getenv(ENV_OTEL_EXPORTER_OTLP_TRACES_HEADERS) or "").strip() or (
+        os.getenv(ENV_OTEL_EXPORTER_OTLP_HEADERS) or ""
+    ).strip()
+    if headers_str:
         return parse_env_headers(headers_str)
     return None
 
