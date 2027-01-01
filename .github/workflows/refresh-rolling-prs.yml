@@ -1,0 +1,118 @@
+name: Refresh Rolling Automation PRs
+
+# Scheduled automation (model catalog sync, external skills update) rebuilds one
+# rolling PR from main once a day and enables auto-merge. If main is red when the
+# branch is cut, the PR's required checks fail against that broken main and stay
+# failed after main is fixed, because nothing pushes to the branch again until the
+# next scheduled rebuild. This merges main into such a PR once the workflow that
+# failed on it passes on main, so its checks rerun against the fixed main.
+
+on:
+  # Safe as a workflow_run trigger: the job acts only on main's own push runs,
+  # reads PR state through the API, and checks out main, never a PR's head.
+  # zizmor: ignore[dangerous-triggers]
+  workflow_run:
+    workflows: ["Python CI", "Typescript CI", "Playwright Tests"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    name: Refresh ${{ matrix.branch }}
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [automation/sync-model-catalog, update-skills]
+    concurrency:
+      group: refresh-rolling-pr-${{ matrix.branch }}
+      cancel-in-progress: false
+    steps:
+      - name: Mint factory app token
+        id: factory-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Merge main into the PR if main fixed its failing checks
+        env:
+          # A push made with the app token starts the PR's CI; one made with
+          # GITHUB_TOKEN would not.
+          GH_TOKEN: ${{ steps.factory-token.outputs.token }}
+          BRANCH: ${{ matrix.branch }}
+          MAIN_WORKFLOW: ${{ github.event.workflow_run.name }}
+          MAIN_RUN_CREATED_AT: ${{ github.event.workflow_run.created_at }}
+          # Each refresh adds one merge commit, and the next scheduled rebuild
+          # force-pushes them away. The cap bounds CI reruns for a PR whose
+          # failure is its own and not main's.
+          MAX_REFRESHES: 3
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+
+          pr=$(gh api "repos/$repo/pulls?state=open&base=main&head=${repo%%/*}:$BRANCH" \
+            --jq '.[0] | select(.) | "\(.number) \(.head.sha)"')
+          if [ -z "$pr" ]; then
+            echo "No open PR from $BRANCH."
+            exit 0
+          fi
+          read -r number head_sha <<< "$pr"
+
+          compare=$(gh api "repos/$repo/compare/main...$head_sha")
+          if [ "$(jq -r .behind_by <<< "$compare")" = "0" ]; then
+            echo "#$number already contains main."
+            exit 0
+          fi
+          num_refreshes=$(jq '[.commits[] | select((.parents | length) > 1)] | length' <<< "$compare")
+          if [ "$num_refreshes" -ge "$MAX_REFRESHES" ]; then
+            echo "::warning::#$number was refreshed $num_refreshes times and still fails; leaving it for a human."
+            exit 0
+          fi
+
+          required=$(gh api "repos/$repo/branches/main" --jq '.protection.required_status_checks.contexts[]')
+          check_runs=$(gh api --paginate "repos/$repo/commits/$head_sha/check-runs?per_page=100" --jq '.check_runs[]')
+          required_runs=$(jq -c --arg required "$required" \
+            'select(.name as $name | $required | split("\n") | index($name))' <<< "$check_runs")
+          if jq -e 'select(.status != "completed")' <<< "$required_runs" > /dev/null; then
+            echo "#$number has required checks still running."
+            exit 0
+          fi
+
+          # Refresh only if a required check failed in the workflow that just
+          # passed on main, and that failing run started before the main run did,
+          # so it tested an older main than the one that passed.
+          stale_failure=false
+          while read -r check_suite_id; do
+            [ -n "$check_suite_id" ] || continue
+            failed_run=$(gh api "repos/$repo/actions/runs?check_suite_id=$check_suite_id" \
+              --jq '.workflow_runs[0] | select(.) | "\(.name)\t\(.created_at)"')
+            IFS=$'\t' read -r failed_workflow failed_created_at <<< "$failed_run" || true
+            if [ "$failed_workflow" = "$MAIN_WORKFLOW" ] && [[ "$failed_created_at" < "$MAIN_RUN_CREATED_AT" ]]; then
+              stale_failure=true
+            fi
+          done < <(jq -r 'select(.conclusion == "failure" or .conclusion == "timed_out") | .check_suite.id' <<< "$required_runs" | sort -u)
+          if [ "$stale_failure" != "true" ]; then
+            echo "#$number has no required check that $MAIN_WORKFLOW failed against an older main."
+            exit 0
+          fi
+
+          # expected_head_sha makes this a no-op if the scheduled rebuild
+          # force-pushed the branch in the meantime. The merge commit keeps the
+          # PR's approval and auto-merge.
+          if gh api -X PUT "repos/$repo/pulls/$number/update-branch" -f expected_head_sha="$head_sha" > /dev/null; then
+            echo "Merged main into #$number so its checks rerun."
+          else
+            echo "::warning::Could not merge main into #$number (conflict or concurrent push); the next scheduled rebuild will refresh it."
+          fi
+
