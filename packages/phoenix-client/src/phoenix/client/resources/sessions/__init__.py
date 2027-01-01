@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -355,7 +356,7 @@ class Sessions:
                 project_identifier=project_id,
                 trace_ids=batch,
                 parent_id="null",
-                limit=len(batch),
+                limit=sys.maxsize,  # a trace can have more than one root span
                 timeout=timeout,
             )
             for span in spans:
@@ -951,7 +952,7 @@ class AsyncSessions:
                 project_identifier=project_id,
                 trace_ids=batch,
                 parent_id="null",
-                limit=len(batch),
+                limit=sys.maxsize,  # a trace can have more than one root span
                 timeout=timeout,
             )
             for span in spans:
