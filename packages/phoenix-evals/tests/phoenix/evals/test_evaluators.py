@@ -1147,6 +1147,32 @@ class TestCreateEvaluatorDecorator:
         assert score.label == "excellent"
         assert score.explanation == "This is a detailed explanation"
 
+    @pytest.mark.parametrize(
+        ("returned", "expected_score", "expected_label"),
+        [
+            pytest.param({"score": True}, 1.0, "True", id="true"),
+            pytest.param({"score": False}, 0.0, "False", id="false"),
+            pytest.param({"score": np.bool_(True)}, 1.0, "True", id="np.bool_"),
+            pytest.param({"score": True, "label": "pass"}, 1.0, "pass", id="own-label-kept"),
+            pytest.param({"score": False, "label": None}, 0.0, "False", id="none-label"),
+        ],
+    )
+    def test_create_evaluator_with_dictionary_bool_score(
+        self, returned: Any, expected_score: float, expected_label: str
+    ) -> None:
+        """A bool score in a dict is recorded the way a bare bool return is."""
+
+        @create_evaluator(name="dict_bool_evaluator", kind="code")
+        def test_func(input_text: str) -> dict:
+            return returned
+
+        (score,) = test_func.evaluate({"input_text": "test"})
+
+        assert score.score == expected_score
+        assert type(score.score) is float
+        assert score.label == expected_label
+        assert score.to_dict()["score"] == expected_score
+
     def test_create_evaluator_with_dictionary_return_preserves_metadata(self):
         """Dictionary results keep their metadata, like a returned Score does."""
         metadata = {"probabilities": {"correct": 0, "incorrect": 1}}
