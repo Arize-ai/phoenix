@@ -517,3 +517,11 @@ class TestToolCallObservationValidation:
         # Replace observation with a result that omits source_call_id and content
         step["observation"] = {"results": [{}]}
         _validate_atif_trajectory(simple_trajectory)  # should not raise
+
+    @pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
+    def test_non_finite_final_metrics_rejected(
+        self, simple_trajectory: Dict[str, Any], bad_value: float
+    ) -> None:
+        simple_trajectory["final_metrics"] = {"total_cost_usd": bad_value}
+        with pytest.raises(ValueError, match="final_metrics.total_cost_usd must be numeric"):
+            _validate_atif_trajectory(simple_trajectory)

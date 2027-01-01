@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
 from datetime import datetime
 from typing import Any, List, Mapping, Optional, Sequence, Set
@@ -47,7 +48,7 @@ def _parse_schema_version(schema_version: object) -> Optional[tuple[int, int]]:
 
 
 def _is_numeric(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def _is_iso_8601_timestamp(value: str) -> bool:
