@@ -104,7 +104,7 @@ from phoenix.server.online_eval.sweeping_producer import SweepingEvaluationProdu
 from phoenix.server.redaction import Redactor
 from phoenix.server.sandbox import SANDBOX_ADAPTER_METADATA
 from phoenix.server.sandbox.sync import sync_languages, sync_sandbox_providers
-from phoenix.server.types import DbSessionFactory
+from phoenix.server.types import DaemonTask, DbSessionFactory
 from phoenix.trace.schemas import Span
 from tests.unit.graphql import AsyncGraphQLClient
 from tests.unit.vcr import CustomVCR
@@ -1014,6 +1014,7 @@ async def _sqlite_test_conn(
 
 def _serialized(
     factory: Callable[[], contextlib.AbstractAsyncContextManager[AsyncSession]],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Callable[[], contextlib.AbstractAsyncContextManager[AsyncSession]]:
     """Give sessions exclusive use of the connection these fixtures share.
 
@@ -1023,10 +1024,26 @@ def _serialized(
     of them owns, and one rollback would remove a savepoint another still
     needs.
 
+    The app's daemons poll through these sessions, and ``DaemonTask.stop``
+    cancels them at lifespan shutdown. A cancellation that lands during a
+    statement makes SQLAlchemy invalidate the shared connection, and the test's
+    next session fails with ``PendingRollbackError``. So ``stop`` waits until
+    no session is open before it cancels.
+
     Production shares nothing: its pool hands out a connection per checkout, so
     the serialisation belongs to the fixture that creates the sharing.
     """
     lock = asyncio.Lock()
+    stop = DaemonTask.stop
+
+    async def stop_between_sessions(self: DaemonTask) -> None:
+        async with lock:
+            pass
+        # Nothing awaits between the release above and the cancellations at the
+        # top of ``DaemonTask.stop``, so no session can open before they land.
+        await stop(self)
+
+    monkeypatch.setattr(DaemonTask, "stop", stop_between_sessions)
 
     @contextlib.asynccontextmanager
     async def serialized() -> AsyncIterator[AsyncSession]:
@@ -1044,7 +1061,8 @@ def db(
 ) -> DbSessionFactory:
     if dialect == "sqlite":
         conn = request.getfixturevalue("_sqlite_test_conn")
-        return DbSessionFactory(db=_serialized(_db(conn)), dialect=dialect)
+        monkeypatch = request.getfixturevalue("monkeypatch")
+        return DbSessionFactory(db=_serialized(_db(conn), monkeypatch), dialect=dialect)
     elif dialect == "postgresql":
         engine = request.getfixturevalue("postgresql_engine")
         return DbSessionFactory(db=_db(engine), dialect=dialect)

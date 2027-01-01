@@ -1630,9 +1630,12 @@ async def test_direct_create_app_reinitializes_env_tracing_across_repeated_lifes
 
 
 async def test_lifespan_runs_remaining_shutdown_callbacks_after_failure(
+    monkeypatch: pytest.MonkeyPatch,
     _sqlite_test_conn: Any,
 ) -> None:
-    factory = DbSessionFactory(db=_serialized(app_module._db(_sqlite_test_conn)), dialect="sqlite")
+    factory = DbSessionFactory(
+        db=_serialized(app_module._db(_sqlite_test_conn), monkeypatch), dialect="sqlite"
+    )
     second_callback = MagicMock()
 
     def _boom_callback() -> None:
@@ -1663,7 +1666,9 @@ async def test_lifespan_cancellation_skips_blocking_flush_and_propagates_cancell
     shutdown_spy = MagicMock(wraps=provider.shutdown)
     monkeypatch.setattr(provider, "shutdown", shutdown_spy)
     telemetry = ServerTelemetry(tracer_provider=provider)
-    factory = DbSessionFactory(db=_serialized(app_module._db(_sqlite_test_conn)), dialect="sqlite")
+    factory = DbSessionFactory(
+        db=_serialized(app_module._db(_sqlite_test_conn), monkeypatch), dialect="sqlite"
+    )
 
     try:
         async with contextlib.AsyncExitStack() as stack:
@@ -1686,9 +1691,12 @@ async def test_lifespan_cancellation_skips_blocking_flush_and_propagates_cancell
 
 
 async def test_lifespan_startup_error_is_preserved_when_shutdown_callback_also_fails(
+    monkeypatch: pytest.MonkeyPatch,
     _sqlite_test_conn: Any,
 ) -> None:
-    factory = DbSessionFactory(db=_serialized(app_module._db(_sqlite_test_conn)), dialect="sqlite")
+    factory = DbSessionFactory(
+        db=_serialized(app_module._db(_sqlite_test_conn), monkeypatch), dialect="sqlite"
+    )
 
     async with contextlib.AsyncExitStack() as stack:
         await stack.enter_async_context(patch_dml_event_handler())
