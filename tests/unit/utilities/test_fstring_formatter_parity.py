@@ -63,6 +63,8 @@ def _build_variables() -> dict[str, Any]:
         "answer": _Answer(),
         "ctx": _Context(),
         "secret": _SECRET_VALUE,
+        "data": {"_private": _PRIVATE_VALUE, "name": "Ada"},
+        "items": ["first"],
     }
 
 
@@ -82,10 +84,19 @@ def _set_canary(monkeypatch: pytest.MonkeyPatch) -> None:
         pytest.param("{0[answer]}", id="index-then-key"),
         pytest.param("{ctx._private_note}", id="private-attribute"),
         pytest.param("{label:{ctx._private_note}}", id="private-attribute-in-spec"),
+        pytest.param("{data[_private]}", id="private-key"),
+        pytest.param("{data[__class__]}", id="dunder-key"),
         pytest.param("{answer.__class__}", id="dunder-attribute"),
         pytest.param("{label.__class__.__base__.__subclasses__}", id="dunder-on-str"),
         pytest.param("{label:{secret}}", id="value-as-spec"),
         pytest.param("{label:>{secret}}", id="value-in-spec"),
+        pytest.param("{data.}", id="trailing-dot"),
+        pytest.param("{data..name}", id="double-dot"),
+        pytest.param("{data[]}", id="empty-brackets"),
+        pytest.param("{items[--1]}", id="double-minus-index"),
+        pytest.param("{items[\u00b2]}", id="unicode-superscript-index"),
+        pytest.param("{items[" + "9" * 5000 + "]}", id="index-past-int-limit"),
+        pytest.param("{label:>" + "9" * 5000 + "}", id="width-past-int-limit"),
     ],
 )
 def test_formatters_reject_the_same_fields(
@@ -113,7 +124,14 @@ def test_formatters_reject_the_same_fields(
         pytest.param("{label!r} {label!s}", {"label": "ok"}, "'ok' ok", id="conversion"),
         pytest.param("{answer.label}", {"answer": _Answer()}, "correct", id="model-field"),
         pytest.param("{user.name}", {"user": {"name": "Ada"}}, "Ada", id="dict-dotted"),
+        pytest.param(
+            "{user.name}",
+            {"user": {"name": "Ada", "_data": "ignored", "__class__": "x", "__dict__": "y"}},
+            "Ada",
+            id="dict-with-internal-keys",
+        ),
         pytest.param("{user[name]}", {"user": {"name": "Ada"}}, "Ada", id="dict-key"),
+        pytest.param("{data[-1]}", {"data": {"-1": "neg"}}, "neg", id="negative-string-key"),
         pytest.param(
             "{user.address.city}",
             {"user": {"address": {"city": "Paris"}}},
