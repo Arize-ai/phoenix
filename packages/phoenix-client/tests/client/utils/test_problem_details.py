@@ -150,3 +150,26 @@ def test_non_json_proxy_page_is_not_a_problem() -> None:
     assert error.problem is None
     assert error.response.status_code == 502
     assert "502 Bad Gateway" in str(error)
+
+
+def test_bool_status_is_not_a_problem() -> None:
+    body = b'{"status": true, "code": "bad", "detail": "not an int status"}'
+    with pytest.raises(PhoenixAPIError) as excinfo:
+        raise_for_problem(
+            _response(status_code=500, content=body, content_type="application/problem+json")
+        )
+    assert excinfo.value.problem is None
+
+
+def test_problem_content_type_matches_case_insensitively() -> None:
+    body = b'{"status": 409, "code": "already_exists", "detail": "taken"}'
+    with pytest.raises(PhoenixAPIError) as excinfo:
+        raise_for_problem(
+            _response(
+                status_code=409,
+                content=body,
+                content_type="Application/Problem+JSON; charset=utf-8",
+            )
+        )
+    assert excinfo.value.problem is not None
+    assert excinfo.value.code == "already_exists"
