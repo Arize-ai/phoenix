@@ -279,6 +279,10 @@ async def test_evaluator_bindings_autoincrement_at_head(
         "trace_annotations",
         "document_annotations",
         "project_session_annotations",
+        "user_groups",
+        "permission_sets",
+        "resource_attributes",
+        "access_policies",
     ],
 )
 async def test_tables_declare_autoincrement_at_head(

@@ -241,6 +241,11 @@ DEFAULT_EVALUATION_DELAY_SECONDS = 300
 MINIMUM_EVALUATION_DELAY_SECONDS = 10
 ExperimentLogCategory: TypeAlias = Literal["TASK", "EVAL", "EXPERIMENT"]
 ExperimentLogLevel: TypeAlias = Literal["ERROR", "WARN", "INFO"]
+AccessResourceType: TypeAlias = Literal["projects"]
+AccessPermission: TypeAlias = Literal["read", "write", "manage_access"]
+AccessPolicySubjectType: TypeAlias = Literal["user", "group"]
+AccessPolicyOperator: TypeAlias = Literal["equals", "intersects"]
+BuiltInPermissionSetName: TypeAlias = Literal["Resource Viewer", "Resource Editor"]
 SystemSettingKey: TypeAlias = Literal[
     "agent.assistant.trace_recording",
     "agent.assistant.enabled",
@@ -2622,6 +2627,256 @@ class User(HasId):
             unique=True,
             postgresql_where=text("auth_method = 'LDAP' AND ldap_unique_id IS NOT NULL"),
             sqlite_where=text("auth_method = 'LDAP' AND ldap_unique_id IS NOT NULL"),
+        ),
+        dict(sqlite_autoincrement=True),
+    )
+
+
+def _is_trimmed_and_non_empty(column_name: str) -> str:
+    return f"{column_name} = trim({column_name}) AND {column_name} <> ''"
+
+
+class UserGroup(HasId):
+    """A group of users from one identity provider: local, ldap or oauth2:{idp_name}."""
+
+    __tablename__ = "user_groups"
+    provider: Mapped[str]
+    group_key: Mapped[str]
+    display_name: Mapped[Optional[str]]
+    __table_args__ = (
+        UniqueConstraint("provider", "group_key"),
+        CheckConstraint(
+            "provider IN ('local', 'ldap') "
+            "OR (substr(provider, 1, 7) = 'oauth2:' AND length(provider) > 7)",
+            name="valid_provider",
+        ),
+        CheckConstraint(_is_trimmed_and_non_empty("provider"), name="trimmed_provider"),
+        CheckConstraint(_is_trimmed_and_non_empty("group_key"), name="valid_group_key"),
+        CheckConstraint(_is_trimmed_and_non_empty("display_name"), name="valid_display_name"),
+        dict(sqlite_autoincrement=True),
+    )
+
+
+class UserGroupMembership(Base):
+    __tablename__ = "user_group_memberships"
+    user_group_id: Mapped[int] = mapped_column(
+        ForeignKey("user_groups.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+
+
+class UserGroupAttribute(Base):
+    __tablename__ = "user_group_attributes"
+    user_group_id: Mapped[int] = mapped_column(
+        ForeignKey("user_groups.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    key: Mapped[str] = mapped_column(primary_key=True)
+    value: Mapped[str] = mapped_column(primary_key=True)
+    __table_args__ = (
+        CheckConstraint(_is_trimmed_and_non_empty("key"), name="valid_key"),
+        CheckConstraint(_is_trimmed_and_non_empty("value"), name="valid_value"),
+    )
+
+
+class UserAttribute(Base):
+    __tablename__ = "user_attributes"
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    key: Mapped[str] = mapped_column(primary_key=True)
+    value: Mapped[str] = mapped_column(primary_key=True)
+    __table_args__ = (
+        CheckConstraint(_is_trimmed_and_non_empty("key"), name="valid_key"),
+        CheckConstraint(_is_trimmed_and_non_empty("value"), name="valid_value"),
+    )
+
+
+class PermissionSet(HasId):
+    __tablename__ = "permission_sets"
+    name: Mapped[str] = mapped_column(unique=True)
+    is_built_in: Mapped[bool]
+    __table_args__ = (
+        CheckConstraint(_is_trimmed_and_non_empty("name"), name="valid_name"),
+        CheckConstraint(
+            "is_built_in = (name IN ("
+            + ", ".join(f"'{name}'" for name in get_args(BuiltInPermissionSetName))
+            + "))",
+            name="built_in_names",
+        ),
+        dict(sqlite_autoincrement=True),
+    )
+
+
+class PermissionSetItem(Base):
+    __tablename__ = "permission_set_items"
+    permission_set_id: Mapped[int] = mapped_column(
+        ForeignKey("permission_sets.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    permission: Mapped[AccessPermission] = mapped_column(String, primary_key=True)
+    __table_args__ = (
+        CheckConstraint(
+            "permission IN ('read', 'write', 'manage_access')",
+            name="valid_permission",
+        ),
+    )
+
+
+class ResourceAttribute(HasId):
+    """A key/value attribute on one resource, matched by access policy filters.
+
+    Each resource type has its own foreign key column, so attributes are deleted with
+    their resource.
+    """
+
+    __tablename__ = "resource_attributes"
+    resource_type: Mapped[AccessResourceType] = mapped_column(String)
+    project_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"),
+    )
+    key: Mapped[str]
+    value: Mapped[str]
+    created_by: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint("project_id", "key", "value"),
+        Index(
+            "ix_resource_attributes_resource_type_key_value",
+            "resource_type",
+            "key",
+            "value",
+        ),
+        CheckConstraint(
+            f"resource_type IN ('{Project.__tablename__}')", name="valid_resource_type"
+        ),
+        CheckConstraint(
+            f"(resource_type = '{Project.__tablename__}') = (project_id IS NOT NULL)",
+            name="project_id_matches_resource_type",
+        ),
+        CheckConstraint(_is_trimmed_and_non_empty("key"), name="valid_key"),
+        CheckConstraint(_is_trimmed_and_non_empty("value"), name="valid_value"),
+        dict(sqlite_autoincrement=True),
+    )
+
+
+class AccessPolicy(HasId):
+    """Grants a permission set on resources of one type to a subject.
+
+    The subject is one user, group or role; none means everyone. The policy covers one
+    resource when it names one and every resource of the type otherwise, narrowed to the
+    resources meeting every one of its conditions. Policies are allow-only and additive:
+    a user holds a permission on a resource when any one policy grants it.
+    """
+
+    __tablename__ = "access_policies"
+    name: Mapped[Optional[str]] = mapped_column(unique=True)
+    description: Mapped[Optional[str]]
+    user_group_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("user_groups.id", ondelete="CASCADE"),
+        index=True,
+    )
+    user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+    )
+    user_role_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("user_roles.id", ondelete="CASCADE"),
+        index=True,
+    )
+    permission_set_id: Mapped[int] = mapped_column(
+        ForeignKey("permission_sets.id", ondelete="RESTRICT"),
+        index=True,
+    )
+    resource_type: Mapped[AccessResourceType] = mapped_column(String)
+    project_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        index=True,
+    )
+    conditions: Mapped[list["AccessPolicyCondition"]] = relationship(
+        "AccessPolicyCondition",
+        back_populates="access_policy",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    __table_args__ = (
+        CheckConstraint(
+            "(user_group_id IS NULL OR (user_id IS NULL AND user_role_id IS NULL))"
+            " AND (user_id IS NULL OR user_role_id IS NULL)",
+            name="at_most_one_subject",
+        ),
+        CheckConstraint(
+            f"resource_type IN ('{Project.__tablename__}')", name="valid_resource_type"
+        ),
+        CheckConstraint(
+            f"resource_type = '{Project.__tablename__}' OR project_id IS NULL",
+            name="project_id_matches_resource_type",
+        ),
+        CheckConstraint(_is_trimmed_and_non_empty("name"), name="valid_name"),
+        dict(sqlite_autoincrement=True),
+    )
+
+
+class AccessPolicyCondition(HasId):
+    """One condition of an access policy; a resource matches when it meets all of them.
+
+    A fixed condition compares a resource attribute to a value. A dynamic condition
+    compares it to an attribute of the requesting user or of their groups, requiring
+    either a shared value (intersects) or identical value sets (equals).
+    """
+
+    __tablename__ = "access_policy_conditions"
+    access_policy_id: Mapped[int] = mapped_column(
+        ForeignKey("access_policies.id", ondelete="CASCADE"),
+        index=True,
+    )
+    resource_attribute_key: Mapped[str]
+    resource_attribute_value: Mapped[Optional[str]]
+    subject_type: Mapped[Optional[AccessPolicySubjectType]] = mapped_column(String)
+    subject_attribute_key: Mapped[Optional[str]]
+    operator: Mapped[Optional[AccessPolicyOperator]] = mapped_column(String)
+    access_policy: Mapped[AccessPolicy] = relationship(AccessPolicy, back_populates="conditions")
+    __table_args__ = (
+        CheckConstraint(
+            "(resource_attribute_value IS NOT NULL"
+            " AND subject_type IS NULL AND subject_attribute_key IS NULL AND operator IS NULL)"
+            " OR (resource_attribute_value IS NULL"
+            " AND subject_type IS NOT NULL AND subject_attribute_key IS NOT NULL"
+            " AND operator IS NOT NULL)",
+            name="fixed_or_dynamic_condition",
+        ),
+        CheckConstraint("subject_type IN ('user', 'group')", name="valid_subject_type"),
+        CheckConstraint("operator IN ('equals', 'intersects')", name="valid_operator"),
+        CheckConstraint(
+            _is_trimmed_and_non_empty("resource_attribute_key"),
+            name="valid_resource_attribute_key",
+        ),
+        CheckConstraint(
+            _is_trimmed_and_non_empty("resource_attribute_value"),
+            name="valid_resource_attribute_value",
+        ),
+        CheckConstraint(
+            _is_trimmed_and_non_empty("subject_attribute_key"),
+            name="valid_subject_attribute_key",
+        ),
+        Index(
+            "ix_access_policy_conditions_unique_condition",
+            text("access_policy_id"),
+            text("resource_attribute_key"),
+            func.coalesce(text("resource_attribute_value"), ""),
+            func.coalesce(text("subject_type"), ""),
+            func.coalesce(text("subject_attribute_key"), ""),
+            func.coalesce(text("operator"), ""),
+            unique=True,
         ),
         dict(sqlite_autoincrement=True),
     )
