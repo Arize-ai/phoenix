@@ -34,7 +34,7 @@ arize-phoenix-otel = { path = "../../packages/phoenix-otel", editable = true }
 dev = ["pyright"]
 
 [tool.uv]
-required-version = ">=0.13.7,<0.14"
+required-version = ">=0.14.0,<0.15"
 
 [tool.pyright]
 pythonVersion = "3.11"

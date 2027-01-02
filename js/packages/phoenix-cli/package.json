@@ -1,6 +1,6 @@
 {
   "name": "@arizeai/phoenix-cli",
-  "version": "1.28.1",
+  "version": "1.29.0",
   "description": "A command-line interface for Phoenix",
   "keywords": [
     "arize",
@@ -46,7 +46,7 @@
     "@arizeai/phoenix-client": "workspace:*",
     "@arizeai/phoenix-config": "workspace:*",
     "@clack/prompts": "^1.9.0",
-    "ai": "^7.1.7",
+    "ai": "^7.1.20",
     "commander": "^15.1.0",
     "cross-spawn": "^7.1.1",
     "ignore": "^7.0.14",

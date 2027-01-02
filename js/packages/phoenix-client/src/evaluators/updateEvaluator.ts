@@ -29,8 +29,9 @@ export interface UpdateEvaluatorParams extends ClientFn {
  * evaluator. Code is immutable per version: to change a code evaluator's
  * source, use {@link createCodeEvaluatorVersion}. Prompt content is edited through
  * the prompts API: create a version with `createPrompt` and select it with
- * `prompt: { selector: { type: "version", prompt_version_id } }`. Nothing
- * checks an LLM evaluator's `description` or output configs against its prompt.
+ * `prompt: { selector: { type: "version", prompt_version_id } }`.
+ * Each LLM evaluator output must match the name of a function tool the
+ * model can call in the selected prompt version.
  *
  * @param params - The evaluator and the fields to change.
  * @param params.evaluatorId - The evaluator GlobalID.

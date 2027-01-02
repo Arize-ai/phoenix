@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, event, insert, select
 from strawberry.relay import GlobalID
 
 from phoenix.config import PLAYGROUND_PROJECT_NAME
@@ -39,6 +39,7 @@ from phoenix.server.api.dataloaders.evaluator_by_id import EvaluatorByIdDataLoad
 from phoenix.server.api.dataloaders.project_evaluator_by_id import (
     ProjectEvaluatorByIdDataLoader,
 )
+from phoenix.server.api.types.pagination import offset_to_cursor
 from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.cleanup.lifecycle import (
     tombstone_dataset_evaluators,
@@ -2370,6 +2371,135 @@ async def test_secrets_pagination(
     assert mixed_secrets == [("secret-b", "value-b")]
 
 
+class TestUsersPagination:
+    _QUERY = """
+      query ($first: Int!, $after: String) {
+        users(first: $first, after: $after) {
+          edges { node { username } }
+          pageInfo { hasNextPage endCursor }
+        }
+      }
+    """
+
+    @pytest.fixture
+    async def usernames(self, db: DbSessionFactory) -> list[str]:
+        """Adds users, two of them without an email, and lists every user but the SYSTEM ones."""
+        async with db() as session:
+            role_ids = {
+                name: role_id
+                for name, role_id in await session.execute(
+                    select(models.UserRole.name, models.UserRole.id)
+                )
+            }
+            for index in range(5):
+                session.add(
+                    models.LDAPUser(
+                        email=None if index < 2 else f"user-{index}@example.com",
+                        username=f"user-{index}",
+                        ldap_unique_id=f"ldap-{index}",
+                        user_role_id=role_ids["MEMBER"],
+                    )
+                )
+            session.add(
+                models.LDAPUser(
+                    email="another-system@example.com",
+                    username="another-system",
+                    user_role_id=role_ids["SYSTEM"],
+                )
+            )
+            await session.flush()
+            return list(
+                await session.scalars(
+                    select(models.User.username)
+                    .join(models.UserRole)
+                    .where(models.UserRole.name != "SYSTEM")
+                )
+            )
+
+    async def _fetch_page(
+        self,
+        *,
+        app: FastAPI,
+        db: DbSessionFactory,
+        first: int,
+        after: Optional[str] = None,
+    ) -> tuple[list[str], dict[str, Any]]:
+        result = await app.state.graphql_schema.execute(
+            self._QUERY,
+            variable_values={"first": first, "after": after},
+            context_value=SimpleNamespace(auth_enabled=True, user=_phoenix_user("ADMIN"), db=db),
+        )
+        assert not result.errors
+        assert result.data is not None
+        connection = result.data["users"]
+        return [edge["node"]["username"] for edge in connection["edges"]], connection["pageInfo"]
+
+    @pytest.mark.parametrize("page_size", [1, 2, 100])
+    async def test_pages_cover_every_user_once(
+        self,
+        app: FastAPI,
+        db: DbSessionFactory,
+        usernames: list[str],
+        page_size: int,
+    ) -> None:
+        seen: list[str] = []
+        after: Optional[str] = None
+        has_next_page = True
+        while has_next_page:
+            page, page_info = await self._fetch_page(app=app, db=db, first=page_size, after=after)
+            assert page
+            seen.extend(page)
+            after, has_next_page = page_info["endCursor"], page_info["hasNextPage"]
+        assert sorted(seen) == sorted(usernames)
+
+    async def test_a_page_loads_only_its_own_users(
+        self,
+        app: FastAPI,
+        db: DbSessionFactory,
+        usernames: list[str],
+    ) -> None:
+        loaded_user_ids: list[int] = []
+
+        def record_load(user: models.User, _: Any) -> None:
+            loaded_user_ids.append(user.id)
+
+        event.listen(models.User, "load", record_load, propagate=True)
+        try:
+            page, page_info = await self._fetch_page(app=app, db=db, first=2)
+        finally:
+            event.remove(models.User, "load", record_load)
+
+        assert len(usernames) > 3
+        assert len(page) == 2
+        assert page_info["hasNextPage"] is True
+        assert len(loaded_user_ids) == 3  # the page, and one row to detect the next page
+
+    async def test_a_cursor_past_the_last_user_returns_an_empty_page(
+        self,
+        app: FastAPI,
+        db: DbSessionFactory,
+        usernames: list[str],
+    ) -> None:
+        page, page_info = await self._fetch_page(
+            app=app, db=db, first=2, after=offset_to_cursor(len(usernames) + 1)
+        )
+        assert page == []
+        assert page_info["hasNextPage"] is False
+
+    async def test_a_negative_cursor_returns_the_first_page(
+        self,
+        app: FastAPI,
+        db: DbSessionFactory,
+        usernames: list[str],
+    ) -> None:
+        first_page, _ = await self._fetch_page(app=app, db=db, first=2)
+        page, page_info = await self._fetch_page(
+            app=app, db=db, first=2, after=offset_to_cursor(-5)
+        )
+        assert page == first_page
+        assert page_info["hasNextPage"] is True
+
+
 @pytest.fixture
 async def secrets_for_pagination(db: DbSessionFactory) -> None:
     """
@@ -3633,28 +3763,64 @@ class TestUserCount:
         assert {"new-admin", "new-member", "new-viewer"} <= set(usernames)
         assert result.data["userCount"] == len(usernames)
 
-    @pytest.mark.parametrize(
-        "auth_enabled, role",
-        [
-            pytest.param(True, "VIEWER", id="viewer"),
-            pytest.param(True, "MEMBER", id="member"),
-            pytest.param(False, None, id="authentication-disabled"),
-        ],
-    )
-    async def test_only_an_admin_reads_the_count(
+
+class TestApiKeyCounts:
+    async def test_counts_system_and_user_keys_separately(
         self,
         app: FastAPI,
         db: DbSessionFactory,
-        auth_enabled: bool,
-        role: Optional[UserRoleName],
     ) -> None:
-        user = _phoenix_user(role) if role is not None else None
+        num_keys_by_role = {"SYSTEM": 3, "ADMIN": 1, "MEMBER": 1}
+        async with db() as session:
+            for role, num_keys in num_keys_by_role.items():
+                user = models.LocalUser(
+                    email=f"{role.lower()}@example.com",
+                    username=f"new-{role.lower()}",
+                    user_role_id=await session.scalar(
+                        select(models.UserRole.id).where(models.UserRole.name == role)
+                    ),
+                    reset_password=False,
+                    password_hash=b"hash",
+                    password_salt=b"salt",
+                )
+                session.add(user)
+                await session.flush()
+                session.add_all(
+                    models.ApiKey(user_id=user.id, name=f"key-{index}") for index in range(num_keys)
+                )
+
         result = await app.state.graphql_schema.execute(
-            "query { userCount }",
-            context_value=SimpleNamespace(auth_enabled=auth_enabled, user=user, db=db),
+            "query { systemApiKeyCount userApiKeyCount }",
+            context_value=SimpleNamespace(auth_enabled=True, user=_phoenix_user("ADMIN"), db=db),
         )
-        assert [error.message for error in result.errors or []] == [MSG_ADMIN_ONLY]
-        assert result.data is None
+
+        assert not result.errors
+        assert result.data == {"systemApiKeyCount": 3, "userApiKeyCount": 2}
+
+
+@pytest.mark.parametrize("field", ["userCount", "systemApiKeyCount", "userApiKeyCount"])
+@pytest.mark.parametrize(
+    "auth_enabled, role",
+    [
+        pytest.param(True, "VIEWER", id="viewer"),
+        pytest.param(True, "MEMBER", id="member"),
+        pytest.param(False, None, id="authentication-disabled"),
+    ],
+)
+async def test_only_an_admin_reads_the_count(
+    app: FastAPI,
+    db: DbSessionFactory,
+    field: str,
+    auth_enabled: bool,
+    role: Optional[UserRoleName],
+) -> None:
+    user = _phoenix_user(role) if role is not None else None
+    result = await app.state.graphql_schema.execute(
+        f"query {{ {field} }}",
+        context_value=SimpleNamespace(auth_enabled=auth_enabled, user=user, db=db),
+    )
+    assert [error.message for error in result.errors or []] == [MSG_ADMIN_ONLY]
+    assert result.data is None
 
 
 def _phoenix_user(role: UserRoleName) -> PhoenixUser:

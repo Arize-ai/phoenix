@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<133c65e7b8b927b356c83808db711918>>
+ * @generated SignedSource<<f1ea8ff070cf40f1b3b50380c0a71573>>
  * @lightSyntaxTransform
  */
 
@@ -10,12 +10,8 @@
 import { ConcreteRequest } from 'relay-runtime';
 export type APIKeysOverviewCardQuery$variables = Record<PropertyKey, never>;
 export type APIKeysOverviewCardQuery$data = {
-  readonly systemApiKeys: ReadonlyArray<{
-    readonly id: string;
-  }>;
-  readonly userApiKeys: ReadonlyArray<{
-    readonly id: string;
-  }>;
+  readonly systemApiKeyCount: number;
+  readonly userApiKeyCount: number;
 };
 export type APIKeysOverviewCardQuery = {
   response: APIKeysOverviewCardQuery$data;
@@ -28,29 +24,14 @@ var v0 = [
     "alias": null,
     "args": null,
     "kind": "ScalarField",
-    "name": "id",
-    "storageKey": null
-  }
-],
-v1 = [
-  {
-    "alias": null,
-    "args": null,
-    "concreteType": "SystemApiKey",
-    "kind": "LinkedField",
-    "name": "systemApiKeys",
-    "plural": true,
-    "selections": (v0/*:: as any*/),
+    "name": "systemApiKeyCount",
     "storageKey": null
   },
   {
     "alias": null,
     "args": null,
-    "concreteType": "UserApiKey",
-    "kind": "LinkedField",
-    "name": "userApiKeys",
-    "plural": true,
-    "selections": (v0/*:: as any*/),
+    "kind": "ScalarField",
+    "name": "userApiKeyCount",
     "storageKey": null
   }
 ];
@@ -60,7 +41,7 @@ return {
     "kind": "Fragment",
     "metadata": null,
     "name": "APIKeysOverviewCardQuery",
-    "selections": (v1/*:: as any*/),
+    "selections": (v0/*:: as any*/),
     "type": "Query",
     "abstractKey": null
   },
@@ -69,19 +50,19 @@ return {
     "argumentDefinitions": [],
     "kind": "Operation",
     "name": "APIKeysOverviewCardQuery",
-    "selections": (v1/*:: as any*/)
+    "selections": (v0/*:: as any*/)
   },
   "params": {
-    "cacheID": "3f515784a2d6f26b2ab42b6ec0c5e45b",
+    "cacheID": "28dc253182da658863480be106980bc0",
     "id": null,
     "metadata": {},
     "name": "APIKeysOverviewCardQuery",
     "operationKind": "query",
-    "text": "query APIKeysOverviewCardQuery {\n  systemApiKeys {\n    id\n  }\n  userApiKeys {\n    id\n  }\n}\n"
+    "text": "query APIKeysOverviewCardQuery {\n  systemApiKeyCount\n  userApiKeyCount\n}\n"
   }
 };
 })();
 
-(node as any).hash = "41bae4e353b339718f56313b82112584";
+(node as any).hash = "65bc116e38834f2a22709184bc45a0f2";
 
 export default node;

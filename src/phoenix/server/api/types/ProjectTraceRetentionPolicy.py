@@ -105,3 +105,9 @@ class ProjectTraceRetentionPolicy(Node):
         )
         data = [Project(id=project_rowid) for project_rowid in project_rowids]
         return connection_from_list(data=data, args=args)
+
+    @strawberry.field(description="Number of projects on this policy that are not deleted.")  # type: ignore[untyped-decorator]
+    async def project_count(self, info: Info[Context, None]) -> int:
+        return await info.context.data_loaders.project_counts_by_trace_retention_policy_id.load(
+            self.id
+        )

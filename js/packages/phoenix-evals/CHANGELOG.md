@@ -1,5 +1,15 @@
 # @arizeai/phoenix-evals
 
+## 2.10.0
+
+### Minor Changes
+
+- 9d85306: Report decision-model classifications with the `DECISION` evaluation kind. A `ClassificationEvaluator` backed by a decision model (`isDecisionModel`) previously inherited `kind: "LLM"`, so its annotations logged to Phoenix as `annotatorKind: "LLM"`, indistinguishable from an LLM judge. The kind is now derived from the judge type at construction — `"DECISION"` for a decision model, `"LLM"` otherwise — and `EvaluationKind` gains the `"DECISION"` member. This requires a Phoenix server that supports the `DECISION` annotator kind.
+
+### Patch Changes
+
+- 6e7e90d: Accept the `ai` 7 and `@ai-sdk/otel` 1 releases in a range instead of pinning one release each. A model from a current `@ai-sdk/*` provider, such as `anthropic("claude-sonnet-4-6")` from `@ai-sdk/anthropic`, now type-checks as an evaluator's `model`. The pinned `ai` 7.0.152 typed models against an older provider spec, so passing such a model was a type error.
+
 ## 2.9.1
 
 ### Patch Changes

@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from secrets import token_hex
 
 import pytest
@@ -94,6 +95,7 @@ class TestProjectTraceRetentionPolicy:
                     }
                 }
                 ... on ProjectTraceRetentionPolicy {
+                    projectCount
                     projects(first: 100) {
                         edges {
                             node {
@@ -138,6 +140,7 @@ class TestProjectTraceRetentionPolicy:
         assert sorted(e["node"]["id"] for e in resp.data["node"]["projects"]["edges"]) == sorted(
             str(GlobalID(Project.__name__, str(p.id))) for p in _data.projects[:1]
         )
+        assert resp.data["node"]["projectCount"] == 1
 
         # Test: Project with custom trace retention policy
         resp = await gql_client.execute(
@@ -172,3 +175,36 @@ class TestProjectTraceRetentionPolicy:
         assert sorted(e["node"]["id"] for e in resp.data["node"]["projects"]["edges"]) == sorted(
             str(GlobalID(Project.__name__, str(p.id))) for p in _data.projects[1:]
         )
+        assert resp.data["node"]["projectCount"] == 2
+
+    async def test_project_count_adds_up_both_ways_to_be_on_the_default_policy(
+        self,
+        _data: _Data,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        async with db() as session:
+            session.add_all(
+                [
+                    models.Project(
+                        name=token_hex(8),
+                        trace_retention_policy_id=DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID,
+                    ),
+                    models.Project(name=token_hex(8), deleted_at=datetime.now(timezone.utc)),
+                ]
+            )
+        resp = await gql_client.execute(
+            """query {
+                defaultProjectTraceRetentionPolicy { projectCount }
+                projectTraceRetentionPolicies(first: 100) {
+                    edges { node { id projectCount } }
+                }
+            }"""
+        )
+        assert not resp.errors
+        assert resp.data
+        assert resp.data["defaultProjectTraceRetentionPolicy"]["projectCount"] == 2
+        assert [
+            edge["node"]["projectCount"]
+            for edge in resp.data["projectTraceRetentionPolicies"]["edges"]
+        ] == [2, 2]

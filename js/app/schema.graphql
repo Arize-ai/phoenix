@@ -5576,6 +5576,9 @@ type ProjectTraceRetentionPolicy implements Node {
   cronExpression: CronExpression!
   rule: TraceRetentionRule!
   projects(first: Int!, after: String): ProjectConnection!
+
+  """Number of projects on this policy that are not deleted."""
+  projectCount: Int!
 }
 
 """A connection to a list of items."""
@@ -6258,6 +6261,8 @@ type Query {
   applyChatTemplate(template: PromptChatTemplateInput!, templateOptions: PromptTemplateOptions!, inputMapping: EvaluatorInputMappingInput = null): PromptChatTemplate!
   projectCount: Int!
   userCount: Int!
+  systemApiKeyCount: Int!
+  userApiKeyCount: Int!
   datasetCount: Int!
   decisionCount: Int!
   promptCount: Int!

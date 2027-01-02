@@ -325,13 +325,13 @@ px trace list --limit 50 --format raw --no-progress | \
 
 ### `px trace get <trace-id>`
 
-Fetch a single trace by ID.
+Use the full trace ID from `px trace list`.
 
 ```bash
-px trace get abc123def456
-px trace get abc123def456 --format raw | jq '.spans[] | select(.status_code != "OK")'
-px trace get abc123def456 --file trace.json
-px trace get abc123def456 --include-notes --format raw | jq '{traceNotes: .notes, spanNotes: [.spans[].notes]}'
+px trace get <trace-id>
+px trace get <trace-id> --format raw | jq '.spans[] | select(.status_code != "OK")'
+px trace get <trace-id> --file trace.json
+px trace get <trace-id> --include-notes --format raw | jq '{traceNotes: .notes, spanNotes: [.spans[].notes]}'
 ```
 
 ---
