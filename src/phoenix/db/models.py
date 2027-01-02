@@ -2,7 +2,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Iterable, Literal, Optional, Sequence, TypedDict, TypeVar, cast, get_args
 
-import orjson
+import meteorjson
 import sqlalchemy as sa
 import sqlalchemy.sql as sql
 from openinference.semconv.trace import RerankerAttributes, SpanAttributes
@@ -309,7 +309,11 @@ class JsonDict(TypeDecorator[dict[str, Any]]):
         return value if isinstance(value, dict) else {}
 
     def process_result_value(self, value: Optional[Any], _: Dialect) -> Optional[dict[str, Any]]:
-        return orjson.loads(orjson.dumps(value)) if isinstance(value, dict) and value else value
+        return (
+            meteorjson.loads(meteorjson.dumps(value))
+            if isinstance(value, dict) and value
+            else value
+        )
 
 
 class JsonList(TypeDecorator[list[Any]]):
@@ -321,7 +325,11 @@ class JsonList(TypeDecorator[list[Any]]):
         return value if isinstance(value, list) else []
 
     def process_result_value(self, value: Optional[Any], _: Dialect) -> Optional[list[Any]]:
-        return orjson.loads(orjson.dumps(value)) if isinstance(value, list) and value else value
+        return (
+            meteorjson.loads(meteorjson.dumps(value))
+            if isinstance(value, list) and value
+            else value
+        )
 
 
 class _PhoenixUIMessage(TypeDecorator[PhoenixUIMessage]):
