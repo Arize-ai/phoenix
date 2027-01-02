@@ -8,10 +8,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^3.0.141",
-    "@mastra/arize": "^1.3.29",
-    "@mastra/core": "^1.82.0",
-    "@mastra/observability": "^1.23.1",
+    "@ai-sdk/openai": "^3.0.151",
+    "@mastra/arize": "^1.5.1",
+    "@mastra/core": "^1.91.0",
+    "@mastra/observability": "^1.25.3",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@arizeai/openinference-instrumentation-langchain": "^4.2.1",
+    "@arizeai/openinference-instrumentation-langchain": "^4.2.6",
     "@arizeai/phoenix-otel": "workspace:*",
     "@langchain/anthropic": "catalog:",
     "@langchain/core": "catalog:",
