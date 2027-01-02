@@ -55,6 +55,7 @@ import {
 } from "@phoenix/components/experiment/decisionRunOutput";
 import { ExperimentActionMenu } from "@phoenix/components/experiment/ExperimentActionMenu";
 import type { AnnotationScoreRange } from "@phoenix/components/experiment/experimentScoreUtils";
+import { ANNOTATION_SUMMARY_ITEM_HEIGHT } from "@phoenix/components/experiment/experimentTableUtils";
 import {
   CellTop,
   PaddedCell,
@@ -144,6 +145,29 @@ const tableWrapCSS = css`
 `;
 
 /**
+ * How many evaluators each experiment's summary lists before the rest are
+ * hidden behind "Show all"
+ */
+const MAX_COLLAPSED_EVALUATOR_COUNT = 8;
+
+/**
+ * Only the title row stays pinned. The evaluator summaries below it grow with
+ * the number of evaluators, so they scroll away with the table instead of
+ * covering the example rows.
+ */
+const stickyTitleRowCSS = css`
+  thead {
+    position: static;
+    tr:first-of-type th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background-color: var(--global-table-header-background-color);
+    }
+  }
+`;
+
+/**
  * We change the size of the action menu to make it align with  the other headers
  */
 const actionMenuContainerCSS = css`
@@ -166,6 +190,8 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
   const chartsViewSetting = useExperimentCompareChartsViewSetting(datasetId);
   const deltasViewSetting = useExperimentCompareDeltasViewSetting(datasetId);
   const areDeltasVisible = deltasViewSetting.isEnabled;
+  // Shared by every column so the summaries expand and collapse together
+  const [areAllEvaluatorsVisible, setAreAllEvaluatorsVisible] = useState(false);
   const [filterCondition, setFilterCondition] = useState("");
 
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -411,6 +437,27 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
     });
   }, [data]);
 
+  // A long evaluator list would make the summaries taller than the panel, so
+  // only the first few are shown until the user expands them.
+  const canToggleEvaluators =
+    annotationConfigs.length > MAX_COLLAPSED_EVALUATOR_COUNT;
+  const renderCollapsibleSummary = (summary: ReactNode) =>
+    canToggleEvaluators ? (
+      <ExpandableContent
+        height={MAX_COLLAPSED_EVALUATOR_COUNT * ANNOTATION_SUMMARY_ITEM_HEIGHT}
+        expandedBehavior="grow"
+        overlayBackgroundColor="var(--global-table-header-background-color)"
+        isExpanded={areAllEvaluatorsVisible}
+        onExpandedChange={setAreAllEvaluatorsVisible}
+        expandLabel="Show all"
+        collapseLabel="Show less"
+      >
+        {summary}
+      </ExpandableContent>
+    ) : (
+      summary
+    );
+
   const annotationScoreRangesByName = useMemo(
     () =>
       Object.fromEntries(
@@ -505,11 +552,6 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
               executionState="idle"
               isPlaceholder={true}
             />
-            <ExperimentAnnotationAggregates
-              executionState="idle"
-              annotationConfigs={annotationConfigs}
-              isPlaceholder={true}
-            />
           </Flex>
         ),
         accessorKey: "referenceOutput",
@@ -522,12 +564,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
         ),
       },
     ];
-  }, [
-    annotationConfigs,
-    baseExperiment?.datasetVersion?.id,
-    cellContentHeight,
-    setDialog,
-  ]);
+  }, [baseExperiment?.datasetVersion?.id, cellContentHeight, setDialog]);
 
   const experimentColumns: ColumnDef<TableRow>[] = useMemo(() => {
     return [baseExperimentId, ...compareExperimentIds].map(
@@ -583,15 +620,6 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                   />
                 )}
               </div>
-              <ExperimentAnnotationAggregates
-                executionState="complete"
-                annotationConfigs={annotationConfigs}
-                annotationSummaries={experiment?.annotationSummaries ?? []}
-                baseAnnotationSummaries={
-                  deltaBaseExperiment?.annotationSummaries ?? undefined
-                }
-                annotationScoreRangesByName={annotationScoreRangesByName}
-              />
             </Flex>
           );
         },
@@ -762,7 +790,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
           ref={tableContainerRef}
         >
           <table
-            css={css(tableCSS, borderedTableCSS)}
+            css={css(tableCSS, borderedTableCSS, stickyTitleRowCSS)}
             style={{
               ...columnSizeVars,
               width: table.getTotalSize(),
@@ -830,6 +858,57 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                   ))}
                 </tr>
               ))}
+              {annotationConfigs.length > 0 ? (
+                <tr>
+                  {(table.getHeaderGroups()[0]?.headers ?? []).map((header) => {
+                    const columnId = header.column.id;
+                    const columnWidthStyle = {
+                      width: `calc(var(--header-${makeSafeColumnId(header.id)}-size) * 1px)`,
+                    };
+                    if (columnId === "input") {
+                      return <th key={header.id} style={columnWidthStyle} />;
+                    }
+                    if (columnId === "referenceOutput") {
+                      return (
+                        <th key={header.id} style={columnWidthStyle}>
+                          {renderCollapsibleSummary(
+                            <ExperimentAnnotationAggregates
+                              executionState="idle"
+                              annotationConfigs={annotationConfigs}
+                              isPlaceholder={true}
+                            />
+                          )}
+                        </th>
+                      );
+                    }
+                    const experiment = experimentInfoById[columnId];
+                    const deltaBaseExperiment =
+                      areDeltasVisible && columnId !== baseExperimentId
+                        ? baseExperiment
+                        : undefined;
+                    return (
+                      <th key={header.id} style={columnWidthStyle}>
+                        {renderCollapsibleSummary(
+                          <ExperimentAnnotationAggregates
+                            executionState="complete"
+                            annotationConfigs={annotationConfigs}
+                            annotationSummaries={
+                              experiment?.annotationSummaries ?? []
+                            }
+                            baseAnnotationSummaries={
+                              deltaBaseExperiment?.annotationSummaries ??
+                              undefined
+                            }
+                            annotationScoreRangesByName={
+                              annotationScoreRangesByName
+                            }
+                          />
+                        )}
+                      </th>
+                    );
+                  })}
+                </tr>
+              ) : null}
             </thead>
             {isEmpty ? (
               <TableEmpty />

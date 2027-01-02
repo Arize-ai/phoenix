@@ -15,6 +15,12 @@ export const CELL_PRIMARY_CONTENT_HEIGHT = 300;
 export const ANNOTATION_ITEM_HEIGHT = 40;
 
 /**
+ * Height of a single evaluator line in an experiment summary: a 24px row, a
+ * 2px gap, a 3px score bar and 4px of padding (pixels)
+ */
+export const ANNOTATION_SUMMARY_ITEM_HEIGHT = 33;
+
+/**
  * Base height of annotation list container (padding + border)
  * 16px padding (8px top + 8px bottom) + 1px border
  */
