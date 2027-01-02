@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.144",
-    "@arizeai/openinference-instrumentation-langchain": "^4.2.1",
+    "@arizeai/openinference-instrumentation-langchain": "^4.2.6",
     "@arizeai/phoenix-client": "workspace:*",
     "@arizeai/phoenix-evals": "workspace:*",
     "@arizeai/phoenix-otel": "workspace:*",
@@ -23,8 +23,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
   }
 }

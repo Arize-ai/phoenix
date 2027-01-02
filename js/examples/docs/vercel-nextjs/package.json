@@ -11,7 +11,7 @@
     "@ai-sdk/otel": "catalog:",
     "@arizeai/openinference-semantic-conventions": "^2.18.1",
     "@arizeai/openinference-vercel": "catalog:",
-    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/api": "^1.10.0",
     "@vercel/otel": "^2.3.0",
     "ai": "catalog:"
   },
